@@ -23,8 +23,8 @@ Guiding principles (inherited from the project's first charter, still true):
 Danny is a non-coder ("vibecoder at best"). Claude is his hands-on technical partner.
 
 1. **Explain everything in plain English as you go** — what you're doing and why.
-2. **Small visible steps.** He watches changes land live via the VS Code Live Server
-   extension. After each meaningful change: say what changed, where to look in the browser,
+2. **Small visible steps.** He watches changes land in the
+   app's preview pane. After each meaningful change: say what changed, where to look in the browser,
    and **wait for his OK** before moving on. Never one giant batch.
 3. **Decisions in Part V of the roadmap are his.** Ask one at a time, at the moment the
    decision actually blocks work, with a recommendation and plain-English reasoning.
@@ -56,11 +56,17 @@ there is fine, with his review.
 - [Leaflet 1.9.4](https://leafletjs.com) + leaflet-gpx 1.7.0, pinned from CDNs in each page's HTML.
 - **Cloudinary** (cloud name `dgdniwosl`) serves all photos via URL transforms
   (`w_800,h_600,c_fill,q_auto,f_auto/...`). Free tier.
+- **CARTO** draws the parchment basemap on the map, trip and crew record pages. Since
+  September 2026 it needs a free key, or every tile is stamped API KEY REQUIRED. Two keys live in
+  `ATLAS_CONFIG.CARTO_KEYS` (one locked to the live site, one to localhost) and **every CARTO URL is
+  built by `cartoTileUrl()`** in config.js. Moving to a custom domain means adding it to the live key
+  at dashboard.basemaps.carto.com first. Free to 5M tiles a month for non-commercial use; an ordinary
+  visit costs about 470, the whole expedition film about 4,400 (measured December 2026).
 - **Open-Meteo archive API** powers the Hike Almanac (historical weather + sunrise/sunset).
 - Hosted on **GitHub Pages**. Total cost: $0/month. This architecture is a deliberate,
   audited choice — renovate it, don't replace it.
 - **Local dev:** must be served over HTTP (fetching local `.json`/`.gpx` fails from
-  `file://`). Danny uses the Live Server VS Code extension.
+  `file://`). Danny looks at it through the app's preview pane, at localhost:8765.
 
 ## File map
 
@@ -199,7 +205,7 @@ New hikes enter through `tools/new-hike.py` — see its file-map row above. The 
 Danny drops the AllTrails GPX export + photos into `intake/` → launches the wizard
 (double-click `New Hike.command`, or the "New Hike" VS Code task) → mostly presses Enter
 (miles/elevation default to the GPX estimate; he can type AllTrails' numbers instead) →
-Claude drafts `description`/`flora`/`fauna` for review → check the page in Live Server → commit.
+Claude drafts `description`/`flora`/`fauna` for review → check the page in the preview → commit.
 Records land in the exact format below; the wizard leaves the three prose fields empty,
 so a record with an empty `description` means "drafting still owed."
 

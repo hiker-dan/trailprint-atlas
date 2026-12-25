@@ -87,9 +87,9 @@ const TILE = (url, opts = {}) => L.tileLayer(url, {
     className: 'fadeable-tile-layer', opacity: 0, attribution: '',
     updateWhenIdle: false, updateWhenZooming: false, keepBuffer: 2, ...opts
 });
-const VOYAGER_URL = 'https://{s}.basemaps.cartocdn.com/rastertiles/voyager_nolabels/{z}/{x}/{y}{r}.png';
+const VOYAGER_URL = cartoTileUrl('rastertiles/voyager_nolabels');
 const HILLSHADE_URL = 'https://server.arcgisonline.com/ArcGIS/rest/services/Elevation/World_Hillshade/MapServer/tile/{z}/{y}/{x}';
-const LABELS_URL = 'https://{s}.basemaps.cartocdn.com/light_only_labels/{z}/{x}/{y}{r}.png';
+const LABELS_URL = cartoTileUrl('light_only_labels');
 const PLACES_URL = 'https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}';
 const TOPO_URL = 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Topo_Map/MapServer/tile/{z}/{y}/{x}';
 const IMAGERY_URL = 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}';

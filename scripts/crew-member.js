@@ -734,9 +734,9 @@ document.addEventListener('DOMContentLoaded', async () => {
     /* ---- the Atlas basemap: the same stack map.js wears (CARTO Voyager,
             Esri hillshade multiplied over it, quiet labels under the
             parchment wash) so a plate has the Atlas's own complexion ---- */
-    const VOYAGER_URL = 'https://{s}.basemaps.cartocdn.com/rastertiles/voyager_nolabels/{z}/{x}/{y}{r}.png';
+    const VOYAGER_URL = cartoTileUrl('rastertiles/voyager_nolabels');
     const HILLSHADE_URL = 'https://server.arcgisonline.com/ArcGIS/rest/services/Elevation/World_Hillshade/MapServer/tile/{z}/{y}/{x}';
-    const LABELS_URL = 'https://{s}.basemaps.cartocdn.com/light_only_labels/{z}/{x}/{y}{r}.png';
+    const LABELS_URL = cartoTileUrl('light_only_labels');
 
     const inkLayers = {};       // trail_id -> [leaflet layers], for the cross-light
     const plateFits = [];       // (map, bounds) pairs, for post-layout re-fits
@@ -748,7 +748,7 @@ document.addEventListener('DOMContentLoaded', async () => {
             zoomControl: false, dragging: false, scrollWheelZoom: false, doubleClickZoom: false,
             touchZoom: false, boxZoom: false, keyboard: false
         });
-        L.tileLayer(VOYAGER_URL, { subdomains: 'abcd', maxZoom: 18, attribution: '&copy; CARTO' }).addTo(plateMap);
+        L.tileLayer(VOYAGER_URL, { subdomains: 'abcd', maxZoom: 18, attribution: '&copy; OpenStreetMap contributors &copy; CARTO' }).addTo(plateMap);
         L.tileLayer(HILLSHADE_URL, { maxNativeZoom: 16, maxZoom: 18, className: 'hillshade-multiply', attribution: 'Esri' }).addTo(plateMap);
         L.tileLayer(LABELS_URL, { subdomains: 'abcd', maxZoom: 18, className: 'atlas-labels' }).addTo(plateMap);
         const wash = document.createElement('div');

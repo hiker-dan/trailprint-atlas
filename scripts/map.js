@@ -133,6 +133,32 @@ const ALL_TILE_LAYERS = [atlasBaseUnder, topoUnder, imageryUnder, atlasBaseLayer
 map.on('zoomstart', () => map.getContainer().classList.add('is-zooming'));
 map.on('zoomend', () => map.getContainer().classList.remove('is-zooming'));
 
+// Clear away the old zoom's tiles once the new ones have settled.
+//
+// Leaflet fades new tiles in, then removes the sheet they replaced on a single
+// timer, 250 ms after the last one loads. A tile only counts as settled when a
+// FRAME is drawn after its fade, so a browser that draws slowly can reach that
+// timer with nothing settled yet: the old tiles are kept, and nothing ever looks
+// again. It shows as big blurry town names behind the sharp ones. (Measured
+// December 2026, headless: Zen kept them on 14 of 16 zooms, Chrome on 0 of 10.)
+//
+// So look again a little later, and keep looking until everything has settled.
+// This only ever removes tiles, it never asks for one. `_pruneTiles` and the
+// fields read here are Leaflet's private parts, safe while it is pinned at 1.9.4.
+const SWEEP_AFTER_MS = 400, SWEEP_AGAIN_MS = 300, SWEEP_TRIES = 10;
+function sweepOldTiles(layer, tries = SWEEP_TRIES) {
+    if (!map.hasLayer(layer)) return;
+    if (!layer._noPrune) layer._pruneTiles();
+    const unsettled = layer._noPrune || Object.values(layer._tiles).some(t => t.current && !t.active);
+    if (unsettled && tries > 0) {
+        layer._sweep = setTimeout(sweepOldTiles, SWEEP_AGAIN_MS, layer, tries - 1);
+    }
+}
+ALL_TILE_LAYERS.forEach(layer => layer.on('load', () => {
+    clearTimeout(layer._sweep);
+    layer._sweep = setTimeout(sweepOldTiles, SWEEP_AFTER_MS, layer);
+}));
+
 // --- Esri's terrain thins out in the far north -------------------------------
 // Over Denali the hillshade runs out one zoom level earlier than it does in the
 // lower 48, and World Topo runs out two. Past its coverage Esri doesn't 404 —

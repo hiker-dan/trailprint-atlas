@@ -126,6 +126,11 @@
         render(stations);
         plantOnTheLand(stations);
 
+        // a reader coming back finds the entry they had open still open
+        const kept = entries.findIndex(el => el.dataset.id === AtlasReturn.was('milestone'));
+        if (kept >= 0) toggle(kept, true);
+        AtlasReturn.keep('milestone', () => openIx >= 0 ? entries[openIx].dataset.id : null);
+
         // the plate's own note counts what it holds, rather than asserting a number
         const note = document.getElementById('threads-count');
         if (note) note.textContent = `${stations.length} milestones`;
@@ -288,7 +293,7 @@
        It only works because the outgoing drawer closes INSTANTLY rather than
        animating: its height goes in one step, so the "after" measurement is the
        final layout rather than a frame of a transition. */
-    function toggle(ix) {
+    function toggle(ix, putBack) {
         /* Stop any smooth scroll still in flight from a previous open. The
            whole correction below rests on `before` and `after` being read at
            the same scroll position, and a reveal animating underneath makes
@@ -324,6 +329,9 @@
 
         const shift = row.getBoundingClientRect().top - before;
         if (Math.abs(shift) > 0.5) scrollBy(0, shift);
+        // put back rather than clicked: home-return.js owns the scroll, and the
+        // leaf already stands wherever the reader last sent it
+        if (putBack) { lastLit = ix; return; }
         lightLand(entries[ix]);
         revealDrawer(ix);
     }

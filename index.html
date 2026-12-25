@@ -39,11 +39,14 @@
     <link rel="stylesheet" href="styles/keymap.css"/>
 </head>
 <body>
+    <!-- Before anything paints: is this reader coming BACK? (scripts/home-return.js) -->
+    <script src="scripts/home-return.js"></script>
     <script>
       // Runs before first paint: repeat visits this session (and visitors whose
       // system asks for reduced motion) skip the hero film — the page loads
-      // straight into its finished state, nav and all.
-      if (sessionStorage.getItem('introShown') ||
+      // straight into its finished state, nav and all. So does anyone coming
+      // back to a place further down the page, film finished or not.
+      if (sessionStorage.getItem('introShown') || AtlasReturn.returning ||
           (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches)) {
         document.documentElement.classList.add('intro-fast-forward');
       }

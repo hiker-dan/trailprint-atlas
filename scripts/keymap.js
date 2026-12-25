@@ -254,6 +254,11 @@
         const home = allHikes.filter(h => territoryKey(h) === 'CA').map(h => h.trail_id);
         show(home, REST_LABEL, REST_PLACE, 'home');
 
+        // ...unless the reader is coming back, and left it standing elsewhere
+        const kept = AtlasReturn.was('leaf');
+        if (kept) { asked = kept; show(kept.ids, kept.label, kept.place, kept.ids.join(',')); }
+        AtlasReturn.keep('leaf', () => asked);
+
         setTimeout(settleSize, 250);
         let t;
         addEventListener('resize', () => { clearTimeout(t); t = setTimeout(settleSize, 180); });
@@ -420,8 +425,10 @@
     /* =========================================================================
        THE PUBLISHED API
        ====================================================================== */
+    let asked = null;      // the last subject anyone asked for, even mid-cut
     function light(ids, label, place) {
         if (!ids || !ids.length) return;
+        asked = { ids, label, place };
         settleCut(ids, label, place, ids.join(','));
     }
 

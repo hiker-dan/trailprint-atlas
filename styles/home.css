@@ -77,6 +77,15 @@ h1 {
     transition: none;
 }
 
+/* COMING BACK (scripts/home-return.js). For the moment it takes the front
+   matter to fill in, the page holds its parchment rather than showing the hero
+   and then jumping, and nothing replays its entrance: the reader has already
+   seen it. The class comes off as soon as the page is as tall as they left it. */
+.is-returning .hero-film, .is-returning .volume-board { visibility: hidden; }
+.is-returning .volume *, .is-returning .volume *::before, .is-returning .volume *::after {
+    transition: none !important; animation: none !important;
+}
+
 /* --- The Life in Trails: the hero film --- */
 /* Two halves joined by a cloud: a baked video of the 3D flight over the San
    Gabriels, then a LIVE MapLibre map of the Atlas sheet pulling back to the

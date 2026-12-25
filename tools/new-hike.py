@@ -154,72 +154,41 @@ def tripname(tag):
     return tag[:at] if at > 0 else tag
 
 
-# TWO curated maps live in config.js now — TRIP_STARS (a trip's opening frame)
-# and GEOGRAPHY_STARS (the photograph pinned to a kind of country's specimen
-# sheet). They are the same problem with the same answer, so they share one
-# pair of helpers rather than growing a second copy that can drift.
-
-def existing_star(block_name, key):
-    """The public ID already registered under `key` in that map, or None."""
+def existing_trip_star(tag):
+    """The public ID already registered for this trip, or None."""
     try:
         text = open(CONFIG_PATH, encoding="utf-8").read()
     except OSError:
         return None
-    m = re.search(block_name + r":\s*\{(.*?)\n\s*\}", text, re.S)
+    m = re.search(r"TRIP_STARS:\s*\{(.*?)\n\s*\}", text, re.S)
     if not m:
         return None
     for line in m.group(1).splitlines():
         hit = re.match(r"\s*'([^']+)':\s*'([^']+)'", line)
-        if hit and hit.group(1) == key:
+        if hit and hit.group(1) == tag:
             return hit.group(2)
     return None
 
 
-def add_star(block_name, key, public_id, at_top=True):
-    """Insert one entry into that map, on the column the block already aligns
-    its values to. TRIP_STARS runs newest-first like hikes.json, so a trip goes
-    at the TOP; GEOGRAPHY_STARS is ordered by how much country has been walked,
-    which a new arrival cannot know, so it goes at the foot."""
+def add_trip_star(tag, public_id):
+    """Insert one entry at the TOP of TRIP_STARS (the list runs newest-first,
+    like hikes.json), on the column the block already aligns its values to."""
     text = open(CONFIG_PATH, encoding="utf-8").read()
-    block = re.search(r"(" + block_name + r":\s*\{\n)(.*?)(\n[ \t]*\})", text, re.S)
+    block = re.search(r"(TRIP_STARS:\s*\{\n)(.*?)(\n[ \t]*\})", text, re.S)
     if not block:
-        raise RuntimeError(f"couldn't find {block_name} in config.js")
+        raise RuntimeError("couldn't find TRIP_STARS in config.js")
 
     rows = [ln for ln in block.group(2).splitlines() if "':" in ln]
     indent = re.match(r"[ \t]*", rows[0]).group(0) if rows else "        "
     # where the existing entries start their VALUE — measured, not guessed from
-    # key lengths, so a key longer than every current one simply takes one space
+    # key lengths, so a tag longer than every current one simply takes one space
     col = max((ln.index("'", ln.index("':") + 2) for ln in rows), default=0)
-    k = f"{indent}'{key}':"
-    line = k + " " * max(1, col - len(k)) + f"'{public_id}',"
+    key = f"{indent}'{tag}':"
+    line = key + " " * max(1, col - len(key)) + f"'{public_id}',\n"
 
-    if at_top:
-        new_text = text[:block.end(1)] + line + "\n" + text[block.end(1):]
-    else:
-        # the last row has no trailing comma, so it grows one as it stops
-        # being last — the same edit a person would make by hand
-        body = block.group(2).rstrip()
-        if not body.endswith(","):
-            body += ","
-        new_text = text[:block.start(2)] + body + "\n" + line.rstrip(",") + text[block.start(3):]
+    new_text = text[:block.end(1)] + line + text[block.end(1):]
     with open(CONFIG_PATH, "w", encoding="utf-8") as fh:
         fh.write(new_text)
-
-
-def existing_trip_star(tag):
-    return existing_star("TRIP_STARS", tag)
-
-
-def add_trip_star(tag, public_id):
-    add_star("TRIP_STARS", tag, public_id, at_top=True)
-
-
-def existing_geography_star(geography):
-    return existing_star("GEOGRAPHY_STARS", geography)
-
-
-def add_geography_star(geography, public_id):
-    add_star("GEOGRAPHY_STARS", geography, public_id, at_top=False)
 
 
 # ----------------------------------------------------------------------------
@@ -838,25 +807,6 @@ def run_wizard(hikes, gpxs, photos):
         else:
             print("  (skipped — the next hike on this trip will ask again)")
 
-    # --- The geography star --------------------------------------------------
-    # Same promise, same failure mode. Plate V of the home page presses every
-    # trailprint walked in one kind of country onto a single sheet, and pins one
-    # photograph into the corner of it as evidence of what that country looks
-    # like. Derived, it puts a group portrait or a car park under the heading
-    # "Desert" — which is exactly what the old panel did. Asked only when this
-    # hike brings a geography the Atlas has never collected before, so in
-    # practice it fires about once a year.
-    geography_star = None
-    if photo_plan and not existing_geography_star(geography):
-        print(f'\n  "{geography}" is a kind of country the Atlas has not collected before.')
-        print(f'  Its specimen sheet wants one photograph of the COUNTRY — not the company.')
-        names = [f for f, _ in photo_plan]
-        if yes_no(f"Pick the {geography} star from this hike's photos?", default_no=False):
-            chosen = pick("Which photo?", names)
-            geography_star = dict(photo_plan)[chosen]
-        else:
-            print("  (skipped — the sheet will print 'plate awaited' until one is picked)")
-
     record = {
         "trail_id": trail_id,
         "trail_name": trail_name,
@@ -888,8 +838,7 @@ def run_wizard(hikes, gpxs, photos):
         "videos": videos,
     }
     plan = {"gpx_source": gpx_source, "photo_plan": photo_plan,
-            "trip_star": (trip_tag, trip_star) if trip_star else None,
-            "geography_star": (geography, geography_star) if geography_star else None}
+            "trip_star": (trip_tag, trip_star) if trip_star else None}
     return record, plan
 
 
@@ -980,16 +929,6 @@ def execute(record, plan, creds):
         else:
             add_trip_star(tag, public_id)
             checklist.append((f'trip star for "{tripname(tag)}" -> {public_id} '
-                              "(scripts/config.js)", True))
-
-    # 3c. …and the geography star, on the same terms and for the same reason.
-    if plan.get("geography_star"):
-        geo, public_id = plan["geography_star"]
-        if existing_geography_star(geo):
-            checklist.append((f'geography star for "{geo}" already registered', True))
-        else:
-            add_geography_star(geo, public_id)
-            checklist.append((f'geography star for "{geo}" -> {public_id} '
                               "(scripts/config.js)", True))
 
     # 4. Rebuild the map bundle.

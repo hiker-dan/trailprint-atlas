@@ -141,28 +141,15 @@ const ATLAS_CONFIG = {
     },
 
     /* --- THE KIND OF COUNTRY: one chosen photograph per geography ----------
-       primary_geography → Cloudinary public ID, and it works exactly like
-       TRIP_STARS above, for exactly the same reason.
+       primary_geography → Cloudinary public ID. PARKED: nothing draws these
+       today. They were pinned into the corner of each Specimen Sheet (home
+       page, Plate V) until December 2026, when Danny retired the picture there.
 
-       On the Specimen Sheets (home page, Plate V) the specimen is the GROUND —
-       every trailprint walked in that country, pressed onto one sheet — and the
-       photograph is the evidence pinned in the corner of it. So it has to be a
-       picture of the COUNTRY. A derived pick puts a group portrait or a car
-       park under the heading "Desert", which is the single worst thing the old
-       panel did (Danny, August 2026).
-
-       These ten were hand-picked and lived in observatory.js as SPECIMEN_PICKS,
-       written as [trail_id, image index] — a shape that breaks silently the
-       moment a photograph is reordered in a hike's roster. They are public IDs
-       now, like every other curated frame in the Atlas, and they live here so
-       there is ONE place a curated photograph is chosen.
-
-       ⚠️ TEN GEOGRAPHIES, TEN PICKS, AND IT MUST STAY THAT WAY. A new kind of
-       country needs a new star, and a hand-picked list only stays complete if
-       the picking happens when the thing is created — so tools/new-hike.py asks
-       for one whenever a hike introduces a geography with no entry, exactly as
-       it already asks for a trip star. Keep GEOGRAPHIES in new-hike.py and
-       BIOME_COLORS in observatory.js in step with these keys. */
+       The list stays because he picked all ten by hand, each a photograph of
+       the COUNTRY rather than the company, and that work is worth keeping for
+       whatever wants it next. The wizard no longer asks for new ones, so check
+       it is complete before putting it back to use
+       (mockups/geography-star-picker.html adds to it). */
     GEOGRAPHY_STARS: {
         'Desert':            'tta_99-cap-rock-03',
         'Chaparral':         'tta_123-strawberry-peak-trail-via-redbox-canyon-04',
@@ -187,23 +174,6 @@ function tripStar(tag, tripHikes) {
     if (!tripHikes || !tripHikes.length) return null;
     const richest = [...tripHikes].sort((a, b) => (b.images || []).length - (a.images || []).length)[0];
     return (richest && richest.images && richest.images[0]) || null;
-}
-
-/**
- * The chosen photograph for a kind of country, or the best available stand-in.
- * `geoHikes` is optional. The fallback is deliberately the EARLIEST photographed
- * outing rather than the most-photographed one: a geography's first record is at
- * least a first impression of that country, where "the hike with the most
- * pictures" is usually just the longest day out with friends.
- */
-function geographyStar(geography, geoHikes) {
-    const picked = ATLAS_CONFIG.GEOGRAPHY_STARS[geography];
-    if (picked) return picked;
-    if (!geoHikes || !geoHikes.length) return null;
-    const first = [...geoHikes]
-        .filter(h => (h.images || []).length)
-        .sort(compareHikesChrono)[0];
-    return (first && first.images[0]) || null;
 }
 
 /** The display name of a trip: its tag without the trailing " - Mon YYYY". */

@@ -1,8 +1,6 @@
 /**
  * The Observatory — the homepage's deep-data section.
- * Explores five years of trails from every angle. Photo-free by design,
- * with one deliberate exception: the Specimen Drawer's nine lazy-loaded,
- * small-transform thumbnails.
+ * Explores five years of trails from every angle. Photo-free by design.
  * Requires config.js + atlas-data.js. Added July 2026 (home redesign).
  *
  * Panel 1 — Territories: a growing grid of the states (and, later, countries)
@@ -175,7 +173,8 @@
         const mount = document.getElementById('effort-field');
         if (!mount) return;
         const data = hikes.filter(h => (h.miles || 0) > 0 || (h.elevation_gain || 0) > 0);
-        let dots = [], isolated = null;
+        let dots = [], isolated = AtlasReturn.was('year') || null;
+        AtlasReturn.keep('year', () => isolated);
 
         const applyIsolation = () => dots.forEach(d =>
             d.style.opacity = (isolated === null || +d.dataset.year === isolated) ? '' : '0.12');
@@ -269,6 +268,7 @@
                 if (isolated !== null) chip.classList.add('active');
                 applyIsolation();
             };
+            if (y === isolated) chip.classList.add('active');
             legend.appendChild(chip);
         });
         const ring = document.createElement('span');
@@ -957,17 +957,11 @@
        for "organic" texture — the irregularity here is the real irregularity of
        the trails, which is the only kind worth having.
        ===================================================================== */
-    const BIOME_COLORS = {
-        'Desert': '#c9a566', 'Chaparral': '#a7a058', 'Coastal Chaparral': '#8fb08a',
-        'Coastal': '#6fb0ac', 'Riparian Canyon': '#b77d52', 'Riparian Forest': '#3f7a55',
-        'Riparian Meadow': '#8cc06a', 'Mountain Forest': '#2f5c40', 'Urban Edge': '#9c9486',
-        'Tundra': '#7f9490'
-    };
-    /* SPECIMEN_PICKS lived here as [trail_id, image index] — a shape that breaks
-       silently the moment a photograph is reordered in a hike's roster. The ten
-       hand-picked frames are GEOGRAPHY_STARS in config.js now, as public IDs,
-       beside TRIP_STARS: one place in the Atlas where a curated photograph is
-       chosen, and one ritual (the wizard asks) that keeps the list complete. */
+    /* NO PHOTOGRAPH ON THE SHEET (Danny, December 2026). One hand-picked frame
+       per geography used to be pinned bottom-right. The left leaf already shows
+       the real ground, and changes with every trace, so a picture that never
+       changed read as a stuck preview of some recent hike. The traces have its
+       room now. The ten picks are parked in config.js as GEOGRAPHY_STARS. */
 
     const SP_CELL = 6;    // px per occupancy cell — fine enough to nest, coarse enough to be free
     const SP_CLEAR = 2;   // cells of clearance, so two specimens can never touch
@@ -1015,19 +1009,9 @@
         return { mw, mh, dxs: Int16Array.from(dxs), dys: Int16Array.from(dys), off: c };
     }
 
-    /* `reserve` is the photograph's rectangle, blocked out BEFORE a single
-       trace is placed so the specimens nest around the evidence rather than
-       under it. It is the reason the plate can sit on the sheet at all. */
-    function spNest(items, W, H, scale, reserve) {
+    function spNest(items, W, H, scale) {
         const GW = Math.ceil(W / SP_CELL), GH = Math.ceil(H / SP_CELL);
         const occ = new Uint8Array(GW * GH);
-        if (reserve) {
-            const x0 = Math.max(0, Math.floor(reserve.x / SP_CELL) - SP_CLEAR);
-            const y0 = Math.max(0, Math.floor(reserve.y / SP_CELL) - SP_CLEAR);
-            const x1 = Math.min(GW, Math.ceil((reserve.x + reserve.w) / SP_CELL) + SP_CLEAR);
-            const y1 = Math.min(GH, Math.ceil((reserve.y + reserve.h) / SP_CELL) + SP_CLEAR);
-            for (let y = y0; y < y1; y++) for (let x = x0; x < x1; x++) occ[y * GW + x] = 1;
-        }
         const place = [];
         for (let n = 0; n < items.length; n++) {
             const m = spMask(items[n], scale);
@@ -1050,19 +1034,19 @@
     }
 
     // the largest scale at which every specimen still fits, found by bisection
-    function spFit(items, W, H, reserve) {
+    function spFit(items, W, H) {
         // a floor first: a lone specimen on a small sheet can overflow once the
         // clearance is added, and a null here used to be iterated straight into
         // a crash. Walk it down until it holds.
         let lo = Math.min(W / Math.max(...items.map(i => i.w || 1)),
                           H / Math.max(...items.map(i => i.mh || 1))) * 0.45;
         let best = null;
-        for (let g = 0; g < 14 && !best; g++) { best = spNest(items, W, H, lo, reserve); if (!best) lo *= 0.72; }
+        for (let g = 0; g < 14 && !best; g++) { best = spNest(items, W, H, lo); if (!best) lo *= 0.72; }
         if (!best) return null;
         let hi = lo * 4, scale = lo;
         for (let i = 0; i < 9; i++) {
             const mid = (lo + hi) / 2;
-            const p = spNest(items, W, H, mid, reserve);
+            const p = spNest(items, W, H, mid);
             if (p) { best = p; scale = mid; lo = mid; } else hi = mid;
         }
         return { place: best, scale };
@@ -1073,10 +1057,9 @@
         const sheetEl = document.getElementById('spec-sheet');
         if (!indexEl || !sheetEl) return;
 
-        const byBio = {}, allByBio = {};
+        const byBio = {};
         hikes.forEach(h => {
             const b = h.primary_geography || 'Unknown';
-            (allByBio[b] = allByBio[b] || []).push(h);
             if (!isViewpoint(h)) (byBio[b] = byBio[b] || []).push(h);
         });
         const items = Object.entries(byBio).map(([name, hs]) => {
@@ -1095,7 +1078,7 @@
             hs.forEach(h => { const m = hikeMonth(h); months[m] = (months[m] || 0) + 1; });
             const chrono = [...hs].sort(compareHikesChrono);
             return {
-                name, hs, allHs: allByBio[name] || hs, specimens,
+                name, specimens,
                 count: hs.length,
                 trails: new Set(hs.map(h => h.trail_name)).size,
                 miles: hs.reduce((s, h) => s + (h.miles || 0), 0),
@@ -1117,7 +1100,14 @@
             tab.type = 'button';
             tab.className = 'spec-tab';
             tab.innerHTML = `<span class="n">${ROMAN[i]}</span>${it.name}`;
-            tab.addEventListener('click', () => open(i));
+            /* PULLING A SHEET IS A QUESTION TOO, so the leaf answers it: it goes
+               to the newest hike on that sheet, and holds there until a trace is
+               pointed at. Only on a click. The sheet that is open when the page
+               loads asks for nothing, because nobody pulled it. */
+            tab.addEventListener('click', () => {
+                open(i);
+                lightLand([it.last], it.last.trail_name, it.last.location);
+            });
             indexEl.appendChild(tab);
             it.tab = tab;
         });
@@ -1141,19 +1131,18 @@
             const W = Math.max(360, Math.round(sheetEl.clientWidth - 40) || 900);
             const H = Math.round(Math.min(520, Math.max(300, W * 0.46)));
 
-            // the evidence goes bottom-right, and its room is claimed first
-            const pw = Math.round(Math.min(250, Math.max(150, W * 0.23)));
-            const ph = Math.round(pw * 0.78);
-            const reserve = { x: W - pw, y: H - ph, w: pw, h: ph };
+            const fit = it.specimens.length ? spFit(it.specimens, W, H) : null;
+            /* The packing works from the top-left corner, which a full sheet never
+               shows and a sheet of one or two does: they stood against the left
+               edge with half the paper empty. So the group is centred as ONE
+               piece, which keeps every gap the packing chose. */
+            if (fit) {
+                const spare = (max, size, axis) => (max - Math.min(...fit.place.map(p => p[axis]))
+                    - Math.max(...fit.place.map(p => p[axis] + p.it[size] * fit.scale))) / 2;
+                const dx = spare(W, 'w', 'x'), dy = spare(H, 'mh', 'y');
+                fit.place.forEach(p => { p.x += dx; p.y += dy; });
+            }
 
-            const fit = it.specimens.length ? spFit(it.specimens, W, H, reserve) : null;
-
-            const star = geographyStar(it.name, it.hs);
-            // searched across ALL the geography's records, viewpoints included:
-            // a scenic stop is still a photograph of that country, even though
-            // it has no GPX and so presses no specimen onto the sheet
-            const starHike = star ? it.allHs.find(h => (h.images || []).includes(star)) : null;
-            const bio = BIOME_COLORS[it.name] || 'var(--engraved)';
             const temp = it.lo === null ? '&mdash;' : `${it.lo}&ndash;${it.hi}<span class="u">&deg;F</span>`;
             const span = hikeYear(it.first) === hikeYear(it.last)
                 ? `${hikeYear(it.first)}` : `${hikeYear(it.first)}&ndash;${hikeYear(it.last)}`;
@@ -1214,40 +1203,6 @@
             });
             mountEl.appendChild(svg);
 
-            // the evidence, pinned into the room reserved for it
-            const plate = document.createElement(starHike ? 'a' : 'div');
-            plate.className = 'sp-plate' + (star ? '' : ' is-awaited');
-            plate.style.cssText = `left:${reserve.x}px; top:${reserve.y}px; width:${pw}px; height:${ph}px;`;
-            plate.style.borderBottom = `3px solid ${bio}`;
-            if (starHike) {
-                plate.href = `hike.html?id=${starHike.trail_id}`;
-                plate.innerHTML = `<div class="sp-plate-win"><img loading="lazy" decoding="async"
-                        src="${cloudinaryUrl(star, 'w_500,h_380,c_fill,q_auto,f_auto')}"
-                        alt="${it.name} — ${starHike.trail_name}"></div>
-                    <div class="sp-plate-cap"><div class="sp-plate-t">${it.name}</div>
-                    <div class="sp-plate-m">${starHike.location}</div></div>`;
-            } else {
-                plate.innerHTML = `<div class="sp-plate-win"></div>
-                    <div class="sp-plate-cap"><div class="sp-plate-t">${it.name}</div>
-                    <div class="sp-plate-m">Plate awaited</div></div>`;
-            }
-            mountEl.appendChild(plate);
-
-            // The plate stays undeveloped until its own frame arrives, so a cold
-            // Cloudinary cache reads as a photograph coming up rather than a hard
-            // cut off a blank rectangle. Same wiring as the hike page's slides,
-            // error included: a frame that never loads must still finish
-            // developing, or the sheen shimmers forever over nothing.
-            const starImg = plate.querySelector('img');
-            if (starImg) {
-                const develop = () => plate.classList.add('loaded');
-                if (starImg.complete && starImg.naturalWidth) develop();
-                else {
-                    starImg.addEventListener('load', develop, { once: true });
-                    starImg.addEventListener('error', develop, { once: true });
-                }
-            }
-
             const bar = sheetEl.querySelector('#sp-scale');
             if (fit) {
                 const m = [100, 200, 250, 500, 1000, 2000, 2500, 5000]
@@ -1257,7 +1212,9 @@
             }
         }
 
-        open(0);
+        // the sheet the reader left open, if they are coming back to one
+        open(Math.max(0, items.findIndex(it => it.name === AtlasReturn.was('sheet'))));
+        AtlasReturn.keep('sheet', () => items[openIx].name);
         let t;
         addEventListener('resize', () => { clearTimeout(t); t = setTimeout(render, 160); });
 

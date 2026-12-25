@@ -5,11 +5,11 @@ colors:
   ink-deep: "#24401f"
   ink: "#2f5c40"
   engraved: "#9a927c"
-  stone: "#6f6a58"
+  ink-sub: "#6f6a58"
   paper-card: "#fffdf6"
   paper-warm: "#fbf7ea"
   paper-cream: "#fbf6e6"
-  paper: "#f4ecd8"
+  parchment: "#f4ecd8"
   paper-leaf: "#efe5cc"
   paper-mid: "#ece3ce"
   paper-deep: "#e6dcc0"
@@ -23,7 +23,29 @@ colors:
   brass-lo: "#7a5f36"
   brass-deep: "#7d6231"
   margin-red: "#b4645c"
+  shadow-warm: "#3c2d14"
 typography:
+  # THE ENUMERATED RAMP. Two bands, both stepping by half a pixel, because at
+  # engraved sizes half a pixel is a visible difference in weight. Measured
+  # across styles/*.css: 242 of 312 literal font-size terms fall in here.
+  # Above 14px the display face is set per surface and is deliberately NOT
+  # enumerated — see "The Display Band" in the Typography section.
+  scale:
+    engraved-1: "7px"
+    engraved-2: "7.5px"
+    engraved-3: "8px"
+    engraved-4: "8.5px"
+    engraved-5: "9px"
+    engraved-6: "9.5px"
+    engraved-7: "10px"
+    engraved-8: "10.5px"
+    reading-1: "11px"
+    reading-2: "11.5px"
+    reading-3: "12px"
+    reading-4: "12.5px"
+    reading-5: "13px"
+    reading-6: "13.5px"
+    reading-7: "14px"
   display:
     fontFamily: "'National Park', 'Trebuchet MS', sans-serif"
     fontSize: "clamp(1.1rem, 2.4vw, 3rem)"
@@ -153,11 +175,11 @@ not yet rebuilt (credits, echoes, parts of map) and retire when the last one con
 ### Neutral
 - **Engraved Grey-Tan** (`#9a927c`): the most-used colour in the Atlas. Every small
   uppercase label, collar, caption and axis tick. It reads as printed *into* the paper.
-- **Stone** (`#6f6a58`): secondary prose, italic sub-lines, the written voice at rest.
+- **Stone** — `--ink-sub` (`#6f6a58`): secondary prose, italic sub-lines, the written voice at rest.
 - **Rule Tan** (`#d8ccae`): every ruled line, divider, paper edge and dashed border.
 - **Card Paper** (`#fffdf6`): the brightest surface — a plate, a card, a mount's window.
   Stands in for white and is never `#fff`.
-- **Parchment** (`#f4ecd8`), **Leaf Parchment** (`#efe5cc`), **Warm Cream** (`#fbf7ea`),
+- **Parchment** — `--parchment` (`#f4ecd8`), **Leaf Parchment** (`#efe5cc`), **Warm Cream** (`#fbf7ea`),
   **Cream** (`#fbf6e6`), **Mid Parchment** (`#ece3ce`), **Deep Parchment** (`#e6dcc0`): the
   page itself, from lightest to most weathered. Leaves are built as multi-stop gradients
   across these, not as flat fills.
@@ -190,6 +212,18 @@ introduce a second colour-coded dimension — a reader who has learned that colo
 
 **The Warm Shadow Rule.** Shadows are warm brown (`rgba(60, 45, 20, …)`), never neutral
 grey or black. A neutral shadow on parchment reads as dirt.
+
+*One ink, and the alpha carries the depth.* The shadow colour is a single value —
+**Warm Shadow `#3c2d14`** — and how far an object is lifted off the page is said with
+opacity, never with a different brown. It is spent at 15 distinct alphas across 34
+declarations, which is a ramp rather than drift: `0.35` for something seated on the paper
+down to `0.24` for the one genuinely-lifted state (see the Shadow Vocabulary). A second
+brown in a `box-shadow` is drift and should be pulled back onto this one.
+
+**The one legitimate neutral shadow is on the desk, not the page.** The wood desk
+(`#3b2d1d`) is not parchment, and a warm-brown shadow on dark wood is invisible; the Light
+Table and the key map's board therefore cast neutral shadows into their own gradients. The
+rule above governs anything resting on **paper**.
 
 ## Typography
 
@@ -225,6 +259,31 @@ mixed-case small.** Body text and prose are always Alegreya Sans.
 sets the display face under 18px in 116 places, and the 66 that are tracked caps read
 perfectly. The real offenders are the mixed-case ones — `observatory.css:193` sets a peak
 label at 13.5px in sentence case and it is the softest type on the home page.*
+
+**The Two Bands.** Small type in the Atlas is not ad hoc, and the ramp is enumerated in
+this file's frontmatter so the design detector can check it. It steps by **half a pixel**,
+which is unusual and deliberate: at 8px, half a pixel is a visible change in weight, and
+the Atlas uses that to separate a collar from the tick beneath it without changing colour
+or tracking.
+
+- **The engraved band, 7 → 10.5px.** The Label voice: collars, axis ticks, captions,
+  vitals, the door's destination line. Measured: 112 of the 127 rule blocks in this band
+  are ALL CAPS, widely tracked, or both. This is where the 18px Floor's second clause
+  lives.
+- **The reading band, 11 → 14px.** The Body and Note voices together — prose, list rows,
+  field text, and the italic sub-line under almost every heading. Alegreya Sans only;
+  National Park never sets type in this band.
+
+**The Display Band is deliberately not enumerated.** Above 14px the display face is sized
+per surface — 27 distinct sizes above 15px, most used once — and that is *not* a system.
+It is a known and unresolved debt, left visible on purpose: the detector will keep flagging
+every display size until the band is consolidated into a real ramp, and those flags are
+true. Do not silence them by widening the scale.
+
+**SVG text inside a scaled `viewBox` is exempt**, because its `font-size` is in user units
+rather than pixels — `keymap.css:239` sets the index diagram's benchmark labels at `3.4px`
+and they render around 11px on screen. A static reader cannot know the viewBox scale, so a
+finding there is a false positive; the size is only meaningful next to its own geometry.
 
 **The Two Voices Rule.** Routed display type states; italic body type remarks. A heading
 and its italic sub-line are the system's fundamental pairing, and almost every panel in

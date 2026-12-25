@@ -134,7 +134,7 @@
                     </div>
                     <div class="kf-readout">
                         <div class="kf-r-head">
-                            <h2 class="kf-title" id="kf-title">The home ground</h2>
+                            <h2 class="kf-title" id="kf-title"><span class="kf-t-in" id="kf-title-in">The home ground</span></h2>
                             <span class="kf-count" id="kf-count">&nbsp;</span>
                         </div>
                         <div class="kf-r-place" id="kf-place">&nbsp;</div>
@@ -145,6 +145,25 @@
                         </div>
                     </div>
                 </div>
+                <!-- THE YEAR INK, STATED ONCE FOR THE WHOLE VOLUME.
+                     The year colours are the Atlas's shared language: they are
+                     spent in EIGHT places across this spread — the index dots
+                     and the plate's own trails on this leaf, and the Effort
+                     Field, True Ascents, Territories, Cadence, Record Books and
+                     Specimen Sheets on the other. Two panels used to carry a
+                     key each, saying the same thing in two different shapes,
+                     and six carried none at all.
+
+                     So the key belongs to the volume rather than to a panel,
+                     and it lives here because this leaf is the only thing on
+                     the page that is ALWAYS in view — and because it sits
+                     inches from live examples of the ink it explains. The
+                     Cadence's own key went when this arrived; the Effort
+                     Field's chips stayed, because those are a FILTER, not a
+                     legend. Built by keymap.js from the years actually walked,
+                     so a new year needs no edit here. -->
+                <div class="kf-key" id="kf-key"><!-- injected by keymap.js --></div>
+
                 <!-- ordinary navigation from the front matter into the land,
                      wearing base.css's shared door component (sizes only) -->
                 <a class="atlas-door" href="map.html">
@@ -167,7 +186,7 @@
          to sit in is gone, and the figures are now engraved into a double-ruled
          band with a survey mark on its head rule. Keeps id="odo-section" —
          home.js watches it to fire the roll. -->
-    <section class="plate odo-section" id="odo-section" data-plate="all">
+    <section class="plate odo-section" id="odo-section">
         <div class="p-collar">
             <div class="p-no">Plate&nbsp;I</div>
             <h2 class="p-title">The Abstract</h2>
@@ -196,7 +215,7 @@
          photograph of real ground. The milestone ENGINE is unchanged — the
          benchmarks are simply planted at their real coordinates on the index
          diagram instead, and the ledger below is how you read them. -->
-    <section class="plate threads-section" data-plate="milestones">
+    <section class="plate threads-section">
         <div class="p-collar">
             <div class="p-no">Plate&nbsp;II</div>
             <h2 class="p-title">Threads of the Trail</h2>
@@ -209,19 +228,37 @@
         <div class="threads-ledger" id="threads-ledger"><!-- rows injected by threads.js --></div>
     </section>
 
-    <!-- ===== THE OBSERVATORY (deep-data exploration) ===== -->
-    <section class="plate obs-section" id="observatory" data-plate="all">
+    <!-- ===== PLATE III — THE GROUND COVERED =====
+         THE OBSERVATORY IS THREE PLATES NOW (August 2026). It was one plate
+         carrying six panels and standing 3,780 px tall — nearly half the front
+         matter — under a single collar reading "Turned over, every angle",
+         which is not a subject, it is an apology for not having one. A reader
+         who opened the Cadence had scrolled past the Effort Field, the
+         Territories and the True Ascents without ever being told they had
+         finished a thought.
+
+         The panels are UNCHANGED and in their original order; only the collars
+         change. Each of the three now names one question:
+           III  where the boots went, and what it cost   (effort · territories · ascents)
+           IV   when you go, and who goes with you       (cadence · network)
+           V    what sort of country it was              (specimens)
+         The volume's own device — a plate per subject — was already doing this
+         job for Plates I and II. This is the Observatory finally using it. -->
+    <section class="plate obs-section" id="observatory">
         <div class="p-collar">
             <div class="p-no">Plate&nbsp;III</div>
-            <h2 class="p-title">The Observatory</h2>
+            <h2 class="p-title">The Ground Covered</h2>
             <div class="p-rule"></div>
-            <div class="p-note">Turned over, every angle</div>
+            <div class="p-note">Where, and how hard</div>
         </div>
+        <!-- the lede is keymap.css's .p-lede, straight under the collar, as on
+             every other plate — the .obs-header wrapper that used to hold it
+             was a leftover from the old centred header, and it also shifted
+             every panel's nth-of-type stagger by one -->
+        <p class="p-lede">Every outing placed by what it asked of you, every territory the Atlas
+           has collected, and every summit drawn at the height it really stands. Point at any of
+           them and the plate on the left stands on that ground.</p>
         <div class="obs-inner">
-            <div class="obs-header">
-                <p class="p-lede">Five years of trails, turned over and examined from every angle —
-                   where you roam, how hard you climb, and when you answer the call outside.</p>
-            </div>
 
             <!-- The auto-written profile line ("You're a desert-loving,
                  duo-hiking explorer who has climbed 15.1 vertical miles…")
@@ -258,14 +295,32 @@
                 <div id="skyline"><!-- svg injected --></div>
                 <div class="asc-card" id="asc-card"><!-- field card: whole-range facts at rest, per-peak on hover --></div>
             </div>
+        </div>
+    </section>
+
+    <!-- ===== PLATE IV — THE SEASON AND THE COMPANY =====
+         The two round instruments, and the only plate in the volume about
+         PEOPLE and TIME rather than ground. They were the foot of a very long
+         Observatory; they are the subject of their own plate now. -->
+    <section class="plate obs-section" id="obs-company">
+        <div class="p-collar">
+            <div class="p-no">Plate&nbsp;IV</div>
+            <h2 class="p-title">The Season and the Company</h2>
+            <div class="p-rule"></div>
+            <div class="p-note">When, and with whom</div>
+        </div>
+        <p class="p-lede">The year turns, and the call is answered at its own hours. Beside the
+           wheel stands everyone who has walked a mile of this Atlas, set out the way a surveyor
+           sets out a network — each station's distance in from the rim is the ground you have
+           covered together.</p>
+        <div class="obs-inner">
 
             <!-- R3 — A SQUARE PANEL MUST NOT GROW; IT MUST PAIR. The Cadence
                  is a wheel and the Network is a ring: neither gets better at
                  1,200 px across, they just get absurd, and the plate gets
                  longer for nothing. So past the pairing width these two stand
-                 side by side, each capped. The wide charts above them do the
-                 opposite — they take the width as plot area (R2) — so the
-                 plate reads wide at the top and square at the foot. -->
+                 side by side, each capped. The wide charts on Plate III do the
+                 opposite — they take the width as plot area (R2). -->
             <div class="obs-pair">
 
             <!-- Panel: The Cadence (seasonal rhythm, as a radial year-wheel) -->
@@ -287,7 +342,6 @@
                             <div class="cad-ro-month" id="cad-ro-month">The whole year</div>
                             <div class="cad-ro-sub" id="cad-ro-sub">Point at a ring to read that month</div>
                         </div>
-                        <div id="cad-legend"><!-- year key injected --></div>
                     </div>
                 </div>
             </div>
@@ -310,23 +364,46 @@
             </div>
 
             </div><!-- /.obs-pair -->
+        </div>
+    </section>
 
-            <!-- Panel: The Specimen Drawer (biomes as a naturalist's cabinet) -->
+    <!-- ===== PLATE V — THE SPECIMEN SHEETS =====
+         ONE PANEL, SO NO SUB-COLLAR. The plate collar names it; a second
+         heading three lines below saying the same words is the redundancy the
+         doors table exists to prevent. The live count that used to sit in the
+         panel head keeps its id and moves into the collar's own note, which is
+         where every other plate carries its one measured fact. -->
+    <section class="plate obs-section" id="obs-country">
+        <div class="p-collar">
+            <div class="p-no">Plate&nbsp;V</div>
+            <h2 class="p-title">The Specimen Sheets</h2>
+            <div class="p-rule"></div>
+            <div class="p-note" id="bio-count"></div>
+        </div>
+        <p class="p-lede">The specimen is the ground itself. Every trailprint walked in one kind of
+           country, pressed onto a single sheet at one true scale — so a whole day out really is ten
+           times the stroll beside it. Pull a sheet from the index; point at any trace and the plate
+           on the left stands on it.</p>
+        <div class="obs-inner">
             <div class="obs-panel" id="obs-biomes">
-                <div class="obs-panel-head">
-                    <h3>The Specimen Drawer</h3>
-                    <span class="obs-panel-sub" id="bio-count"></span>
-                </div>
-                <div id="biomes"><!-- svg injected --></div>
-                <p class="bio-caption" id="bio-caption"></p>
+                <!-- THE INDEX: one engraved label per sheet in the cabinet. It
+                     replaced a three-wide chest of drawer fronts, which cost
+                     half the leaf's width to say what a row of labels says in
+                     one line — and the sheet is the point of this plate, so the
+                     sheet gets the width. -->
+                <div class="spec-index" id="spec-index"><!-- injected --></div>
+                <!-- THE SHEET, built entirely by observatory.js: collar, vitals
+                     band, the mounted trailprints, and the foot collar. Its
+                     parts wear the hike page's sheet conventions on purpose. -->
+                <div class="spec-sheet" id="spec-sheet"><!-- injected --></div>
             </div>
         </div>
     </section>
 
     <!-- ===== THE RECORD BOOKS (the closer: guideposts into the Atlas) ===== -->
-    <section class="plate records-section" id="record-books" data-plate="records">
+    <section class="plate records-section" id="record-books">
         <div class="p-collar">
-            <div class="p-no">Plate&nbsp;IV</div>
+            <div class="p-no">Plate&nbsp;VI</div>
             <h2 class="p-title">The Record Books</h2>
             <div class="p-rule"></div>
             <div class="p-note">The standing records</div>

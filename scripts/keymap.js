@@ -57,7 +57,41 @@
 
     let plateMap = null;
     let allHikes = [], geo = {}, frame = null;
-    let titleEl, placeEl, countEl, vitalsEl, veilEl, scaleLabelEl, scaleBarEl, indexSvg, dotsGroup;
+    let titleEl, titleTextEl, placeEl, countEl, vitalsEl, veilEl, scaleLabelEl, scaleBarEl, indexSvg, dotsGroup;
+
+    /* THE NAME FITS THE TWO LINES IT IS GIVEN.
+       The collar reserves exactly two lines so a cut can never change the
+       plate's height, and it centres the name inside them — which meant a name
+       needing three or four lines overflowed at BOTH ends and was sliced across
+       the middle. The Atlas's longest trail name is 78 characters; several are
+       past 50, and in wide-tracked caps those are four lines.
+
+       So the name is stepped down until it fits, exactly as the hike page's
+       title block does (`fitOneLine`) — the difference being that this box
+       allows two lines rather than one. The floor is 11 px because National
+       Park in tracked caps stops reading below that (DESIGN.md, The 18px
+       Floor); at the floor the span's own `-webkit-line-clamp: 2` takes over
+       and ends the name in an ellipsis, which is at least honest about there
+       being more. Measured with the clamp lifted, because a clamped box
+       reports the clamped height and every name would look like it fits. */
+    const TITLE_FLOOR = 11;
+    function fitTitle() {
+        if (!titleTextEl) return;
+        titleTextEl.style.fontSize = '';
+        titleTextEl.classList.add('is-measuring');
+        // the line height is re-read every step, not cached: `line-height` here
+        // is the unitless 1.25 inherited from .kf-title, so it shrinks WITH the
+        // font and a cached value would report the wrong number of lines
+        const lines = () => titleTextEl.scrollHeight
+            / parseFloat(getComputedStyle(titleTextEl).lineHeight);
+        let px = parseFloat(getComputedStyle(titleTextEl).fontSize);
+        // > 2.4 rather than > 2, because two full lines measure a hair over 2
+        while (px > TITLE_FLOOR && lines() > 2.4) {
+            px = Math.max(TITLE_FLOOR, px - 0.5);
+            titleTextEl.style.fontSize = px + 'px';
+        }
+        titleTextEl.classList.remove('is-measuring');
+    }
     let imageryLayer = null;
 
     /* the index diagram's dots, keyed by trail_id */
@@ -80,6 +114,7 @@
     async function boot() {
         if (!document.getElementById('detailplate')) return;
         titleEl      = document.getElementById('kf-title');
+        titleTextEl  = document.getElementById('kf-title-in');
         placeEl      = document.getElementById('kf-place');
         countEl      = document.getElementById('kf-count');
         vitalsEl     = document.getElementById('kf-vitals');
@@ -96,8 +131,24 @@
         frame = atlasFrame;
 
         buildIndex();
+        buildYearKey();
         buildPlate();
         resolveReady(true);
+    }
+
+    /* THE VOLUME'S ONE KEY. The year inks are spent in eight places across this
+       spread; two panels used to carry a key each and six carried none. It is
+       stated once, here, because the left leaf is the only thing on the page
+       that is always in view — and because it stands inches from the index dots
+       and the plate's own trails, which are drawn in the very colours it names.
+       Built from the years actually walked, so a new year needs no edit. */
+    function buildYearKey() {
+        const el = document.getElementById('kf-key');
+        if (!el || !allHikes.length) return;
+        const years = [...new Set(allHikes.map(hikeYear))].sort();
+        el.innerHTML = '<span class="lab">Year ink</span>' + years
+            .map(y => `<span class="y"><i style="background:${ATLAS_CONFIG.COLOR_MAP[y] || ATLAS_CONFIG.DEFAULT_COLOR}"></i>${y}</span>`)
+            .join('');
     }
 
     async function fetchAtlasFrame() {
@@ -214,6 +265,9 @@
         if (!plateMap) return;
         plateMap.invalidateSize({ animate: false });
         reframe();
+        // the collar's type is set in vw, so a resize changes how many lines a
+        // name needs — the fit has to be taken again, not just at the cut
+        fitTitle();
     }
 
     /* The cut, buffered. map.js buffers a rapid step for the same reason. */
@@ -319,7 +373,7 @@
         plateBounds = bounds.isValid() ? bounds : null;
         reframe();
         markIndex(ids);
-        if (titleEl && label) titleEl.textContent = label;
+        if (titleTextEl && label) { titleTextEl.textContent = label; fitTitle(); }
         if (placeEl) placeEl.textContent = place || placeOf(ids);
 
         const shown = ids.map(id => allHikes.find(x => x.trail_id === id)).filter(Boolean);

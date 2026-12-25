@@ -28,16 +28,16 @@
    and these two plates sit one after the other. */
 .rb-head {
     display: flex; align-items: baseline; justify-content: space-between; gap: 16px;
-    margin-bottom: 18px; border-bottom: 1px solid #d8ccae; padding-bottom: 8px;
+    margin-bottom: 18px; border-bottom: 1px solid var(--rule); padding-bottom: 8px;
 }
 .rb-head h3 {
     font-family: var(--font-display); font-weight: 700; margin: 0;
     font-size: clamp(12px, 1.05vw, 15px); letter-spacing: 0.16em;
-    text-transform: uppercase; color: #24401f;
+    text-transform: uppercase; color: var(--ink-deep);
 }
 .rb-head-sub {
     font-family: var(--font-display); font-size: 8.5px; letter-spacing: 0.18em;
-    text-transform: uppercase; color: #9a927c; text-align: right; white-space: nowrap;
+    text-transform: uppercase; color: var(--engraved); text-align: right; white-space: nowrap;
 }
 
 /* --- The paper mount (crowns and podium both use it) --- */
@@ -46,7 +46,7 @@
    mount set the row and its three neighbours ended in 90 px of blank paper. */
 .rb-mount {
     display: flex; flex-direction: column; text-decoration: none; color: inherit;
-    background: #fffdf6; border: 1px solid #d8ccae;
+    background: var(--paper-card); border: 1px solid var(--rule);
     padding: 9px 9px 0;
     opacity: 0; transform: translateY(16px);
     transition: opacity 0.6s ease, transform 0.6s ease, border-color 0.2s ease, background-color 0.2s ease;
@@ -55,11 +55,11 @@
 /* Pointed at, a mount is MARKED, not lifted — the same restraint the
    Territories index keeps, and the reason nothing on this leaf throws a
    shadow onto its neighbour. */
-.rb-mount:hover { border-color: #2f5c40; background: #fffefa; }
+.rb-mount:hover { border-color: var(--ink); background: #fffefa; }
 
 .rb-win {
     position: relative; aspect-ratio: 4 / 3; overflow: hidden;
-    background: #e7e1d2; border: 1px solid #cdbf9c;
+    background: var(--mount-bed); border: 1px solid #cdbf9c;
 }
 .rb-win img { width: 100%; height: 100%; object-fit: cover; display: block; }
 .rb-nowin { position: absolute; inset: 0; }
@@ -70,10 +70,10 @@
 .rb-rank {
     position: absolute; top: 8px; left: 8px;
     min-width: 20px; padding: 2px 6px 3px; text-align: center;
-    background: #e2cf9c; border: 1px solid #8a7649;
+    background: var(--brass-plate); border: 1px solid var(--brass-edge);
     box-shadow: inset 0 0 0 2px rgba(255, 253, 246, 0.45);
     font-family: var(--font-display); font-weight: 700; font-size: 9px;
-    letter-spacing: 0.14em; color: #4c3d1e;
+    letter-spacing: 0.14em; color: var(--brass-type);
 }
 
 /* the caption rides UP over the window's lower edge, so the nameplate below is
@@ -97,16 +97,16 @@
 .rb-cart {
     display: inline-flex; align-items: center; gap: 8px;
     padding: 5px 12px 6px;
-    background: linear-gradient(180deg, #eeddaf 0%, #e2cf9c 55%, #d3bd85 100%);
-    border: 1px solid #8a7649;
+    background: linear-gradient(180deg, var(--brass-plate-lit) 0%, var(--brass-plate) 55%, var(--brass-plate-lo) 100%);
+    border: 1px solid var(--brass-edge);
     box-shadow: inset 0 0 0 2px rgba(255, 253, 246, 0.5), 0 2px 6px rgba(60, 45, 20, 0.3);
     font-family: var(--font-display); font-weight: 700;
     font-size: clamp(9px, 0.7vw, 11.5px); letter-spacing: 0.22em;
-    text-transform: uppercase; color: #43310f; white-space: nowrap;
+    text-transform: uppercase; color: var(--brass-type); white-space: nowrap;
     max-width: 100%;
 }
 .rb-cart span { overflow: hidden; text-overflow: ellipsis; }
-.rb-cart i { flex: 0 0 auto; width: 5px; height: 5px; border: 1px solid #8a7649; transform: rotate(45deg); }
+.rb-cart i { flex: 0 0 auto; width: 5px; height: 5px; border: 1px solid var(--brass-edge); transform: rotate(45deg); }
 /* the podium's mounts name a rank in the window's corner, not a record — their
    single "Ground covered" label would be a nameplate saying nothing */
 .podium .rb-cart { display: none; }
@@ -114,20 +114,20 @@
 
 .rb-v {
     margin-top: 9px;
-    font-family: var(--font-display); font-weight: 700; color: #24401f;
+    font-family: var(--font-display); font-weight: 700; color: var(--ink-deep);
     font-size: clamp(19px, 1.7vw, 27px); line-height: 1;
 }
-.rb-v .u { font-size: 0.42em; font-weight: 400; color: #9a927c; margin-left: 3px; letter-spacing: 0.1em; }
+.rb-v .u { font-size: 0.42em; font-weight: 400; color: var(--engraved); margin-left: 3px; letter-spacing: 0.1em; }
 /* the trail and its year sit on the mount's floor, whatever the caption holds
    above them — so four mounts of one row all end the same way */
 .rb-name {
-    margin-top: auto; padding-top: 12px; font-size: 0.95em; line-height: 1.3; color: #24401f;
+    margin-top: auto; padding-top: 12px; font-size: 0.95em; line-height: 1.3; color: var(--ink-deep);
     display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
 }
 .rb-meta {
     display: flex; align-items: center; gap: 6px; margin-top: 5px;
     font-family: var(--font-display); font-size: 8.5px; letter-spacing: 0.16em;
-    text-transform: uppercase; color: #9a927c;
+    text-transform: uppercase; color: var(--engraved);
 }
 .rb-meta .yeardot { width: 8px; height: 8px; border-radius: 50%; display: inline-block; flex: 0 0 auto; }
 
@@ -153,4 +153,11 @@
 
 @media (max-width: 900px) {
     .podium { grid-template-columns: 1fr; max-width: 420px; }
+}
+
+/* Asked for less motion. The mounts are staggered on a transition-delay, so
+   without this the boards deal themselves in like a hand of cards. They still
+   arrive; they just don't travel. */
+@media (prefers-reduced-motion: reduce) {
+    .rb-mount { transition: none; transition-delay: 0s; }
 }

@@ -13,15 +13,27 @@
 (function () {
     'use strict';
 
-    const section = document.querySelector('.obs-section');
-    if (!section) return;
+    /* THREE SECTIONS, NOT ONE (August 2026). The Observatory's six panels are
+       now spread across Plates III, IV and V — see index.html. Every panel is
+       still built by this one file, because they are one instrument set; only
+       the reveal has to know there is more than one section, and each plate
+       reveals on its own as the reader reaches it. */
+    const sections = [...document.querySelectorAll('.obs-section')];
+    if (!sections.length) return;
 
     const SVGNS = 'http://www.w3.org/2000/svg';
     const svgEl = (tag, attrs) => { const n = document.createElementNS(SVGNS, tag); for (const k in attrs) n.setAttribute(k, attrs[k]); return n; };
 
-    // Sequential green ramp for density (light → dark = fewer → more hikes)
-    const GREEN = ['#d8e6d0', '#a9cca2', '#79ac80', '#4a7c59', '#2f5c40'];
-    const densityColor = h => h >= 50 ? GREEN[4] : h >= 16 ? GREEN[3] : h >= 6 ? GREEN[2] : h >= 2 ? GREEN[1] : GREEN[0];
+    /* THE DENSITY TINT IS GONE (August 2026). A territory's silhouette was
+       filled from a five-step green ramp by outing count — a third encoding of
+       a number the tile already prints in words AND already states in the size
+       of its block (3x3 / 2x2 / 1x1, which is the whole design of the mosaic).
+       Three ways of saying one thing, and the least precise of them was the
+       loudest. The silhouettes are now all one engraved ink, so the block sizes
+       carry the claim on their own, and the ramp's legend — .terr-legend, whose
+       swatches nothing had built for weeks — goes with it. */
+    const TERRITORY_INK = '#3d6b4b';   /* between --ink and --ink-deep: reads as
+                                          engraved land against the ink outline */
 
     // State names and the US/abroad test live in atlas-data.js (territoryKey /
     // territoryName / isUsState) — this panel is not the only place that files
@@ -51,14 +63,21 @@
         // National silhouettes for the countries walked outside the US, built by
         // tools/build-countries.py. Never fatal: a missing file just means the
         // country tiles fall back to their pennant.
-        fetch('assets/countries.json').then(r => r.ok ? r.json() : {}).catch(() => ({}))
-    ]).then(([hikes, usSvgText, countryShapes]) => {
+        fetch('assets/countries.json').then(r => r.ok ? r.json() : {}).catch(() => ({})),
+        /* The Specimen Sheets press the real GPS traces, so this plate needs the
+           geometry — the same cached, shared fetch map.html and the crew Service
+           Record use, not a second copy. Neither this nor the almanac is fatal:
+           without geometry a sheet simply has no specimens on it, and without
+           the almanac the vitals band drops its temperature cell. */
+        fetchTrailGeometries().catch(() => ({})),
+        fetch('data/almanac.json').then(r => r.ok ? r.json() : {}).catch(() => ({}))
+    ]).then(([hikes, usSvgText, countryShapes, geoms, almanac]) => {
         buildEffortField(hikes);
         buildTerritories(hikes, usSvgText, countryShapes);
         buildAscents(hikes);
         buildCadence(hikes);
         buildNetwork(hikes);
-        buildSpecimens(hikes);
+        buildSpecimens(hikes, geoms, almanac);
     });
 
     // Blend two hex colours — the atmospheric-haze workhorse for the panorama.
@@ -67,6 +86,73 @@
         const pb = b.match(/\w\w/g).map(x => parseInt(x, 16));
         return '#' + pa.map((v, i) => Math.round(v + (pb[i] - v) * t).toString(16).padStart(2, '0')).join('');
     };
+
+    /* An SVG gradient stop cannot reliably be written as `var(--desk)`, so a
+       chart that has to MIX its colours has to hold hex. It can still hold the
+       system's hex rather than its own: this reads the token from base.css, so
+       the panorama is painted in the same earth the rest of the volume is, and
+       retuning the palette retunes the mountains too. The fallback is only for
+       a stylesheet that has not arrived. */
+    const token = (() => {
+        const cs = getComputedStyle(document.documentElement);
+        return (name, fallback) => (cs.getPropertyValue(name) || '').trim() || fallback;
+    })();
+
+    /* ---- THE WASH -----------------------------------------------------------
+       HOW THIS PLATE SPENDS COLOUR, and it took two goes to get right.
+
+       The year inks are the Atlas's colour language, and for a while the True
+       Ascents spent them at full strength as fifteen mountain-sized FILLS —
+       which was far too loud for a leaf of paper. The obvious correction, and
+       the wrong one, was to take the colour out and leave the land in earth
+       tones with the ink on a hairline crest: honest, and lifeless. Ninety-five
+       per cent of the area went beige to make one per cent mean something.
+
+       The mistake in between was subtler and worth writing down, because it is
+       the reason a "muted palette" so often reads as mud: mixing every ink
+       toward one earth colour does not just lower the chroma, it drags every
+       HUE toward that colour's hue. Mixed 70% into the desk tone, 2022's blue
+       lands on #8e988f and 2024's green on #8d9f6c — two greys nobody could
+       tell apart, and five years that all looked like the same year.
+
+       A wash keeps the pigment and thins it. So: hold the ink's HUE exactly,
+       pull its saturation down to one shared target, and lift its lightness.
+       The five years stay unmistakably five colours — slate, rose, sage,
+       lavender, terracotta — and every one of them is a colour you could find
+       in ground pigment. The full-strength ink is then kept for the LINE work,
+       where a thin stroke can carry it without shouting.
+
+       `?sat=` and `?lig=` retune it live, for the same reason the film keeps
+       `?q=` and the map keeps `?leg=`: a thing you cannot look at is a thing
+       nobody checks. */
+    const hueOf = (hex) => {
+        const [r, g, b] = hex.match(/\w\w/g).map(x => parseInt(x, 16) / 255);
+        const mx = Math.max(r, g, b), mn = Math.min(r, g, b), d = mx - mn;
+        let h = 0;
+        if (d) {
+            if (mx === r) h = ((g - b) / d) % 6;
+            else if (mx === g) h = (b - r) / d + 2;
+            else h = (r - g) / d + 4;
+        }
+        return (h * 60 + 360) % 360;
+    };
+    const hsl = (h, s, l) => {
+        const c = (1 - Math.abs(2 * l - 1)) * s, x = c * (1 - Math.abs((h / 60) % 2 - 1)), m = l - c / 2;
+        const [r, g, b] = h < 60 ? [c, x, 0] : h < 120 ? [x, c, 0] : h < 180 ? [0, c, x]
+                        : h < 240 ? [0, x, c] : h < 300 ? [x, 0, c] : [c, 0, x];
+        return '#' + [r, g, b].map(v => Math.round((v + m) * 255).toString(16).padStart(2, '0')).join('');
+    };
+    const KNOBS = new URLSearchParams(location.search);
+    const knob = (k, d) => { const v = parseFloat(KNOBS.get(k)); return isFinite(v) ? v : d; };
+    // Danny's setting, chosen against the panorama on 8 August 2026: a fuller
+    // pigment laid down darker, so the range reads as painted ground rather
+    // than as a tint. Retune by eye with ?sat= / ?lig=, not by argument.
+    const WASH_S = knob('sat', 0.55);   // the shared chroma every year is thinned to
+    const WASH_L = knob('lig', 0.42);   // and the lightness it is laid down at
+    // `lift` moves the wash up or down that mid-tone: a sunlit crest, a shaded foot
+    const wash = (ink, lift = 0) => hsl(hueOf(ink),
+        Math.max(0, WASH_S + lift * 0.06),
+        Math.min(0.94, Math.max(0.16, WASH_L + lift)));
 
     /* THE PROFILE LINE IS GONE (August 2026). It read "You're a desert-loving,
        duo-hiking explorer who has climbed 15.1 vertical miles, stood on 15
@@ -117,7 +203,7 @@
         // gridlines + y labels (feet)
         for (let g = 0; g <= maxGain; g += 500) {
             const y = sy(g);
-            svg.appendChild(svgEl('line', { x1: ML, y1: y, x2: ML + plotW, y2: y, stroke: '#efe7d4', 'stroke-width': 1 }));
+            svg.appendChild(svgEl('line', { x1: ML, y1: y, x2: ML + plotW, y2: y, stroke: token('--rule-soft', '#e4dabc'), 'stroke-width': 1 }));
             const t = svgEl('text', { x: ML - 8, y: y + 3, 'text-anchor': 'end', class: 'ef-axis' });
             t.textContent = g.toLocaleString(); svg.appendChild(t);
         }
@@ -128,19 +214,24 @@
             t.textContent = mi; svg.appendChild(t);
         }
         // axes
-        svg.appendChild(svgEl('line', { x1: ML, y1: MT, x2: ML, y2: MT + plotH, stroke: '#d8ccae', 'stroke-width': 1.2 }));
-        svg.appendChild(svgEl('line', { x1: ML, y1: MT + plotH, x2: ML + plotW, y2: MT + plotH, stroke: '#d8ccae', 'stroke-width': 1.2 }));
-        const xtitle = svgEl('text', { x: ML + plotW / 2, y: H - 6, 'text-anchor': 'middle', class: 'ef-title' }); xtitle.textContent = 'Distance (miles)'; svg.appendChild(xtitle);
-        const ytitle = svgEl('text', { x: 15, y: MT + plotH / 2, 'text-anchor': 'middle', class: 'ef-title', transform: `rotate(-90 15 ${MT + plotH / 2})` }); ytitle.textContent = 'Elevation gain (ft)'; svg.appendChild(ytitle);
+        svg.appendChild(svgEl('line', { x1: ML, y1: MT, x2: ML, y2: MT + plotH, stroke: token('--rule', '#d8ccae'), 'stroke-width': 1.2 }));
+        svg.appendChild(svgEl('line', { x1: ML, y1: MT + plotH, x2: ML + plotW, y2: MT + plotH, stroke: token('--rule', '#d8ccae'), 'stroke-width': 1.2 }));
+        // Engraved caps, uppercased HERE rather than with `text-transform` —
+        // that property on SVG <text> is one of the things the two engines have
+        // historically disagreed about, and the Atlas is only ever checked in
+        // one of them at a time (see the parity rules in CLAUDE.md).
+        const xtitle = svgEl('text', { x: ML + plotW / 2, y: H - 6, 'text-anchor': 'middle', class: 'ef-title' }); xtitle.textContent = 'DISTANCE (MILES)'; svg.appendChild(xtitle);
+        const ytitle = svgEl('text', { x: 15, y: MT + plotH / 2, 'text-anchor': 'middle', class: 'ef-title', transform: `rotate(-90 15 ${MT + plotH / 2})` }); ytitle.textContent = 'ELEVATION GAIN (FEET)'; svg.appendChild(ytitle);
 
         // dots
         data.forEach(h => {
             const isSummit = h.summit_trail && h.summit_elevation;
             const yr = hikeYear(h);
+            // the ring is a STATE, so it is a class — the ink itself is named
+            // once in the stylesheet, with every other colour on this plate
             const dot = svgEl('circle', {
                 cx: sx(h.miles || 0), cy: sy(h.elevation_gain || 0), r: 5.5,
-                fill: yearColor(yr), stroke: isSummit ? '#2c3e50' : '#fffdf6',
-                'stroke-width': isSummit ? 2 : 1.4, class: 'ef-dot'
+                fill: yearColor(yr), class: 'ef-dot' + (isSummit ? ' is-summit' : '')
             });
             dot.dataset.year = yr;
             /* CROSS-LIT. Pointing at a dot is now answered by the land on the
@@ -231,6 +322,10 @@
             const maxFt = Math.ceil((maxPeak * 1.07) / 1000) * 1000;
             const yOf = ft => baseY - (ft / maxFt) * (baseY - topPad);
             const SKY = '#f5ecd2';   // what distance dissolves a ridge toward
+            /* The range's own earth, derived from the volume's desk tones so
+               the panorama is printed in the same ink as the leaf it sits on:
+               a sunlit crest, a shadowed foot, and a darker cut edge. */
+            const PAPER = token('--paper-card', '#fffdf6');
             const svg = svgEl('svg', { viewBox: `0 0 ${W} ${H}`, width: W, height: H, class: 'asc-svg' });
             const defs = svgEl('defs', {});
             svg.appendChild(defs);
@@ -244,9 +339,9 @@
             // Elevation lines, floating in the sky like survey marks (labels hug
             // the right edge, clear of the peak name-plates)
             for (let ft = 2000; ft < maxFt; ft += 2000) {
-                svg.appendChild(svgEl('line', { x1: 0, x2: W, y1: yOf(ft), y2: yOf(ft), stroke: '#b8a67c', 'stroke-width': 0.7, 'stroke-dasharray': '3 7', opacity: 0.5 }));
+                svg.appendChild(svgEl('line', { x1: 0, x2: W, y1: yOf(ft), y2: yOf(ft), stroke: token('--edge', '#b6a67e'), 'stroke-width': 0.7, 'stroke-dasharray': '3 7', opacity: 0.5 }));
                 const t = svgEl('text', { x: W - 8, y: yOf(ft) - 5, 'text-anchor': 'end', class: 'asc-axis' });
-                t.textContent = ft.toLocaleString() + ' ft'; svg.appendChild(t);
+                t.textContent = ft.toLocaleString() + ' FT'; svg.appendChild(t);
             }
 
             // Deterministic horizontal spread: coprime slot shuffle + seeded jitter,
@@ -289,46 +384,88 @@
                 // so where the bright line begins IS the trailhead.
                 const dHike = 'M' + dTrack.slice(2);
 
-                // Atmospheric perspective: the further back (taller) a ridge, the
-                // more it dissolves toward the sky. Front ridges keep full colour.
+                /* THE RANGE IS PRINTED LAND; THE CRESTLINE IS THE INK.
+                   ------------------------------------------------------------
+                   Every ridge used to be FILLED with its year's colour — so
+                   fifteen saturated inks stood as fifteen mountain-sized areas,
+                   overlapping, on a leaf of cream paper an inch from an
+                   engraved index and a printed collar. It was by a wide margin
+                   the loudest object in the volume, and the colour was doing
+                   the job badly at that: a year read as a shape rather than as
+                   a date, and the card beneath it has always said "the bright
+                   crestline is ground you actually walked" while the crestline
+                   was a 1.3 px line lost inside a mountain of the same hue.
+
+                   So the LAND is land — one earth ramp, the volume's own desk
+                   tones, lit at its crest and shadowed at its foot — and the
+                   YEAR INK is spent only on the line that is genuinely the
+                   subject: the track. That is the same rule the trip page's
+                   traverse keeps (only walked ground is filled) and the same
+                   one the map keeps (ink belongs to the visit).
+
+                   Each ridge is also given its own hairline SILHOUETTE, because
+                   the fifteen colours were quietly doing a second job as well —
+                   telling one overlapping range from the next. So the ridge
+                   keeps a hairline SILHOUETTE as well, in its own shadow. */
                 const hz = 0.68 * Math.pow(1 - i / Math.max(1, n - 1), 0.8);
                 const grad = (id, haze) => {
                     const g = svgEl('linearGradient', { id, x1: 0, y1: 0, x2: 0, y2: 1 });
-                    g.appendChild(svgEl('stop', { offset: '0%', 'stop-color': mix(mix(yc, '#fdf8ec', 0.30), SKY, haze) }));
-                    g.appendChild(svgEl('stop', { offset: '100%', 'stop-color': mix(mix(yc, '#2e2413', 0.32), SKY, haze) }));
+                    // objectBoundingBox units, so every ridge is lit at ITS OWN
+                    // crest and dark at its own foot — which is what makes a
+                    // near ridge's base read against a far ridge's skyline
+                    g.appendChild(svgEl('stop', { offset: '0%', 'stop-color': mix(wash(yc, 0.13), SKY, haze) }));
+                    g.appendChild(svgEl('stop', { offset: '100%', 'stop-color': mix(wash(yc, -0.19), SKY, haze) }));
                     defs.appendChild(g);
                 };
                 grad(`asc-g${i}`, hz);
                 grad(`asc-gl${i}`, 0);
-                const crestCol = haze => mix(mix(yc, '#4a3a1e', 0.35), SKY, haze);
+                // The ink recedes with distance, but only half as fast as the
+                // land does — a far crestline still has to read as its year.
+                // This is the ONE place the year is spent at full strength, and
+                // it is spent on the only thing that is genuinely the subject:
+                // the ground actually walked.
+                const crestCol = haze => mix(yc, SKY, haze * 0.42);
+                // the ridge's own shadow, so overlapping ranges separate as
+                // cut paper without borrowing a colour from anywhere else
+                const edgeCol = haze => mix(wash(yc, -0.34), SKY, haze * 0.85);
 
                 const g = svgEl('g', { class: 'asc-ridge' });
-                g.appendChild(svgEl('path', { d: dFill, fill: `url(#asc-g${i})` }));
-                g.appendChild(svgEl('path', { d: dHike, fill: 'none', stroke: crestCol(hz), 'stroke-width': 1.3, 'stroke-linejoin': 'round' }));
-                // The raised state: unhazed colours, a bolder crest, and survey
+                g.appendChild(svgEl('path', {
+                    d: dFill, fill: `url(#asc-g${i})`,
+                    stroke: edgeCol(hz), 'stroke-width': 1, 'stroke-linejoin': 'round'
+                }));
+                g.appendChild(svgEl('path', { d: dHike, fill: 'none', stroke: crestCol(hz), 'stroke-width': 2, 'stroke-linejoin': 'round' }));
+                // The raised state: unhazed land, a bolder crest, and survey
                 // marks pinning the real track — trailhead, summit, trail's end.
                 const lit = svgEl('g', { class: 'asc-lit-layer' });
-                lit.appendChild(svgEl('path', { d: dFill, fill: `url(#asc-gl${i})` }));
-                lit.appendChild(svgEl('path', { d: dHike, fill: 'none', stroke: crestCol(0), 'stroke-width': 2, 'stroke-linejoin': 'round' }));
+                lit.appendChild(svgEl('path', {
+                    d: dFill, fill: `url(#asc-gl${i})`,
+                    stroke: edgeCol(0), 'stroke-width': 0.9, 'stroke-linejoin': 'round'
+                }));
+                lit.appendChild(svgEl('path', { d: dHike, fill: 'none', stroke: crestCol(0), 'stroke-width': 2.6, 'stroke-linejoin': 'round' }));
                 [[x0, yL], [x0 + w, yR]].forEach(([x, y]) =>
-                    lit.appendChild(svgEl('circle', { cx: x.toFixed(1), cy: y.toFixed(1), r: 4, fill: '#fffdf6', stroke: crestCol(0), 'stroke-width': 2 })));
-                lit.appendChild(svgEl('circle', { cx: peakPt[0].toFixed(1), cy: peakPt[1].toFixed(1), r: 3.4, fill: crestCol(0), stroke: '#fffdf6', 'stroke-width': 1.4 }));
+                    lit.appendChild(svgEl('circle', { cx: x.toFixed(1), cy: y.toFixed(1), r: 4, fill: PAPER, stroke: crestCol(0), 'stroke-width': 2 })));
+                lit.appendChild(svgEl('circle', { cx: peakPt[0].toFixed(1), cy: peakPt[1].toFixed(1), r: 3.4, fill: crestCol(0), stroke: PAPER, 'stroke-width': 1.4 }));
                 g.appendChild(lit);
                 svg.appendChild(g);
                 ridgeGroups.push({ o, g, dFill, px: Math.max(70, Math.min(W - 70, px)), py });
             });
 
             // The ground the panorama stands on
-            svg.appendChild(svgEl('rect', { x: 0, y: baseY, width: W, height: H - baseY, fill: '#cdbb90' }));
-            svg.appendChild(svgEl('line', { x1: 0, x2: W, y1: baseY, y2: baseY, stroke: '#8a7649', 'stroke-width': 1.4 }));
+            svg.appendChild(svgEl('rect', { x: 0, y: baseY, width: W, height: H - baseY, fill: token('--desk-lit', '#c8b892') }));
+            svg.appendChild(svgEl('line', { x1: 0, x2: W, y1: baseY, y2: baseY, stroke: token('--brass-edge', '#8a7649'), 'stroke-width': 1.4 }));
 
             // These labels tell climbs apart, so an unnamed high point falls
             // back to its trail — climbName's job. Abbreviated only to buy
             // horizontal room on a crowded crestline.
+            // Lettered as an atlas letters a summit: small caps, the height
+            // beside it. Uppercased here rather than with `text-transform`,
+            // which on SVG <text> is exactly the kind of thing the two engines
+            // have disagreed about (see the parity rules in CLAUDE.md).
             const shortPeak = h => climbName(h).replace(/\bMountain\b/i, 'Mtn');
 
             // Name the three highest ridges; everything else reveals on hover.
-            ridgeGroups.slice(0, 3).forEach(r => labels.push({ x: r.px, y: r.py - 10, text: `${shortPeak(r.o.h)} · ${r.o.h.summit_elevation.toLocaleString()} ft` }));
+            ridgeGroups.slice(0, 3).forEach(r => labels.push({ x: r.px, y: r.py - 10, text: `${shortPeak(r.o.h)} · ${r.o.h.summit_elevation.toLocaleString()} ft`.toUpperCase() }));
             // Nudge apart any label pair that would collide
             labels.sort((a, b) => a.x - b.x);
             for (let i = 1; i < labels.length; i++) {
@@ -453,6 +590,9 @@
            claim is "you were here". */
         const spanOf = n => n >= 40 ? 3 : n >= 6 ? 2 : 1;
         terrs.forEach(t => { t.span = spanOf(t.hikes + t.viewpoints); });
+        // the busiest territory sets the deepest wash; everything else is read
+        // against it, so the scale re-levels itself as the Atlas grows
+        const terrMax = Math.max(1, ...terrs.map(t => t.hikes + t.viewpoints));
 
         terrs.forEach(t => {
             const isUS = isUsState(t.abbr);
@@ -481,9 +621,68 @@
             const shape = !isUS && countryShapes && countryShapes[t.abbr];
             // Reuse the real state silhouette from the US map asset
             const srcPaths = usDoc.querySelectorAll('.' + t.abbr.toLowerCase());
+            /* THE TERRITORY FILLS UP OVER THE YEARS.
+               ------------------------------------------------------------
+               This silhouette was tinted from a five-step green ramp by outing
+               count — a third encoding of a number the tile already prints in
+               words and already states in the size of its block. Taking the
+               ramp away was right; leaving eight identical beige shapes behind
+               was not. Beige is not restraint, it is just the absence of a
+               decision.
+
+               So the outline is filled bottom to top with the years it was
+               collected in, each band's height its share of the outings —
+               washed, so a 3x3 block of colour still sits on paper, with the
+               full ink kept for the coastline. California becomes five strata
+               deep; Oregon, walked once, is a single clean block of the year it
+               happened. It is the same fact the plate's own year key already
+               explains, in the Atlas's own colours, and it says something the
+               old ramp never could: not just how much, but WHEN.
+
+               The coast stays a non-scaling hairline (see the stylesheet), so a
+               wide state and a narrow one get the same weight on screen. It
+               used to be `bbox * 0.012` — a coastline whose thickness depended
+               on how big the state happened to be. */
+            /* STAMPED WITH ITS YEAR, INKED AS DEEP AS IT IS WALKED.
+               Two facts in one wash, and neither of them invents geography —
+               which is what killed the version before this one. Filling the
+               outline bottom-to-top with year bands was colourful and read
+               beautifully as a chart, but a horizontal band inside a MAP SHAPE
+               means latitude: California came out saying its north was one
+               year and its south another. A silhouette can only ever be tinted
+               as a whole.
+
+               So the whole shape takes the HUE of the year the territory was
+               first collected — the same language the Specimen Drawer's
+               "first collected" plate uses — and the DEPTH of that wash is how
+               much has been walked there. California is a deep 2022; Oregon,
+               walked once, is the palest breath of its own year. The depth
+               curve is a root rather than a straight line, so a single hike
+               still registers as ink rather than as paper. */
+            const paint = (tsvg, d) => {
+                const first = (t.hs || []).reduce((a, h) =>
+                    a === null || compareHikesChrono(h, a) < 0 ? h : a, null);
+                let fill = token('--land', '#e3d7b6');
+                if (first) {
+                    const depth = Math.pow(Math.min(1, (t.hikes + t.viewpoints) / terrMax), 0.42);
+                    // ...and every wash is laid over the paper's own land tone,
+                    // never straight onto white. Without that last step the
+                    // deepest tile (California, and it is also the LARGEST) came
+                    // out a flat saturated blue that read as a button rather
+                    // than as a printed plate. A tint on paper carries the
+                    // paper with it.
+                    fill = mix(hsl(hueOf(yearColor(hikeYear(first))),
+                                   0.20 + 0.24 * depth,
+                                   0.83 - 0.25 * depth),
+                               token('--land', '#e3d7b6'), 0.2);
+                }
+                tsvg.appendChild(svgEl('path', { d, fill, class: 'terr-land' }));
+                tsvg.appendChild(svgEl('path', { d, class: 'terr-coast' }));
+            };
+
             if (shape) {
                 const tsvg = svgEl('svg', { viewBox: shape.viewBox });
-                tsvg.appendChild(svgEl('path', { d: shape.d, fill: densityColor(t.hikes + t.viewpoints), stroke: '#2f5c40', 'stroke-width': 1.1, 'stroke-linejoin': 'round' }));
+                paint(tsvg, shape.d);
                 silo.appendChild(tsvg);
             } else if (isUS && srcPaths.length) {
                 const d = Array.from(srcPaths).map(p => p.getAttribute('d')).filter(Boolean).join(' ');
@@ -492,13 +691,13 @@
                 const bb = measure.getBBox();
                 const pad = Math.max(bb.width, bb.height) * 0.06 + 2;
                 const tsvg = svgEl('svg', { viewBox: `${bb.x - pad} ${bb.y - pad} ${bb.width + pad * 2} ${bb.height + pad * 2}` });
-                tsvg.appendChild(svgEl('path', { d, fill: densityColor(t.hikes + t.viewpoints), stroke: '#2f5c40', 'stroke-width': Math.max(bb.width, bb.height) * 0.012, 'stroke-linejoin': 'round' }));
+                paint(tsvg, d);
                 silo.appendChild(tsvg);
             } else {
                 // Fallback (a country walked before build-countries.py has been
                 // run for it): a pennant so the tile still reads as collected.
                 const tsvg = svgEl('svg', { viewBox: '0 0 24 24' });
-                tsvg.appendChild(svgEl('path', { d: 'M7 22V3l11 3.5L7 10', fill: densityColor(t.hikes + t.viewpoints), stroke: '#2f5c40', 'stroke-width': 1, 'stroke-linejoin': 'round' }));
+                paint(tsvg, 'M7 22V3l11 3.5L7 10');
                 silo.appendChild(tsvg);
             }
 
@@ -682,11 +881,12 @@
         for (let m = 0; m < 12; m++) {
             const a = m * seg;
             const t = svgEl('text', { x: cx + (R + 22) * Math.sin(a), y: cy - (R + 22) * Math.cos(a) + 4, 'text-anchor': 'middle', class: monthTotal[m] === maxT ? 'cad-month cad-month-peak' : 'cad-month' });
-            t.textContent = MONTHS[m]; svg.appendChild(t);
+            // engraved caps, like every other label printed on this leaf
+            t.textContent = MONTHS[m].toUpperCase(); svg.appendChild(t);
         }
 
         // A small compass rose in the hub — a fire-lookout map instrument, not a pie hole
-        svg.appendChild(svgEl('circle', { cx, cy, r: r0 - 4, fill: '#fbf7ea', stroke: '#d8ccae', 'stroke-width': 1 }));
+        svg.appendChild(svgEl('circle', { cx, cy, r: r0 - 4, fill: token('--paper-warm', '#fbf7ea'), stroke: token('--rule', '#d8ccae'), 'stroke-width': 1 }));
         const star = r0 - 12, thin = star * 0.34;
         const starPts = [];
         for (let k = 0; k < 8; k++) {
@@ -694,8 +894,8 @@
             const r = k % 2 === 0 ? star : thin;
             starPts.push(`${(cx + r * Math.sin(a)).toFixed(1)},${(cy - r * Math.cos(a)).toFixed(1)}`);
         }
-        svg.appendChild(svgEl('polygon', { points: starPts.join(' '), fill: '#b9a97f', stroke: '#8a7a52', 'stroke-width': 0.6, 'stroke-linejoin': 'round' }));
-        svg.appendChild(svgEl('circle', { cx, cy, r: 3, fill: '#6f6142' }));
+        svg.appendChild(svgEl('polygon', { points: starPts.join(' '), fill: token('--brass-plate-lo', '#d3bd85'), stroke: token('--brass-edge', '#8a7649'), 'stroke-width': 0.6, 'stroke-linejoin': 'round' }));
+        svg.appendChild(svgEl('circle', { cx, cy, r: 3, fill: token('--brass-deep', '#7d6231') }));
 
         mount.appendChild(svg);
 
@@ -704,125 +904,365 @@
         const SEASON = ['winter', 'winter', 'spring', 'spring', 'spring', 'summer', 'summer', 'summer', 'fall', 'fall', 'fall', 'winter'];
         const cap = document.getElementById('cad-caption');
         if (cap) cap.innerHTML = `You answer the call most in <b>${FULL[peakM]}</b> — the heart of <b>${SEASON[peakM]}</b>. Each ring outward is another year on the trail.`;
-        const leg = document.getElementById('cad-legend');
-        if (leg) leg.innerHTML = years.map(y => `<span class="cad-key"><span class="cad-key-sw" style="background:${yearColor(y)}"></span>${y}</span>`).join('');
+        /* THE CADENCE'S OWN KEY IS GONE (August 2026). The year ink is stated
+           once for the whole volume, in the left leaf's collar — see
+           keymap.js's buildYearKey. This panel was one of only two that
+           explained the colours, in a shape that did not match the other,
+           while six panels using the same colours explained nothing. */
     }
 
-    // ============ The Specimen Drawer (biomes as a naturalist's cabinet) ============
-    // Nine kinds of country the Atlas has collected, each pinned as one photograph
-    // in a wooden specimen drawer — most-hiked first, with a count stamp for how
-    // many outings that country holds. The one deliberate photo exception in the
-    // Observatory: nine lazy-loaded, small-transform Cloudinary thumbnails.
+    /* ========================================================================
+       THE SPECIMEN SHEETS (Plate V) — the ground itself, pressed
+       ------------------------------------------------------------------------
+       Every trailprint walked in one kind of country, mounted on one sheet at
+       ONE TRUE SCALE, each trace in the ink of the year it was walked. The site
+       is called the Trailprint Atlas; this is that, literally.
+
+       WHAT IT REPLACED. A cabinet of ten wooden drawer fronts with a photograph
+       on a shelf beside it, where the photograph WAS the specimen. It spent
+       half the leaf on furniture, and the thing being collected was a picture
+       when what this Atlas collects is ground walked. (The pitch before that
+       built the drawer on the flora/fauna fields — struck, because those are
+       AI-drafted lists of species native to an area rather than things anyone
+       saw, and a reader would reasonably infer otherwise. Do not revive them as
+       a factual claim about an outing anywhere on this site.)
+
+       VIEWPOINTS ARE OUT, AND IT RESOLVES WITHOUT A CAVEAT. Measured: the ten
+       records with no GPX are EXACTLY the ten `hike_type: "Viewpoint"` records.
+       So excluding them gives 113 hikes, 113 traces, 10 geographies and no
+       gaps — nothing has to be explained to a visitor about a missing track.
+
+       ---- THE TWO DECISIONS THAT MAKE THE SHEET WORK --------------------
+
+       1. ONE SHEET, ONE SCALE — never a grid of equal cells. Desert's traces
+          run 163 m to 5,383 m end to end, a spread of 33:1, so in 28 equal
+          cells the short walks become dots. Packed onto a single sheet at a
+          shared metres-per-pixel they come out 17 px / 86 px / 570 px, and the
+          smallest is simply a small specimen beside a big one — which is the
+          truth, and the whole point. The scale bar at the foot is real.
+
+       2. PACKED AGAINST THE INK, NOT THE BOUNDING BOX. A trail is a thin line:
+          its box is almost entirely air. Row-packing the boxes reserved all of
+          that air and left the sheet looking clinical and half-empty — measured
+          61% box coverage, and everything drawn at half the size it could be.
+          Each trace is now rasterised at its true scale into a coarse
+          occupancy grid, thickened by a clearance so nothing can ever touch,
+          and dropped into the topmost-leftmost place its ACTUAL SHAPE fits — so
+          a short spur settles inside the bend of a long loop. Same paper,
+          exactly twice the drawing scale, nothing overlapping.
+
+       Two things are deliberately NOT done. Specimens are never ROTATED: a
+       herbarium sheet turns a fern freely, but a trailprint has north at the
+       top and turning it would make the shape a lie. And nothing is jittered
+       for "organic" texture — the irregularity here is the real irregularity of
+       the trails, which is the only kind worth having.
+       ===================================================================== */
     const BIOME_COLORS = {
         'Desert': '#c9a566', 'Chaparral': '#a7a058', 'Coastal Chaparral': '#8fb08a',
         'Coastal': '#6fb0ac', 'Riparian Canyon': '#b77d52', 'Riparian Forest': '#3f7a55',
         'Riparian Meadow': '#8cc06a', 'Mountain Forest': '#2f5c40', 'Urban Edge': '#9c9486',
         'Tundra': '#7f9490'
     };
-    // Hand-picked specimen per biome: [trail_id, image index]. Chosen for the
-    // landscape, not the people — swap freely as better photographs join the Atlas.
-    // Any biome missing here falls back to its earliest photographed hike.
-    const SPECIMEN_PICKS = {
-        'Desert': ['tta_06', 1],
-        'Mountain Forest': ['tta_47', 0],
-        'Chaparral': ['tta_20', 0],
-        'Riparian Canyon': ['tta_39', 0],
-        'Urban Edge': ['tta_70', 0],
-        'Coastal Chaparral': ['tta_103', 0],
-        'Coastal': ['tta_68', 3],
-        'Riparian Meadow': ['tta_52', 0],
-        'Riparian Forest': ['tta_51', 0],
-        'Tundra': ['tta_117', 0]
-    };
-    function buildSpecimens(hikes) {
-        const mount = document.getElementById('biomes');
-        if (!mount) return;
-        const byBio = {};
+    /* SPECIMEN_PICKS lived here as [trail_id, image index] — a shape that breaks
+       silently the moment a photograph is reordered in a hike's roster. The ten
+       hand-picked frames are GEOGRAPHY_STARS in config.js now, as public IDs,
+       beside TRIP_STARS: one place in the Atlas where a curated photograph is
+       chosen, and one ritual (the wizard asks) that keeps the list complete. */
+
+    const SP_CELL = 6;    // px per occupancy cell — fine enough to nest, coarse enough to be free
+    const SP_CLEAR = 2;   // cells of clearance, so two specimens can never touch
+
+    /* Locally planar, in METRES. "True relative scale" means nothing measured in
+       degrees: a degree of longitude shrinks with latitude, so a Denali trace
+       and a Joshua Tree trace would be drawn on two different rulers. */
+    function spMetres(segments) {
+        const pts = [];
+        segments.forEach(seg => seg.forEach(c => pts.push(c)));   // [lat, lng]
+        if (pts.length < 2) return null;
+        const lat0 = pts.reduce((s, c) => s + c[0], 0) / pts.length;
+        const kx = 111320 * Math.cos(lat0 * Math.PI / 180), ky = 110540;
+        const xy = pts.map(c => [c[1] * kx, -c[0] * ky]);
+        const xs = xy.map(p => p[0]), ys = xy.map(p => p[1]);
+        const x0 = Math.min(...xs), y0 = Math.min(...ys);
+        return { pts: xy.map(p => [p[0] - x0, p[1] - y0]),
+                 w: Math.max(...xs) - x0, mh: Math.max(...ys) - y0 };
+    }
+
+    // the trace's own ink, thickened by the clearance, as a list of grid cells
+    function spMask(it, scale) {
+        const c = SP_CLEAR;
+        const mw = Math.ceil(it.w * scale / SP_CELL) + 2 * c + 1;
+        const mh = Math.ceil(it.mh * scale / SP_CELL) + 2 * c + 1;
+        const grid = new Uint8Array(mw * mh);
+        const disc = [];
+        for (let dy = -c; dy <= c; dy++) for (let dx = -c; dx <= c; dx++)
+            if (dx * dx + dy * dy <= c * c + 0.5) disc.push([dx, dy]);
+        const stamp = (px, py) => {
+            const gx = Math.round(px / SP_CELL) + c, gy = Math.round(py / SP_CELL) + c;
+            for (let k = 0; k < disc.length; k++) {
+                const x = gx + disc[k][0], y = gy + disc[k][1];
+                if (x >= 0 && y >= 0 && x < mw && y < mh) grid[y * mw + x] = 1;
+            }
+        };
+        for (let i = 1; i < it.pts.length; i++) {
+            const a = it.pts[i - 1], b = it.pts[i];
+            const ax = a[0] * scale, ay = a[1] * scale, bx = b[0] * scale, by = b[1] * scale;
+            const n = Math.max(1, Math.ceil(Math.hypot(bx - ax, by - ay) / (SP_CELL * 0.6)));
+            for (let k = 0; k <= n; k++) stamp(ax + (bx - ax) * k / n, ay + (by - ay) * k / n);
+        }
+        const dxs = [], dys = [];
+        for (let y = 0; y < mh; y++) for (let x = 0; x < mw; x++) if (grid[y * mw + x]) { dxs.push(x); dys.push(y); }
+        return { mw, mh, dxs: Int16Array.from(dxs), dys: Int16Array.from(dys), off: c };
+    }
+
+    /* `reserve` is the photograph's rectangle, blocked out BEFORE a single
+       trace is placed so the specimens nest around the evidence rather than
+       under it. It is the reason the plate can sit on the sheet at all. */
+    function spNest(items, W, H, scale, reserve) {
+        const GW = Math.ceil(W / SP_CELL), GH = Math.ceil(H / SP_CELL);
+        const occ = new Uint8Array(GW * GH);
+        if (reserve) {
+            const x0 = Math.max(0, Math.floor(reserve.x / SP_CELL) - SP_CLEAR);
+            const y0 = Math.max(0, Math.floor(reserve.y / SP_CELL) - SP_CLEAR);
+            const x1 = Math.min(GW, Math.ceil((reserve.x + reserve.w) / SP_CELL) + SP_CLEAR);
+            const y1 = Math.min(GH, Math.ceil((reserve.y + reserve.h) / SP_CELL) + SP_CLEAR);
+            for (let y = y0; y < y1; y++) for (let x = x0; x < x1; x++) occ[y * GW + x] = 1;
+        }
+        const place = [];
+        for (let n = 0; n < items.length; n++) {
+            const m = spMask(items[n], scale);
+            if (m.mw > GW || m.mh > GH) return null;
+            let fx = -1, fy = -1;
+            for (let gy = 0; gy + m.mh <= GH && fx < 0; gy++) {
+                for (let gx = 0; gx + m.mw <= GW; gx++) {
+                    let clash = false;
+                    for (let i = 0; i < m.dxs.length; i++) {
+                        if (occ[(gy + m.dys[i]) * GW + gx + m.dxs[i]]) { clash = true; break; }
+                    }
+                    if (!clash) { fx = gx; fy = gy; break; }
+                }
+            }
+            if (fx < 0) return null;
+            for (let i = 0; i < m.dxs.length; i++) occ[(fy + m.dys[i]) * GW + fx + m.dxs[i]] = 1;
+            place.push({ it: items[n], x: (fx + m.off) * SP_CELL, y: (fy + m.off) * SP_CELL });
+        }
+        return place;
+    }
+
+    // the largest scale at which every specimen still fits, found by bisection
+    function spFit(items, W, H, reserve) {
+        // a floor first: a lone specimen on a small sheet can overflow once the
+        // clearance is added, and a null here used to be iterated straight into
+        // a crash. Walk it down until it holds.
+        let lo = Math.min(W / Math.max(...items.map(i => i.w || 1)),
+                          H / Math.max(...items.map(i => i.mh || 1))) * 0.45;
+        let best = null;
+        for (let g = 0; g < 14 && !best; g++) { best = spNest(items, W, H, lo, reserve); if (!best) lo *= 0.72; }
+        if (!best) return null;
+        let hi = lo * 4, scale = lo;
+        for (let i = 0; i < 9; i++) {
+            const mid = (lo + hi) / 2;
+            const p = spNest(items, W, H, mid, reserve);
+            if (p) { best = p; scale = mid; lo = mid; } else hi = mid;
+        }
+        return { place: best, scale };
+    }
+
+    function buildSpecimens(hikes, geoms, almanac) {
+        const indexEl = document.getElementById('spec-index');
+        const sheetEl = document.getElementById('spec-sheet');
+        if (!indexEl || !sheetEl) return;
+
+        const byBio = {}, allByBio = {};
         hikes.forEach(h => {
             const b = h.primary_geography || 'Unknown';
-            (byBio[b] = byBio[b] || []).push(h);
+            (allByBio[b] = allByBio[b] || []).push(h);
+            if (!isViewpoint(h)) (byBio[b] = byBio[b] || []).push(h);
         });
-        const items = Object.entries(byBio).map(([name, hs]) => ({ name, hs, count: hs.length })).sort((a, b) => b.count - a.count);
-        const total = items.reduce((s, i) => s + i.count, 0);
-        if (!total) return;
-        const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+        const items = Object.entries(byBio).map(([name, hs]) => {
+            const specimens = [];
+            hs.forEach(h => {
+                const segs = geoms && geoms[h.trail_id];
+                const m = segs && spMetres(segs);
+                if (m) specimens.push({ h, ...m });
+            });
+            specimens.sort((a, b) => (b.w * b.mh) - (a.w * a.mh));   // biggest footprint settles first
+            const temps = hs.flatMap(h => {
+                const a = almanac[h.trail_id];
+                return a ? [a.sunrise_f, a.apex_f, a.sunset_f].filter(v => typeof v === 'number') : [];
+            });
+            const months = {};
+            hs.forEach(h => { const m = hikeMonth(h); months[m] = (months[m] || 0) + 1; });
+            const chrono = [...hs].sort(compareHikesChrono);
+            return {
+                name, hs, allHs: allByBio[name] || hs, specimens,
+                count: hs.length,
+                trails: new Set(hs.map(h => h.trail_name)).size,
+                miles: hs.reduce((s, h) => s + (h.miles || 0), 0),
+                lo: temps.length ? Math.min(...temps) : null,
+                hi: temps.length ? Math.max(...temps) : null,
+                peakMonth: +Object.entries(months).sort((a, b) => b[1] - a[1])[0][0],
+                first: chrono[0], last: chrono[chrono.length - 1]
+            };
+        }).sort((a, b) => b.count - a.count);
+        if (!items.length) return;
 
-        // The cabinet: nine wooden drawer fronts with brass label plates. Pulling
-        // one lifts its specimen card onto the display shelf beside it — one
-        // country at a time, and each photograph only loads when its drawer opens.
-        mount.classList.add('spec-cabinet-wrap');
-        const cabinet = document.createElement('div');
-        cabinet.className = 'spec-cabinet';
-        const display = document.createElement('div');
-        display.className = 'spec-display';
-        mount.append(cabinet, display);
+        const ROMAN = ['I','II','III','IV','V','VI','VII','VIII','IX','X','XI','XII'];
+        const MONTH = ['January','February','March','April','May','June',
+                       'July','August','September','October','November','December'];
 
-        const buildCard = it => {
-            // The pinned photograph: the hand-picked specimen, or the earliest
-            // photographed hike of that country as a fallback.
-            const pick = SPECIMEN_PICKS[it.name];
-            let hike = pick && it.hs.find(h => h.trail_id === pick[0]);
-            let imgIdx = hike ? pick[1] : 0;
-            if (!hike || !(hike.images || [])[imgIdx]) {
-                hike = it.hs.slice().sort(compareHikesChrono).find(h => (h.images || []).length);
-                imgIdx = 0;
-            }
-            const first = it.hs.slice().sort(compareHikesChrono)[0];
-            const fd = new Date(first.date_completed);
-            const collected = `${MON[fd.getUTCMonth()]} ${fd.getUTCFullYear()}`;
-
-            const card = document.createElement('a');
-            card.className = 'spec-card';
-            card.href = hike ? 'hike.html?id=' + hike.trail_id : 'map.html';
-            card.style.setProperty('--bio', BIOME_COLORS[it.name] || '#9a8f77');
-            const img = hike
-                ? `<img loading="lazy" src="${cloudinaryUrl(hike.images[imgIdx], 'w_640,h_440,c_fill,g_auto,q_auto,f_auto')}" alt="${it.name} — ${hike.trail_name}">`
-                : '<div class="spec-empty">specimen pending</div>';
-            card.innerHTML = `
-                <div class="spec-photo">${img}<span class="spec-stamp">&times;&thinsp;${it.count}</span></div>
-                <div class="spec-plate">
-                    <div class="spec-name">${it.name}</div>
-                    <div class="spec-meta">${hike ? hike.location : ''}</div>
-                    <div class="spec-meta2">first collected ${collected} · ${it.count} outing${it.count === 1 ? '' : 's'}</div>
-                </div>`;
-            return card;
-        };
-
-        const fronts = [];
-        const open = (idx, land) => {
-            fronts.forEach((f, i) => f.classList.toggle('open', i === idx));
-            display.replaceChildren(buildCard(items[idx]));
-            // Pulling a drawer stands the leaf on every outing of that country.
-            // Not on load, though: the plate's resting frame is the home ground,
-            // and the page should not have moved it before anyone touched it.
-            if (land) lightLand(items[idx].hs, items[idx].name,
-                `${items[idx].name} · ${items[idx].count} outing${items[idx].count === 1 ? '' : 's'}`);
-        };
-        items.forEach((it, idx) => {
-            const btn = document.createElement('button');
-            btn.type = 'button';
-            btn.className = 'spec-front';
-            btn.style.setProperty('--bio', BIOME_COLORS[it.name] || '#9a8f77');
-            btn.innerHTML = `<span class="spec-front-plate">${it.name}</span><span class="spec-front-pull"></span>`;
-            btn.addEventListener('click', () => open(idx, true));
-            cabinet.appendChild(btn);
-            fronts.push(btn);
+        // ---- the index: one engraved label per sheet ----
+        items.forEach((it, i) => {
+            const tab = document.createElement('button');
+            tab.type = 'button';
+            tab.className = 'spec-tab';
+            tab.innerHTML = `<span class="n">${ROMAN[i]}</span>${it.name}`;
+            tab.addEventListener('click', () => open(i));
+            indexEl.appendChild(tab);
+            it.tab = tab;
         });
-        // Ten drawers in a three-wide chest leaves two cells, and an empty
-        // corner inside a bordered box is the same thing that looked broken on
-        // the Territories index. A chest has blank fronts; print them.
-        for (let i = items.length % 3 ? 3 - (items.length % 3) : 0; i > 0; i--) {
-            const blank = document.createElement('div');
-            blank.className = 'spec-front spec-blank';
-            blank.setAttribute('aria-hidden', 'true');
-            cabinet.appendChild(blank);
+
+        let openIx = -1, mountEl = null;
+
+        function open(ix) {
+            openIx = ix;
+            items.forEach((it, i) => it.tab.classList.toggle('is-open', i === ix));
+            render();
         }
-        open(0, false);   // home ground starts pulled, but does not claim the leaf
+
+        /* R2 — THE SHEET IS RE-DRAWN TO THE MEASURED WIDTH, NEVER SCALED TO IT.
+           A scaled sheet would keep the packing of whatever width it was first
+           built at, so a wide leaf would show a sheet packed for a narrow one
+           with the traces stretched. Re-packing is cheap (8 ms on the busiest
+           sheet), so it simply happens again. */
+        function render() {
+            const it = items[openIx];
+            if (!it) return;
+            const W = Math.max(360, Math.round(sheetEl.clientWidth - 40) || 900);
+            const H = Math.round(Math.min(520, Math.max(300, W * 0.46)));
+
+            // the evidence goes bottom-right, and its room is claimed first
+            const pw = Math.round(Math.min(250, Math.max(150, W * 0.23)));
+            const ph = Math.round(pw * 0.78);
+            const reserve = { x: W - pw, y: H - ph, w: pw, h: ph };
+
+            const fit = it.specimens.length ? spFit(it.specimens, W, H, reserve) : null;
+
+            const star = geographyStar(it.name, it.hs);
+            // searched across ALL the geography's records, viewpoints included:
+            // a scenic stop is still a photograph of that country, even though
+            // it has no GPX and so presses no specimen onto the sheet
+            const starHike = star ? it.allHs.find(h => (h.images || []).includes(star)) : null;
+            const bio = BIOME_COLORS[it.name] || 'var(--engraved)';
+            const temp = it.lo === null ? '&mdash;' : `${it.lo}&ndash;${it.hi}<span class="u">&deg;F</span>`;
+            const span = hikeYear(it.first) === hikeYear(it.last)
+                ? `${hikeYear(it.first)}` : `${hikeYear(it.first)}&ndash;${hikeYear(it.last)}`;
+
+            sheetEl.innerHTML = `
+                <div class="sp-collar">
+                    <div class="sp-ct">
+                        <div class="sp-kicker">Sheet ${ROMAN[openIx]} of ${items.length}</div>
+                        <h4 class="sp-name">${it.name}</h4>
+                        <div class="sp-sub">Collected ${span}, most often in ${MONTH[it.peakMonth]}.</div>
+                    </div>
+                    <div class="sp-ct-right">${it.specimens.length} specimen${it.specimens.length === 1 ? '' : 's'}<br>pressed at true scale</div>
+                </div>
+                <div class="sp-vitals">
+                    <div class="sp-vital"><div class="sp-v">${it.count}</div><div class="sp-l">Outings</div></div>
+                    <div class="sp-vital"><div class="sp-v">${it.trails}</div><div class="sp-l">Trails</div></div>
+                    <div class="sp-vital"><div class="sp-v">${Math.round(it.miles)}<span class="u">mi</span></div><div class="sp-l">Walked</div></div>
+                    <div class="sp-vital"><div class="sp-v">${temp}</div><div class="sp-l">Walked in</div></div>
+                </div>
+                <div class="sp-mount" id="sp-mount"></div>
+                <div class="sp-foot">
+                    <div class="sp-read">Traced from the recorded GPX &middot; every specimen at one true scale &middot;
+                        point at one to stand on it</div>
+                    <div class="sp-scale" id="sp-scale"></div>
+                </div>`;
+
+            mountEl = sheetEl.querySelector('#sp-mount');
+
+            const svg = svgEl('svg', { viewBox: `0 0 ${W} ${H}`, width: W, height: H });
+            svg.appendChild(svgEl('rect', { x: 0.5, y: 0.5, width: W - 1, height: H - 1, class: 'sp-paper' }));
+            (fit ? fit.place : []).forEach(({ it: sp, x, y }) => {
+                const d = 'M' + sp.pts.map(p => `${(x + p[0] * fit.scale).toFixed(1)},${(y + p[1] * fit.scale).toFixed(1)}`).join('L');
+                const g = svgEl('g', {});
+                const line = svgEl('path', { d, class: 'sp-trace', stroke: yearColor(hikeYear(sp.h)), 'stroke-width': 1.6 });
+                g.appendChild(line);
+                // a fat invisible stroke, so a 17 px specimen is still pointable
+                g.appendChild(svgEl('path', { d, class: 'sp-hit', 'stroke-width': 13 }));
+                /* THE SHEET DOES NOT NAME WHAT THE LEAF IS ALREADY NAMING.
+                   This used to print the trail's name, miles, climb and date
+                   into the foot collar. Every one of those is already on the
+                   left leaf a few inches away, in bigger type, over a
+                   photograph of the actual ground — so the sheet was answering
+                   its own question in the reader's peripheral vision. It reads
+                   fine on a page of its own and is pure redundancy on the
+                   spread; the cross-lit law exists precisely so a panel does
+                   not have to say this. What the sheet keeps is the part only
+                   it can do: everything else steps back so the one you are on
+                   stands out. */
+                g.addEventListener('mouseenter', () => {
+                    mountEl.classList.add('lit'); line.classList.add('on');
+                    lightLand([sp.h], sp.h.trail_name, sp.h.location);
+                });
+                g.addEventListener('mouseleave', () => {
+                    mountEl.classList.remove('lit'); line.classList.remove('on');
+                });
+                g.addEventListener('click', () => { location.href = `hike.html?id=${sp.h.trail_id}`; });
+                svg.appendChild(g);
+            });
+            mountEl.appendChild(svg);
+
+            // the evidence, pinned into the room reserved for it
+            const plate = document.createElement(starHike ? 'a' : 'div');
+            plate.className = 'sp-plate' + (star ? '' : ' is-awaited');
+            plate.style.cssText = `left:${reserve.x}px; top:${reserve.y}px; width:${pw}px; height:${ph}px;`;
+            plate.style.borderBottom = `3px solid ${bio}`;
+            if (starHike) {
+                plate.href = `hike.html?id=${starHike.trail_id}`;
+                plate.innerHTML = `<div class="sp-plate-win"><img loading="lazy" decoding="async"
+                        src="${cloudinaryUrl(star, 'w_500,h_380,c_fill,q_auto,f_auto')}"
+                        alt="${it.name} — ${starHike.trail_name}"></div>
+                    <div class="sp-plate-cap"><div class="sp-plate-t">${it.name}</div>
+                    <div class="sp-plate-m">${starHike.location}</div></div>`;
+            } else {
+                plate.innerHTML = `<div class="sp-plate-win"></div>
+                    <div class="sp-plate-cap"><div class="sp-plate-t">${it.name}</div>
+                    <div class="sp-plate-m">Plate awaited</div></div>`;
+            }
+            mountEl.appendChild(plate);
+
+            // The plate stays undeveloped until its own frame arrives, so a cold
+            // Cloudinary cache reads as a photograph coming up rather than a hard
+            // cut off a blank rectangle. Same wiring as the hike page's slides,
+            // error included: a frame that never loads must still finish
+            // developing, or the sheen shimmers forever over nothing.
+            const starImg = plate.querySelector('img');
+            if (starImg) {
+                const develop = () => plate.classList.add('loaded');
+                if (starImg.complete && starImg.naturalWidth) develop();
+                else {
+                    starImg.addEventListener('load', develop, { once: true });
+                    starImg.addEventListener('error', develop, { once: true });
+                }
+            }
+
+            const bar = sheetEl.querySelector('#sp-scale');
+            if (fit) {
+                const m = [100, 200, 250, 500, 1000, 2000, 2500, 5000]
+                    .reduce((a, b) => Math.abs(b - 112 / fit.scale) < Math.abs(a - 112 / fit.scale) ? b : a);
+                bar.innerHTML = `<div class="bar" style="width:${(m * fit.scale).toFixed(0)}px"><i></i><i></i><i></i><i></i></div>
+                    <div class="t">0 &mdash; ${m >= 1000 ? (m / 1000) + ' km' : m + ' m'}</div>`;
+            }
+        }
+
+        open(0);
+        let t;
+        addEventListener('resize', () => { clearTimeout(t); t = setTimeout(render, 160); });
 
         const sub = document.getElementById('bio-count');
-        if (sub) sub.textContent = `${items.length} drawers, ${items.length} kinds of country`;
-        const cap = document.getElementById('bio-caption');
-        if (cap) cap.innerHTML = `Your home ground is <b>${items[0].name}</b>: ${items[0].count} of ${total} outings collected there. Pull a drawer to lift out its specimen; click the card to visit the hike it was taken on.`;
+        if (sub) sub.textContent = `${items.length} kinds of country`;
     }
 
     /* ========================================================================
@@ -1149,7 +1589,9 @@
 
     // Reveal the section when it scrolls into view
     const io = new IntersectionObserver((entries) => {
-        entries.forEach(e => { if (e.isIntersecting) { section.classList.add('in'); io.unobserve(e.target); } });
+        // each plate reveals ITSELF as the reader reaches it — e.target is the
+        // section that intersected, which is why one observer covers all three
+        entries.forEach(e => { if (e.isIntersecting) { e.target.classList.add('in'); io.unobserve(e.target); } });
     }, { threshold: 0.08 });
-    io.observe(section);
+    sections.forEach(s => io.observe(s));
 })();

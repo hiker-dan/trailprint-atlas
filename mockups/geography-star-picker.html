@@ -1,0 +1,208 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Workbench — pick each geography's star photograph</title>
+<!-- A WORKBENCH PAGE, not part of the site — the sibling of
+     trip-star-picker.html, for GEOGRAPHY_STARS instead of TRIP_STARS.
+
+     The geography star is pinned into the corner of that country's Specimen
+     Sheet as evidence of what the country LOOKS like, so it has to be a
+     picture of the country and not of the company. Frames with people in them
+     are therefore hidden by default — that list comes from
+     tools/scan-faces.py, which asks Cloudinary's Admin API rather than
+     guessing (the cheap CDN trick of requesting `g_faces` and watching for an
+     error does not work: Cloudinary falls back silently and returns 200 for a
+     photograph with nobody in it).
+
+     Work through all ten, then hit "Copy all ten" — the block at the foot is
+     exactly what goes into ATLAS_CONFIG.GEOGRAPHY_STARS in scripts/config.js. -->
+<style>
+:root {
+    --ink-deep:#24401f; --ink:#2f5c40; --stone:#6f6a58; --engraved:#9a927c;
+    --brass:#a5854a; --brass-lit:#e2cf9c; --paper:#fffdf6; --parch:#f0e7cf;
+    --rule:#d8ccae; --red:#b83d2e;
+}
+* { box-sizing:border-box; }
+body { margin:0; background:#e8dfc6; color:#2b2a24;
+    font-family:'Alegreya Sans',Georgia,serif; padding:24px 28px 190px; }
+h1 { font-size:23px; color:var(--ink-deep); margin:0 0 4px; font-weight:700;
+     letter-spacing:0.04em; }
+.sub { font-size:13px; font-style:italic; color:var(--stone); margin:0 0 18px; max-width:78ch; }
+.sub b { font-style:normal; color:var(--ink-deep); }
+
+/* the ten, as brass label plates — the same index the plate itself wears */
+.tabs { display:flex; flex-wrap:wrap; gap:6px; margin-bottom:6px; }
+.tab { display:inline-flex; align-items:center; gap:6px; padding:6px 11px 7px; cursor:pointer;
+    background:linear-gradient(180deg,#eeddaf 0%,#e2cf9c 55%,#d3bd85 100%);
+    border:1px solid #8a7649; box-shadow:inset 0 0 0 1.5px rgba(255,253,246,.45);
+    font-family:inherit; font-weight:700; font-size:10px; letter-spacing:0.14em;
+    text-transform:uppercase; color:#4a3a1c; }
+.tab.on { transform:translateY(-2px); box-shadow:inset 0 0 0 1.5px rgba(255,253,246,.6), 0 3px 9px rgba(60,45,20,.34); }
+.tab .dot { width:7px; height:7px; border-radius:50%; background:rgba(74,58,28,.22); }
+.tab.done .dot { background:var(--ink); }
+.tab.warn .dot { background:var(--red); }
+
+.bar { display:flex; align-items:center; gap:16px; margin:16px 0 6px; flex-wrap:wrap; }
+.count { font-size:12px; letter-spacing:0.16em; text-transform:uppercase; color:var(--stone); }
+.count b { color:var(--ink-deep); }
+label.toggle { font-size:12.5px; color:var(--stone); display:inline-flex; align-items:center; gap:7px; cursor:pointer; }
+button.act { font-family:inherit; font-size:12px; letter-spacing:0.12em; text-transform:uppercase;
+    padding:7px 14px; cursor:pointer; background:var(--ink-deep); color:var(--parch);
+    border:1px solid var(--ink-deep); }
+button.act:hover { background:var(--ink); }
+
+.warnbox { background:#f7e4df; border:1px solid var(--red); color:#6d2b20;
+    padding:9px 13px; font-size:12.5px; margin:10px 0 0; }
+
+.stop { margin:20px 0 0; }
+.stop h2 { font-size:14px; color:var(--ink-deep); margin:0 0 1px; font-weight:700; letter-spacing:0.03em; }
+.stop .m { font-size:10px; letter-spacing:0.16em; text-transform:uppercase; color:var(--engraved); margin-bottom:8px; }
+.row { display:flex; flex-wrap:wrap; gap:11px; }
+figure { margin:0; width:232px; cursor:pointer; position:relative; }
+figure img { width:232px; height:150px; object-fit:cover; display:block;
+    border:1px solid var(--brass); background:#ddd3b8; }
+figure:hover img { outline:3px solid var(--ink); outline-offset:2px; }
+figure.star img { outline:4px solid var(--red); outline-offset:2px; }
+figure.star::after { content:'STAR'; position:absolute; top:6px; left:6px;
+    background:var(--red); color:#fff; font-size:9px; letter-spacing:0.16em; padding:2px 6px; }
+figure.people img { opacity:.72; }
+figure.people::before { content:'PEOPLE'; position:absolute; top:6px; right:6px;
+    background:rgba(60,45,20,.82); color:var(--parch); font-size:9px; letter-spacing:0.14em; padding:2px 6px; }
+figcaption { font-size:10px; color:var(--stone); margin-top:4px; word-break:break-all; line-height:1.3; }
+.none { font-size:12.5px; font-style:italic; color:var(--engraved); }
+
+.out { position:fixed; left:0; right:0; bottom:0; background:#2f2b20; color:var(--parch);
+    font-family:Menlo,monospace; font-size:11.5px; padding:11px 18px 13px; white-space:pre;
+    overflow:auto; max-height:170px; border-top:2px solid var(--brass); }
+.out .hint { color:#a99c78; font-family:inherit; }
+</style>
+</head>
+<body>
+<h1>Which photograph is this country?</h1>
+<p class="sub">Each one is pinned into the corner of that geography's Specimen Sheet as evidence of
+   what the country looks like — so it wants <b>the land, not the party</b>. Frames with people in
+   them are hidden (Cloudinary's own face detection, via <b>tools/scan-faces.py</b>). Click one to
+   choose it; work through all ten and copy the block at the foot.</p>
+
+<div class="tabs" id="tabs"></div>
+<div class="bar">
+    <span class="count" id="count"></span>
+    <label class="toggle"><input type="checkbox" id="showPeople"> Show the frames with people too</label>
+    <button class="act" id="copyAll">Copy all ten</button>
+</div>
+<div id="warn"></div>
+<div id="body"></div>
+<div class="out" id="out"></div>
+
+<script>
+const CLOUD = 'dgdniwosl';
+const MED = id => `https://res.cloudinary.com/${CLOUD}/image/upload/w_560,h_360,c_fill,q_auto,f_auto/${id}`;
+const fmt = s => new Date(s + 'T00:00:00Z').toLocaleDateString('en-US',
+    { timeZone:'UTC', month:'short', day:'numeric', year:'numeric' });
+
+let picked = {}, faces = {}, byGeo = {}, order = [], current = null;
+
+Promise.all([
+    fetch('../data/hikes.json').then(r => r.json()),
+    fetch('face-scan.json').then(r => r.ok ? r.json() : {}).catch(() => ({})),
+    fetch('../scripts/config.js').then(r => r.text())
+]).then(([hikes, faceMap, cfg]) => {
+    faces = faceMap;
+
+    // seed with whatever config.js already has, so the page opens on the truth
+    const blk = cfg.match(/GEOGRAPHY_STARS:\s*\{([\s\S]*?)\n\s*\}/);
+    if (blk) blk[1].split('\n').forEach(ln => {
+        const m = ln.match(/'([^']+)':\s*'([^']+)'/);
+        if (m) picked[m[1]] = m[2];
+    });
+
+    hikes.forEach(h => (byGeo[h.primary_geography] = byGeo[h.primary_geography] || []).push(h));
+    // ordered the way the plate orders its sheets: most-walked country first,
+    // counting real hikes only (viewpoints press no specimen)
+    order = Object.keys(byGeo).sort((a, b) =>
+        byGeo[b].filter(h => h.hike_type !== 'Viewpoint').length -
+        byGeo[a].filter(h => h.hike_type !== 'Viewpoint').length);
+    current = order[0];
+
+    document.getElementById('showPeople').onchange = render;
+    document.getElementById('copyAll').onclick = () => {
+        navigator.clipboard && navigator.clipboard.writeText(block());
+        const b = document.getElementById('copyAll');
+        b.textContent = 'Copied'; setTimeout(() => b.textContent = 'Copy all ten', 1400);
+    };
+    render();
+});
+
+const block = () => {
+    const w = Math.max(...order.map(g => g.length)) + 4;
+    return order.map(g => {
+        const key = `'${g}':`;
+        return '        ' + key + ' '.repeat(Math.max(1, w - key.length + 1)) +
+               (picked[g] ? `'${picked[g]}',` : '/* NOT PICKED YET */');
+    }).join('\n');
+};
+
+function render() {
+    const showPeople = document.getElementById('showPeople').checked;
+
+    // ---- the ten labels ----
+    const tabs = document.getElementById('tabs');
+    tabs.innerHTML = '';
+    order.forEach(g => {
+        const t = document.createElement('button');
+        const hasPeople = picked[g] && faces[picked[g]];
+        t.className = 'tab' + (g === current ? ' on' : '') +
+                      (picked[g] ? (hasPeople ? ' warn' : ' done') : '');
+        t.innerHTML = `<span class="dot"></span>${g}`;
+        t.onclick = () => { current = g; render(); window.scrollTo(0, 0); };
+        tabs.appendChild(t);
+    });
+
+    const done = order.filter(g => picked[g]).length;
+    document.getElementById('count').innerHTML = `<b>${done}</b> of ${order.length} chosen`;
+
+    // a pick that turns out to have people in it is worth saying out loud
+    const bad = order.filter(g => picked[g] && faces[picked[g]]);
+    document.getElementById('warn').innerHTML = bad.length
+        ? `<div class="warnbox"><b>${bad.join(', ')}</b> — the current pick has people in it.
+           These are the sheets most worth re-choosing.</div>` : '';
+
+    // ---- the frames ----
+    const body = document.getElementById('body');
+    body.innerHTML = '';
+    const stops = byGeo[current].slice().sort((a, b) =>
+        a.date_completed.localeCompare(b.date_completed) ||
+        (+a.trail_id.split('_')[1]) - (+b.trail_id.split('_')[1]));
+
+    let shown = 0, hidden = 0;
+    stops.forEach(h => {
+        const imgs = (h.images || []).filter(id => showPeople || !faces[id]);
+        hidden += (h.images || []).length - imgs.length;
+        if (!imgs.length) return;
+        shown += imgs.length;
+        const d = document.createElement('div');
+        d.className = 'stop';
+        d.innerHTML = `<h2>${h.trail_name}</h2><div class="m">${h.hike_type} &middot; ${h.location} &middot; ${fmt(h.date_completed)}</div>`;
+        const row = document.createElement('div');
+        row.className = 'row';
+        imgs.forEach(id => {
+            const f = document.createElement('figure');
+            f.className = (picked[current] === id ? 'star ' : '') + (faces[id] ? 'people' : '');
+            f.innerHTML = `<img loading="lazy" src="${MED(id)}" alt=""><figcaption>${id}</figcaption>`;
+            f.onclick = () => { picked[current] = id; render(); };
+            row.appendChild(f);
+        });
+        d.appendChild(row);
+        body.appendChild(d);
+    });
+    if (!shown) body.innerHTML = '<div class="none">Every frame in this country has people in it — tick the box above.</div>';
+
+    document.getElementById('out').innerHTML =
+        `<span class="hint">// scripts/config.js &rarr; ATLAS_CONFIG.GEOGRAPHY_STARS` +
+        (hidden ? `   (${hidden} frame${hidden === 1 ? '' : 's'} hidden in ${current})` : '') +
+        `</span>\n` + block();
+}
+</script>
+</body>
+</html>

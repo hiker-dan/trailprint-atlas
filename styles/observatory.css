@@ -2,6 +2,13 @@
    The Trailprint Atlas — The Observatory
    The homepage's deep-data section: exploring five years of trails from
    every angle. Photo-free by design. Added in the July 2026 redesign.
+
+   THREE PLATES, ONE STYLESHEET (August 2026). The six panels now stand
+   under three collars — Plate III The Ground Covered, Plate IV The Season
+   and the Company, Plate V The Specimen Drawer — because one plate 3,780 px
+   tall under the note "Turned over, every angle" is not a subject. They are
+   still one instrument set built by one script, so they keep one sheet and
+   one `.obs-section` class; the class is now worn by three sections.
    ===================================================================== */
 
 /* The band and the centred header retired July 2026 — the plate collar in
@@ -9,9 +16,12 @@
 .obs-section { overflow: hidden; }
 .obs-inner { max-width: none; margin: 0; }
 
-/* Plate III's lede is keymap.css's .p-lede like every other plate's — it
-   was a near-duplicate rule that then failed to grow with the others. */
-.obs-header { margin-bottom: 30px; }
+/* .obs-header is gone with the split: the lede is keymap.css's .p-lede,
+   sitting directly under the collar as it does on every other plate. It was
+   a wrapper left over from the old centred header, and while it stood it
+   also silently shifted every panel's nth-of-type stagger by one — the
+   Effort Field was arriving on the second beat and the True Ascents on none. */
+.obs-inner { margin-top: 30px; }
 
 /* --- Panels ---
    FRAMELESS, deliberately. These were white rounded cards with drop shadows on
@@ -32,21 +42,25 @@
     transition: opacity 0.7s ease, transform 0.7s ease;
 }
 .obs-section.in .obs-panel { opacity: 1; transform: none; }
-.obs-section.in .obs-panel:nth-of-type(2) { transition-delay: 0.08s; }
-.obs-section.in .obs-panel:nth-of-type(3) { transition-delay: 0.16s; }
+/* The stagger, stated in :nth-child against a named parent rather than
+   :nth-of-type against whatever divs happened to be siblings. Each plate now
+   reveals its own two or three panels as the reader reaches it. */
+.obs-section.in .obs-inner > .obs-panel:nth-child(2),
+.obs-section.in .obs-pair > .obs-panel:nth-child(2) { transition-delay: 0.08s; }
+.obs-section.in .obs-inner > .obs-panel:nth-child(3) { transition-delay: 0.16s; }
 
 .obs-panel-head {
     display: flex; align-items: baseline; justify-content: space-between; gap: 16px;
-    margin-bottom: 18px; border-bottom: 1px solid #d8ccae; padding-bottom: 8px;
+    margin-bottom: 18px; border-bottom: 1px solid var(--rule); padding-bottom: 8px;
 }
 .obs-panel-head h3 {
     font-family: var(--font-display); font-weight: 700; margin: 0;
     font-size: clamp(12px, 1.05vw, 15px); letter-spacing: 0.16em;
-    text-transform: uppercase; color: #24401f;
+    text-transform: uppercase; color: var(--ink-deep);
 }
 .obs-panel-sub {
     font-family: var(--font-display); font-size: 8.5px; letter-spacing: 0.18em;
-    text-transform: uppercase; color: #9a927c; text-align: right; white-space: nowrap;
+    text-transform: uppercase; color: var(--engraved); text-align: right; white-space: nowrap;
 }
 
 /* --- Territories: the collection, printed on the leaf ---
@@ -64,8 +78,8 @@
 .terr-grid {
     display: grid;
     grid-auto-flow: dense;          /* small tiles backfill the big blocks' holes */
-    background: #fbf7ea;
-    border: 1px solid #d8ccae;
+    background: var(--paper-warm);
+    border: 1px solid var(--rule);
 }
 /* The hairlines are OUTLINES, not gaps over a darker sheet. A 1 px gap needs a
    backing colour to show through, and the last row is almost never full — so
@@ -74,8 +88,8 @@
    pixel, and an empty cell is simply blank paper. */
 .terr-tile {
     position: relative;
-    outline: 1px solid #e4dabc;
-    background: #fbf7ea;
+    outline: 1px solid var(--rule-soft);
+    background: var(--paper-warm);
     padding: 10px;
     text-decoration: none;
     color: inherit;
@@ -86,7 +100,7 @@
     display: flex; flex-direction: column; align-items: center; justify-content: flex-end;
     text-align: center;
 }
-.terr-tile:hover { background: #fffdf6; z-index: 1; }
+.terr-tile:hover { background: var(--paper-card); z-index: 1; }
 
 /* A blank index square: paper, ruled, with a graticule tick at its centre.
    These are what keep the block a complete rectangle however the collection
@@ -97,13 +111,13 @@
     content: ''; position: absolute; left: 50%; top: 50%;
     width: 9px; height: 9px; transform: translate(-50%, -50%);
     background:
-        linear-gradient(#ddd2b4, #ddd2b4) center / 100% 1px no-repeat,
-        linear-gradient(#ddd2b4, #ddd2b4) center / 1px 100% no-repeat;
+        linear-gradient(var(--rule), var(--rule)) center / 100% 1px no-repeat,
+        linear-gradient(var(--rule), var(--rule)) center / 1px 100% no-repeat;
 }
 /* the pointed-at square is marked in the ink of the plate collar, not lifted */
 .terr-tile::after {
     content: ''; position: absolute; left: 0; right: 0; bottom: 0;
-    height: 2px; background: #2f5c40;
+    height: 2px; background: var(--ink);
     transform: scaleX(0); transition: transform 0.22s ease;
 }
 .terr-tile:hover::after { transform: scaleX(1); }
@@ -113,16 +127,33 @@
     padding-bottom: 8px;
 }
 .terr-silo svg { max-height: 100%; max-width: 100%; height: auto; width: auto; overflow: visible; }
-.terr-silo svg path { transition: fill 0.2s ease; }
+/* THE COAST IS THE MAP; THE STRATA ARE THE YEARS. observatory.js fills the
+   outline bottom-to-top with the years the territory was collected in (see
+   `strata`), so all this rule owns is the coastline drawn back over the top.
+   It is a hairline in the same warm brown the index diagram on the LEFT leaf
+   uses (keymap.css `.ai-land`) — on a spread whose one law is that the right
+   leaf asks and the left leaf answers, a country has to be drawn the same way
+   on both sides of the binding.
+
+   Non-scaling, so a wide state and a narrow one get the same weight on screen. */
+.terr-land { transition: fill 0.2s ease; }
+.terr-coast {
+    fill: none; stroke: var(--coast); stroke-width: 1;
+    stroke-linejoin: round; vector-effect: non-scaling-stroke;
+    transition: stroke 0.2s ease;
+}
+/* pointed at, the coast inks in — the reveal this page prefers to a second
+   colour encoding, and it agrees with the ink rule rising under the tile */
+.terr-tile:hover .terr-coast { stroke: var(--ink-deep); }
 .terr-name {
     flex: 0 0 auto;
     font-family: var(--font-display); font-weight: 700;
     font-size: 10.5px; letter-spacing: 0.12em;
-    text-transform: uppercase; color: #24401f; line-height: 1.2;
+    text-transform: uppercase; color: var(--ink-deep); line-height: 1.2;
 }
 .terr-count {
     flex: 0 0 auto; margin-top: 5px; font-family: var(--font-display);
-    font-size: 8px; letter-spacing: 0.14em; text-transform: uppercase; color: #9a927c;
+    font-size: 8px; letter-spacing: 0.14em; text-transform: uppercase; color: var(--engraved);
     line-height: 1.35;
 }
 /* the bigger the claim, the bigger the plate reads — one design, three sizes */
@@ -132,22 +163,40 @@
 .terr-tile[data-span="3"] { padding: 20px; }
 .terr-tile[data-span="3"] .terr-name { font-size: clamp(15px, 1.15vw, 19px); letter-spacing: 0.14em; }
 .terr-tile[data-span="3"] .terr-count { font-size: 9.5px; letter-spacing: 0.16em; }
-.terr-count b { font-weight: 700; color: #7d6231; }
+.terr-count b { font-weight: 700; color: var(--brass-deep); }
 
-/* The density legend under the grid */
-.terr-legend {
-    display: flex; align-items: center; gap: 8px;
-    margin-top: 14px; font-family: var(--font-display);
-    font-size: 8.5px; letter-spacing: 0.18em; text-transform: uppercase; color: #9a927c;
-}
-.terr-legend .swatches { display: flex; gap: 2px; }
-.terr-legend .sw { width: 20px; height: 10px; border: 1px solid rgba(0,0,0,0.08); }
+/* `.terr-legend` — the density ramp's swatch key — is gone with the ramp it
+   explained. Nothing had built it in the DOM for weeks; it was a legend for a
+   chart that had stopped needing one. */
 
 /* --- The Effort Field (scatter) --- */
 .ef-svg { width: 100%; height: auto; display: block; }
-.ef-axis { font-family: var(--font-body); font-size: 11px; fill: var(--gravel); }
-.ef-title { font-family: var(--font-body); font-size: 12px; font-weight: 700; fill: var(--stone); }
-.ef-dot { cursor: pointer; transition: r 0.12s ease, opacity 0.2s ease; }
+/* THE ONLY COLD GREY LEFT ON THE LEAF was here. The tick figures were
+   `--gravel` (#777) and the axis titles `--stone` (#555) — two neutral greys
+   from the site's pre-Atlas palette, set in body serif, sitting on parchment
+   between an engraved collar and an engraved key. They are engraved marks now,
+   like every other number printed on this paper: display face, warm ink,
+   tabular figures so the column of feet lines up on its decimal. */
+.ef-axis {
+    font-family: var(--font-display); font-size: 10px; letter-spacing: 0.06em;
+    fill: var(--engraved); font-variant-numeric: tabular-nums;
+}
+/* the axis titles are what the sheet is measuring — the same 8.5px engraved
+   caps a panel's sub-collar uses, so the chart is labelled in the plate's
+   own voice rather than in a chart library's */
+.ef-title {
+    font-family: var(--font-display); font-size: 8.5px; font-weight: 700;
+    letter-spacing: 0.18em; fill: var(--ink-sub);
+}
+.ef-dot {
+    cursor: pointer; transition: r 0.12s ease, opacity 0.2s ease;
+    stroke: var(--paper-card); stroke-width: 1.4;
+}
+/* A SUMMIT IS RINGED IN THE ATLAS'S OWN INK. The ring was #2c3e50 — the legacy
+   `--evergreen`, a blue-grey with no green in it, and the last cold colour
+   drawn anywhere on this leaf. It reads as the darkest ink at every dot size
+   without introducing a hue the volume does not own. */
+.ef-dot.is-summit { stroke: var(--ink-deep); stroke-width: 2; }
 /* The year key. Engraved marks on the paper rather than rounded pills — the
    Cadence's key beside it is built the same way, and they read as one legend
    for the plate rather than two different widgets. */
@@ -156,17 +205,17 @@
     display: inline-flex; align-items: center; gap: 7px;
     background: none; border: none; border-bottom: 1.5px solid transparent;
     padding: 3px 1px; font-family: var(--font-display); font-size: 8.5px;
-    letter-spacing: 0.16em; text-transform: uppercase; color: #9a927c;
+    letter-spacing: 0.16em; text-transform: uppercase; color: var(--engraved);
     cursor: pointer; transition: color 0.16s ease, border-color 0.16s ease;
 }
-.ef-chip:hover { color: #2f5c40; }
-.ef-chip.active { color: #24401f; border-bottom-color: #2f5c40; }
+.ef-chip:hover { color: var(--ink); }
+.ef-chip.active { color: var(--ink-deep); border-bottom-color: var(--ink); }
 .ef-chip-static { cursor: default; }
 .ef-sw { width: 11px; height: 11px; border-radius: 50%; display: inline-block; }
-.ef-sw-ring { background: #fffdf6; border: 2px solid #2c3e50; }
+.ef-sw-ring { background: var(--paper-card); border: 2px solid var(--ink-deep); }
 .ef-note {
     margin-top: 10px; font-family: var(--font-display); font-size: 8.5px;
-    letter-spacing: 0.18em; text-transform: uppercase; color: #9a927c;
+    letter-spacing: 0.18em; text-transform: uppercase; color: var(--engraved);
 }
 
 /* --- The True Ascents (summit climbs as their real GPX profiles) --- */
@@ -177,12 +226,15 @@
 /* A neatline, not a rounded frame with an inner shadow — the panorama is a
    printed view on the sheet, and the plate on the facing leaf is enclosed the
    same way. */
-#skyline { border: 1px solid #b6a67e; overflow: hidden; }
+#skyline { border: 1px solid var(--edge); overflow: hidden; }
 /* The panorama is RE-DRAWN to the measured width (observatory.js) rather than
    scaled to it, so viewBox and box always agree — width:100% simply confirms
    what was measured, and height follows the fixed viewBox height. */
 .asc-svg { width: 100%; height: auto; display: block; }
-.asc-axis { font-family: var(--font-body); font-size: 11px; fill: #9c8a5e; }
+.asc-axis {
+    font-family: var(--font-display); font-size: 9px; letter-spacing: 0.14em;
+    fill: var(--engraved); font-variant-numeric: tabular-nums;
+}
 .asc-hit { cursor: pointer; }
 .asc-ridge, .asc-anno { transition: opacity 0.3s ease; }
 .asc-lit-layer { opacity: 0; transition: opacity 0.25s ease; }
@@ -190,8 +242,17 @@
 .asc-svg.asc-focus .asc-anno { opacity: 0.18; }
 .asc-svg.asc-focus .asc-ridge.lit { opacity: 1; }
 .asc-ridge.lit .asc-lit-layer { opacity: 1; }
-.asc-label { font-family: var(--font-display); font-size: 13.5px; fill: #54452a; }
-.asc-label-halo { font-family: var(--font-display); font-size: 13.5px; fill: #fdfbf2; stroke: #fdfbf2; stroke-width: 3.5px; paint-order: stroke; }
+/* THE PEAK NAMES ARE MAP LABELS, so they are lettered like map labels. They
+   were 13.5 px mixed-case National Park — the only mixed-case display type
+   anywhere on the leaf, and the largest label on the plate, standing over a
+   panorama whose own axis, collar and card are all engraved caps. An atlas
+   letters a summit in small caps with the height beside it; so does this now.
+   (The uppercasing is done in the JS, not with `text-transform` — that
+   property on SVG <text> is the sort of thing the two engines have disagreed
+   about, and this is a label we cannot afford to have render mixed in one of
+   them. See the parity rules in CLAUDE.md.) */
+.asc-label { font-family: var(--font-display); font-weight: 700; font-size: 10px; letter-spacing: 0.16em; fill: var(--ink-deep); }
+.asc-label-halo { font-family: var(--font-display); font-weight: 700; font-size: 10px; letter-spacing: 0.16em; fill: var(--paper-card); stroke: var(--paper-card); stroke-width: 3.5px; paint-order: stroke; }
 /* The field card: a fixed home for the details, below the panorama — never a
    floating tooltip over the profiles. Its accent edge takes the year colour of
    whichever climb is raised. */
@@ -200,39 +261,39 @@
     margin-top: 0; padding: 12px 4px 0; min-height: 62px; box-sizing: border-box;
     /* the accent survives as an ink rule under the panorama, in the raised
        climb's year colour — the card itself is no longer an object */
-    border-top: 2px solid var(--accent, #b9a97f);
+    border-top: 2px solid var(--accent, var(--edge));
     transition: border-color 0.25s ease;
 }
 .asc-card-lead { min-width: 0; }
 .asc-card-name {
     font-family: var(--font-display); font-weight: 700;
     font-size: clamp(13px, 1.05vw, 17px); letter-spacing: 0.07em;
-    text-transform: uppercase; color: #24401f; line-height: 1.2;
+    text-transform: uppercase; color: var(--ink-deep); line-height: 1.2;
 }
-.asc-card-meta { margin-top: 4px; font-size: 0.86em; color: #6f6a58; line-height: 1.45; max-width: 62ch; }
+.asc-card-meta { margin-top: 4px; font-size: 0.86em; color: var(--ink-sub); line-height: 1.45; max-width: 62ch; }
 .asc-card-hint {
     flex: 0 0 auto; font-family: var(--font-display); font-size: 8.5px;
-    letter-spacing: 0.18em; text-transform: uppercase; color: #9a927c;
+    letter-spacing: 0.18em; text-transform: uppercase; color: var(--engraved);
     text-align: right; max-width: 260px; line-height: 1.6;
 }
 .asc-card-stats { display: flex; align-items: flex-end; gap: 26px; flex: 0 0 auto; }
 .asc-stat-v {
-    font-family: var(--font-display); font-weight: 700; color: #24401f;
+    font-family: var(--font-display); font-weight: 700; color: var(--ink-deep);
     font-size: clamp(14px, 1.1vw, 19px); text-align: center; white-space: nowrap; line-height: 1;
 }
 .asc-stat-l {
     margin-top: 4px; font-family: var(--font-display); font-size: 8px;
-    letter-spacing: 0.2em; text-transform: uppercase; color: #9a927c; text-align: center;
+    letter-spacing: 0.2em; text-transform: uppercase; color: var(--engraved); text-align: center;
 }
 /* THE CLIMB IS THE POINT OF THIS PANEL, so it is not a third of four equal
    figures. It takes the raised climb's own year ink (--accent, already set on
    the card's rule), a step of size, and a ruled base — the emphasis the vitals
    bands elsewhere in the Atlas use, not a colour or a weight invented here. */
-.asc-stat.is-climb { padding: 0 12px 5px; border-bottom: 2px solid var(--accent, #b9a97f); }
+.asc-stat.is-climb { padding: 0 12px 5px; border-bottom: 2px solid var(--accent, var(--edge)); }
 .asc-stat.is-climb .asc-stat-v {
-    font-size: clamp(19px, 1.55vw, 27px); color: var(--accent, #24401f);
+    font-size: clamp(19px, 1.55vw, 27px); color: var(--accent, var(--ink-deep));
 }
-.asc-stat.is-climb .asc-stat-l { color: #6f6a58; }
+.asc-stat.is-climb .asc-stat-l { color: var(--ink-sub); }
 
 /* =============================================================================
    R3 — THE PAIR. The Cadence and the Specimen Drawer are the plate's two
@@ -276,33 +337,39 @@
 .cad-side { flex: 1 1 260px; min-width: 230px; max-width: 380px; }
 .cad-wedge { cursor: pointer; transition: filter 0.12s ease; }
 .cad-wedge:hover { filter: brightness(1.08); }
-.cad-month { font-family: var(--font-body); font-size: 12px; fill: var(--gravel); }
-.cad-month-peak { fill: var(--trail-green); font-weight: 700; }
-.cad-ring-label { font-family: var(--font-body); font-size: 9px; fill: #c3b48d; }
-.cad-caption { font-size: 1.02em; line-height: 1.55; color: #6f6a58; margin: 0 0 16px; }
-.cad-caption b { color: #2f5c40; font-weight: 700; }
+/* the wheel's rim, engraved — these were body serif in `--gravel` (#777) and
+   the peak month in `--trail-green`, two colours off the site's pre-Atlas
+   palette that had no business on parchment. See .ef-axis. */
+.cad-month {
+    font-family: var(--font-display); font-size: 9px; letter-spacing: 0.16em;
+    fill: var(--engraved);
+}
+.cad-month-peak { fill: var(--ink); font-weight: 700; }
+.cad-ring-label {
+    font-family: var(--font-display); font-size: 8px; letter-spacing: 0.08em;
+    fill: var(--engraved-soft); font-variant-numeric: tabular-nums;
+}
+.cad-caption { font-size: 1.02em; line-height: 1.55; color: var(--ink-sub); margin: 0 0 16px; }
+.cad-caption b { color: var(--ink); font-weight: 700; }
 
 /* the month readout — a fixed place for the answer, where the tooltip was */
 .cad-readout {
-    border-top: 1px solid #d8ccae; border-bottom: 1px solid #d8ccae;
+    border-top: 1px solid var(--rule); border-bottom: 1px solid var(--rule);
     padding: 9px 0 10px; margin-bottom: 14px; min-height: 44px;
 }
 .cad-ro-month {
     font-family: var(--font-display); font-weight: 700;
     font-size: clamp(13px, 1.05vw, 17px); letter-spacing: 0.08em;
-    text-transform: uppercase; color: #24401f; line-height: 1.2;
+    text-transform: uppercase; color: var(--ink-deep); line-height: 1.2;
 }
 .cad-ro-sub {
     margin-top: 3px; font-family: var(--font-display); font-size: 8.5px;
-    letter-spacing: 0.18em; text-transform: uppercase; color: #9a927c;
+    letter-spacing: 0.18em; text-transform: uppercase; color: var(--engraved);
 }
-#cad-legend { display: flex; flex-wrap: wrap; gap: 5px 14px; }
-.cad-key {
-    display: inline-flex; align-items: center; gap: 6px;
-    font-family: var(--font-display); font-size: 8.5px;
-    letter-spacing: 0.16em; color: #9a927c;
-}
-.cad-key-sw { width: 11px; height: 11px; border-radius: 50%; display: inline-block; }
+/* #cad-legend / .cad-key / .cad-key-sw are gone (August 2026) — the wheel's own
+   year key went when the LEFT LEAF started stating the year ink once for the
+   whole volume (keymap.js's buildYearKey). The rules outlived the markup by a
+   few commits; nothing built them. */
 
 /* =============================================================================
    THE TRIANGULATION NETWORK — companions as survey stations
@@ -323,7 +390,7 @@
 .net-sb { stroke: rgba(120, 100, 62, 0.55); stroke-width: 1; }
 .net-year {
     font-family: var(--font-display); font-size: 8px; letter-spacing: 0.16em;
-    fill: #9a927c;
+    fill: var(--engraved);
 }
 /* Danny is on every outing, so a ray to each station is a GIVEN — drawn as a
    hairline that never competes with the baselines, which carry real news. */
@@ -331,11 +398,11 @@
 
 .net-base { stroke: #6e6a4e; fill: none; stroke-linecap: round; transition: stroke 0.18s ease, opacity 0.18s ease; }
 .net-focus .net-base { opacity: 0.16; }
-.net-focus .net-base.lit { opacity: 1; stroke: #2f5c40; }
+.net-focus .net-base.lit { opacity: 1; stroke: var(--ink); }
 .net-base-lab {
     font-family: var(--font-display); font-size: 8.5px; font-weight: 700; letter-spacing: 0.06em;
-    fill: #2f5c40; opacity: 0; transition: opacity 0.18s ease;
-    paint-order: stroke; stroke: #f7f0dd; stroke-width: 3px;
+    fill: var(--ink); opacity: 0; transition: opacity 0.18s ease;
+    paint-order: stroke; stroke: var(--leaf-paper); stroke-width: 3px;
 }
 .net-base-lab.lit { opacity: 1; }
 
@@ -343,11 +410,11 @@
 .stn {
     position: absolute; border-radius: 50%; cursor: pointer; text-decoration: none;
     display: flex; align-items: center; justify-content: center;
-    background: radial-gradient(circle at 37% 30%, #e2c583 0%, #c2a25c 46%, #9a7b3f 78%, #7d6231 100%);
+    background: radial-gradient(circle at 37% 30%, var(--brass-lit) 0%, var(--brass-mid) 46%, var(--brass-shade) 78%, var(--brass-deep) 100%);
     box-shadow: 0 3px 7px rgba(50, 36, 12, 0.4),
                 inset 0 0 0 2px rgba(255, 247, 222, 0.35),
                 inset 0 0 0 4px rgba(74, 52, 24, 0.4);
-    color: #43310f; z-index: 4;
+    color: var(--brass-type); z-index: 4;
     transition: transform 0.18s ease, box-shadow 0.18s ease, opacity 0.22s ease;
 }
 .stn b { font-family: var(--font-display); font-weight: 700; line-height: 0.9; text-align: center;
@@ -361,7 +428,13 @@
 .net-focus .stn.lit, .net-focus .stn.near { opacity: 1; }
 /* the primary station: the surveyor's own mark, a triangle rather than a disk */
 .stn.primary {
-    background: radial-gradient(circle at 37% 30%, #f0e4c4 0%, #ded0a6 60%, #bfae7d 100%);
+    /* THE SAME BRASS AS THE LEDGER'S BENCHMARK DISK. This drew the identical
+       `circle at 37% 30%` gesture a whole ramp lighter, for no reason anyone
+       recorded — two brass survey marks in one volume, cast in two different
+       alloys. One ramp now, so a station and a benchmark read as the same
+       object seen in two places. */
+    background: radial-gradient(circle at 37% 30%, var(--brass-lit) 0%,
+                var(--brass-mid) 46%, var(--brass-shade) 78%, var(--brass-deep) 100%);
     box-shadow: 0 4px 12px rgba(50, 36, 12, 0.4), inset 0 0 0 2px rgba(255, 253, 246, 0.6),
                 inset 0 0 0 3.5px rgba(74, 52, 24, 0.35);
     cursor: default; pointer-events: none;
@@ -370,118 +443,265 @@
 
 /* the readout — a fixed home for the answer, like the Cadence's and the True
    Ascents'. Nothing on this plate follows the cursor. */
-.net-readout { border-top: 1px solid #d8ccae; padding-top: 11px; min-height: 132px; }
+.net-readout { border-top: 1px solid var(--rule); padding-top: 11px; min-height: 132px; }
 .net-ro-name {
     font-family: var(--font-display); font-weight: 700;
     font-size: clamp(13px, 1.05vw, 17px); letter-spacing: 0.08em;
-    text-transform: uppercase; color: #24401f; line-height: 1.2;
+    text-transform: uppercase; color: var(--ink-deep); line-height: 1.2;
 }
 .net-ro-meta {
     margin-top: 5px; font-family: var(--font-display); font-size: 8.5px;
-    letter-spacing: 0.16em; text-transform: uppercase; color: #9a927c;
+    letter-spacing: 0.16em; text-transform: uppercase; color: var(--engraved);
 }
-.net-ro-meta b { color: #7d6231; font-weight: 700; }
-.net-ro-note { margin: 6px 0 0; font-size: 0.95em; line-height: 1.5; color: #6f6a58; max-width: 62ch; }
+.net-ro-meta b { color: var(--brass-deep); font-weight: 700; }
+.net-ro-note { margin: 6px 0 0; font-size: 0.95em; line-height: 1.5; color: var(--ink-sub); max-width: 62ch; }
 .net-stats { display: flex; gap: 24px; margin-top: 10px; flex-wrap: wrap; }
-.net-v { font-family: var(--font-display); font-weight: 700; color: #24401f;
+.net-v { font-family: var(--font-display); font-weight: 700; color: var(--ink-deep);
     font-size: clamp(14px, 1.1vw, 19px); line-height: 1; }
 .net-l { margin-top: 4px; font-family: var(--font-display); font-size: 8px;
-    letter-spacing: 0.2em; text-transform: uppercase; color: #9a927c; }
+    letter-spacing: 0.2em; text-transform: uppercase; color: var(--engraved); }
 .net-readout .atlas-door { display: flex; width: auto; margin-top: 12px; }
 
-/* --- The Specimen Drawer (biomes as a naturalist's cabinet) --- */
-/* The cabinet: nine wooden drawer fronts (brass label plate + pull), one per
-   kind of country. Pulling a drawer lifts its specimen card onto the display
-   shelf beside the cabinet — one at a time, photographs loading on demand. */
-/* THE MAHOGANY IS GONE. The cabinet was rendered in dark wood — three layered
-   gradients, a plank texture and four inset shadows — which was a convincing
-   object and completely the wrong one: it sat on a cream leaf next to an
-   engraved index and a printed panorama, the single most photorealistic thing
-   on a page that is otherwise entirely paper and brass. The drawer idea is
-   right and stays; only its material changes, to the Atlas's own cream and
-   brass. This is the SKIN pass — the panel's deeper refinement is its own
-   conversation, and Danny has it queued. */
-.spec-cabinet-wrap { display: flex; gap: 30px; align-items: flex-start; }
-.spec-cabinet {
-    flex: 1 1 42%; max-width: 520px;
-    display: grid; grid-template-columns: repeat(3, 1fr);
-    background: #f3ecd6;
-    border: 1px solid #b6a67e;
+/* =============================================================================
+   THE SPECIMEN SHEETS (Plate V)
+   -----------------------------------------------------------------------------
+   THE SPECIMEN IS THE GROUND. Every trailprint walked in one kind of country,
+   pressed onto one sheet at one true scale, each in its own year ink. The site
+   is called the Trailprint Atlas; this is that, literally.
+
+   WHAT IT REPLACED, and why. The panel was a cabinet of ten drawer fronts with
+   a photograph on a shelf beside it, and the photograph was the specimen. Two
+   things were wrong with that. It spent half the leaf's width on furniture to
+   say what one row of labels says in a line — and the thing being collected
+   was a picture, when what this Atlas actually collects is ground walked.
+   (An earlier pitch built the drawer on the flora/fauna fields; Danny killed
+   it, and rightly: those are AI-drafted lists of species native to an area, not
+   things he saw, and a visitor would reasonably infer otherwise. Never revive
+   them as a factual claim about an outing.)
+
+   IT IS BUILT IN THE ATLAS'S OWN SHEET LANGUAGE. Every part here has a
+   counterpart on the hike page's Cartographer's Light Table, deliberately:
+   the paper stack peeking out beneath (hike.css `.sheet::before/::after`), the
+   collar ruled off in 1.5px ink, the vitals band of large engraved numerals
+   where a survey sheet carries them, and the foot collar with its scale bar.
+   A reader who has opened a hike has already met this object.
+   ========================================================================== */
+
+/* ---- THE INDEX: one engraved label per sheet in the cabinet ---- */
+.spec-index {
+    display: flex; flex-wrap: wrap; gap: 7px;
+    margin-bottom: 18px;
 }
-/* outlines, not gaps — see .terr-tile: ten drawers in a three-wide chest
-   leaves two empty cells, and a gap sheet prints them as a hole */
-.spec-front {
-    position: relative;
-    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 9px;
-    padding: 14px 6px 12px; cursor: pointer;
-    border: none; outline: 1px solid #d8ccae; background: #f3ecd6;
-    transition: background-color 0.2s ease;
-    font-family: var(--font-body);
-}
-.spec-front:hover { background: #fffdf6; z-index: 1; }
-/* a blank front — no plate, no pull, no cursor: an empty slot in the chest */
-.spec-blank { cursor: default; background: #efe7d0; }
-.spec-blank:hover { background: #efe7d0; }
-.spec-front.open { background: #fffdf6; box-shadow: inset 0 0 0 2px var(--bio, #9a8f77); z-index: 2; }
-/* the engraved label plate — the same brass the crew book's initial plates wear */
-.spec-front-plate {
-    background: #e2cf9c; border: 1px solid #8a7649;
-    box-shadow: inset 0 0 0 2px rgba(255, 253, 246, 0.45);
-    padding: 4px 8px; font-family: var(--font-display); font-weight: 700;
-    font-size: 8.5px; letter-spacing: 0.12em; text-transform: uppercase;
-    color: #4c3d1e; text-align: center; line-height: 1.25;
-}
-.spec-front.open .spec-front-plate { background: #f0e0af; }
-/* the brass pull, a simple half-loop */
-.spec-front-pull {
-    width: 34px; height: 9px; border: 2.5px solid #9a7b3f; border-top: none;
-    border-radius: 0 0 12px 12px;
-}
-.spec-front.open .spec-front-pull { border-color: #7d6231; }
-.spec-display { flex: 1 1 46%; min-width: 0; }
-/* The specimen: a photograph in a paper mount, the way every photograph in the
-   Atlas is mounted — hairline, no radius, no hover lift. */
-.spec-card {
-    display: block; width: 100%; max-width: 520px;
-    background: #fffdf6; overflow: hidden;
-    border: 1px solid #d8ccae;
-    text-decoration: none; color: inherit;
-    animation: spec-lift 0.4s cubic-bezier(0.16, 1, 0.3, 1);
-}
-@keyframes spec-lift { from { opacity: 0; transform: translateY(10px); } }
-.spec-photo { position: relative; aspect-ratio: 22 / 15; border-bottom: 3px solid var(--bio, #9a8f77); background: #e9e0c8; }
-.spec-photo img { width: 100%; height: 100%; object-fit: cover; display: block;
-    transition: transform 0.35s ease; }
-.spec-card:hover .spec-photo img { transform: scale(1.03); }
-.spec-empty { display: flex; align-items: center; justify-content: center; height: 100%;
-    color: var(--gravel); font-style: italic; font-size: 0.85em; }
-.spec-stamp {
-    position: absolute; top: 9px; right: 9px; transform: rotate(6deg);
-    border: 2px solid rgba(122,59,46,0.85); color: #7a3b2e; background: rgba(251,246,233,0.72);
-    border-radius: 50%; width: 44px; height: 44px; display: flex; align-items: center; justify-content: center;
-    font-family: var(--font-display); font-size: 15px; font-weight: 700; letter-spacing: 0.02em;
-}
-.spec-plate { padding: 11px 14px 13px; }
-.spec-name {
+/* the same brass label plate the Record Books' nameplate and the crew book's
+   initial plates are struck from — one metal, wherever a thing is labelled */
+.spec-tab {
+    display: inline-flex; align-items: center; gap: 7px;
+    padding: 5px 11px 6px; cursor: pointer;
+    background: linear-gradient(180deg, var(--brass-plate-lit) 0%, var(--brass-plate) 55%, var(--brass-plate-lo) 100%);
+    border: 1px solid var(--brass-edge);
+    box-shadow: inset 0 0 0 1.5px rgba(255, 253, 246, 0.45);
     font-family: var(--font-display); font-weight: 700;
-    font-size: clamp(12px, 0.95vw, 15px); letter-spacing: 0.09em;
-    text-transform: uppercase; color: #24401f;
+    font-size: 8.5px; letter-spacing: 0.16em; text-transform: uppercase;
+    color: var(--brass-type); white-space: nowrap;
+    transition: transform 0.18s var(--ease-settle), box-shadow 0.18s ease, filter 0.18s ease;
 }
-.spec-meta {
-    margin-top: 4px; font-family: var(--font-display); font-size: 8.5px;
-    letter-spacing: 0.16em; text-transform: uppercase; color: #6f6a58;
+.spec-tab .n { font-variant-numeric: tabular-nums; opacity: 0.62; }
+.spec-tab:hover { filter: brightness(1.05); }
+.spec-tab:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+/* the sheet currently pulled: raised off the row and holding a shadow, the way
+   a drawer label sits proud when its drawer is open */
+.spec-tab.is-open {
+    transform: translateY(-2px);
+    background: linear-gradient(180deg, var(--brass-plate-lit) 0%, var(--brass-plate-lit) 45%, var(--brass-plate) 100%);
+    box-shadow: inset 0 0 0 1.5px rgba(255, 253, 246, 0.6), 0 3px 9px rgba(60, 45, 20, 0.34);
+}
+.spec-tab.is-open .n { opacity: 1; }
+
+/* ---- THE SHEET ---- */
+/* A sheet lifted out of a drawer, with the rest of the bundle still showing
+   underneath. The two ghosts are the hike page's device, at a shallower angle
+   because this sheet is far wider and 0.6deg on a 1,000px sheet throws a
+   corner a long way out. */
+.spec-sheet {
+    position: relative;
+    background: var(--paper-card);
+    border: 1px solid var(--edge);
+    padding: 14px 20px 13px;
+    box-shadow: 0 8px 28px rgba(60, 45, 20, 0.26);
+}
+.spec-sheet::before, .spec-sheet::after {
+    content: ''; position: absolute; inset: 0; z-index: -1;
+    background: var(--paper-warm); border: 1px solid var(--edge);
+}
+.spec-sheet::before { transform: rotate(0.22deg) translate(5px, 4px); }
+.spec-sheet::after  { transform: rotate(-0.16deg) translate(-4px, 7px); background: var(--paper-mid); }
+
+/* the collar — the hike sheet's `.collar-top`, in the home page's palette */
+.sp-collar {
+    display: flex; align-items: flex-end; justify-content: space-between; gap: 18px;
+    padding-bottom: 7px; margin-bottom: 10px;
+    border-bottom: 1.5px solid var(--ink);
+}
+.sp-ct { min-width: 0; }
+.sp-kicker {
+    font-family: var(--font-display); font-size: 9px; letter-spacing: 0.3em;
+    text-transform: uppercase; color: var(--engraved); margin-bottom: 5px;
+}
+.sp-name {
+    font-family: var(--font-display); font-weight: 700; margin: 0;
+    font-size: clamp(17px, 1.7vw, 25px); letter-spacing: 0.08em;
+    text-transform: uppercase; color: var(--ink-deep); line-height: 1.12;
+}
+.sp-sub { font-size: 13px; font-style: italic; color: var(--ink-sub); margin-top: 4px; }
+.sp-ct-right {
+    flex: 0 0 auto; text-align: right;
+    font-family: var(--font-display); font-size: 8.5px; letter-spacing: 0.2em;
+    text-transform: uppercase; color: var(--engraved); white-space: nowrap;
+}
+
+/* the vitals band — large engraved numerals, ruled off in cells, exactly where
+   the hike sheet carries the same thing */
+.sp-vitals {
+    display: flex; align-items: stretch;
+    padding-bottom: 11px; margin-bottom: 12px;
+    border-bottom: 1px solid var(--rule-soft);
+}
+/* EVERY CELL IS CENTRED IN ITS OWN COLUMN, which is how the hike sheet's vitals
+   band is ruled and how a survey sheet prints its figures. The first cell was
+   flush left, so "28 outings" hung off the edge while the two beside it sat
+   centred — three cells, two alignments, no reason. The LAST cell stays right,
+   because the temperature range closes the band against the sheet's edge and a
+   centred one left a ragged gap there. */
+.sp-vital { flex: 1; min-width: 0; text-align: center; padding: 0 10px; border-left: 1px solid var(--rule-soft); }
+.sp-vital:first-child { border-left: none; }
+.sp-vital:last-child { text-align: right; padding-right: 0; }
+.sp-v {
+    font-family: var(--font-display); font-weight: 700;
+    font-size: clamp(19px, 2.1vw, 29px); line-height: 1.04;
+    color: var(--ink-deep); white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.sp-v .u { font-size: 0.44em; font-weight: 400; color: var(--engraved); margin-left: 3px; letter-spacing: 0.1em; }
+.sp-l {
+    margin-top: 5px; font-family: var(--font-display); font-size: 8px;
+    letter-spacing: 0.22em; text-transform: uppercase; color: var(--engraved);
+}
+
+/* ---- THE MOUNT: where the specimens are pressed ---- */
+.sp-mount { position: relative; }
+.sp-mount svg { display: block; width: 100%; height: auto; }
+/* A neatline, not a card. The mount is a ruled area of the same sheet, which is
+   why it takes a hairline and no background of its own. */
+.sp-paper { fill: none; stroke: var(--rule-soft); stroke-width: 1; }
+.sp-trace { fill: none; stroke-linejoin: round; stroke-linecap: round; transition: opacity 0.2s ease; }
+.sp-hit { fill: none; stroke: transparent; cursor: pointer; }
+/* pointing at one specimen steps the rest back — the same restraint the True
+   Ascents keeps, and the reason nothing here needs a tooltip */
+.sp-mount.lit .sp-trace { opacity: 0.2; }
+.sp-mount.lit .sp-trace.on { opacity: 1; }
+
+/* THE EVIDENCE, PINNED IN THE CORNER. A herbarium sheet carries a photograph of
+   the specimen where it grew, pasted onto the sheet itself — so the picture is
+   part of this object rather than a card beside it. observatory.js RESERVES
+   this rectangle in the packing grid before a single trace is placed, so the
+   trailprints nest around it instead of under it. The frame is the Atlas's
+   ordinary paper mount: window above, engraved caption printed on the paper
+   below, no scrim and no white type over a photograph. */
+.sp-plate {
+    position: absolute; overflow: hidden;
+    background: var(--paper-card); border: 1px solid var(--rule);
+    box-shadow: 0 3px 12px rgba(60, 45, 20, 0.2);
+    text-decoration: none; color: inherit;
+    display: flex; flex-direction: column;
+    transition: border-color 0.2s ease;
+}
+.sp-plate:hover { border-color: var(--ink); }
+.sp-plate:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+.sp-plate-win { position: relative; flex: 1 1 auto; min-height: 0; overflow: hidden; background: var(--mount-bed); }
+.sp-plate-win img { width: 100%; height: 100%; object-fit: cover; display: block; }
+
+/* An undeveloped plate. Cloudinary can take a beat on a cold cache, and a raw
+   <img> pops in as a hard cut off a blank rectangle — so the window holds the
+   same slow sheen the hike page's slide mounts do (hike.css `.slide::after`)
+   and the photograph fades in over it. Deliberately the SAME device and the
+   same timings, not a second one: a photograph arriving in a mount should look
+   the same everywhere in the Atlas. It does not contradict config.js's
+   no-placeholder rule, which governs the lightbox flip. */
+.sp-plate-win img { opacity: 0; transition: opacity 0.55s ease; }
+.sp-plate.loaded .sp-plate-win img { opacity: 1; }
+.sp-plate-win::after {
+    content: ''; position: absolute; inset: 0; pointer-events: none;
+    background: linear-gradient(100deg,
+        var(--paper-deep) 30%, var(--parchment) 50%, var(--paper-deep) 70%);
+    background-size: 280% 100%;
+    animation: sp-develop 1.6s ease-in-out infinite;
+    transition: opacity 0.55s ease;
+}
+/* a plate with no photograph to wait for never develops — it says "awaited" */
+.sp-plate.loaded .sp-plate-win::after,
+.sp-plate.is-awaited .sp-plate-win::after { opacity: 0; animation: none; }
+@keyframes sp-develop {
+    from { background-position: 180% 0; }
+    to   { background-position: -80% 0; }
+}
+.sp-plate-cap { flex: 0 0 auto; padding: 5px 7px 6px; }
+.sp-plate-t {
+    font-family: var(--font-display); font-weight: 700; font-size: 8px;
+    letter-spacing: 0.16em; text-transform: uppercase; color: var(--ink-deep);
     white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
 }
-.spec-meta2 {
-    margin-top: 3px; font-family: var(--font-display); font-size: 8.5px;
-    letter-spacing: 0.16em; text-transform: uppercase; color: #9a927c;
+.sp-plate-m {
+    margin-top: 2px; font-family: var(--font-display); font-size: 7.5px;
+    letter-spacing: 0.14em; text-transform: uppercase; color: var(--engraved);
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
 }
-.bio-caption { margin-top: 18px; font-size: 1em; color: #6f6a58; line-height: 1.55; max-width: 62ch; }
-.bio-caption b { color: #2f5c40; font-weight: 700; }
+/* a geography whose star has not been picked yet. It says so in words rather
+   than showing a guessed frame, because a derived pick is how a group portrait
+   ends up filed under "Desert". */
+.sp-plate.is-awaited { cursor: default; }
+.sp-plate.is-awaited .sp-plate-win {
+    display: flex; align-items: center; justify-content: center;
+    background: var(--paper-warm);
+    background-image:
+        linear-gradient(var(--rule-soft), var(--rule-soft)) center / 100% 1px no-repeat,
+        linear-gradient(var(--rule-soft), var(--rule-soft)) center / 1px 100% no-repeat;
+}
+
+/* ---- THE FOOT COLLAR: what the pointer found, and the scale ---- */
+.sp-foot {
+    display: flex; align-items: flex-end; justify-content: space-between; gap: 18px;
+    margin-top: 11px; padding-top: 8px; border-top: 1.5px solid var(--ink);
+}
+/* PROVENANCE, AND IT NEVER CHANGES. This was a live readout naming the trail
+   under the pointer with its miles, climb and date — all four of which the LEFT
+   LEAF prints at the same moment, larger, over a photograph of the ground
+   itself. On a page of its own that readout was the panel's payoff; on the
+   spread it was the sheet answering a question the leaf had already answered.
+   So the foot carries what only the sheet knows — where the traces came from
+   and that they share one scale — exactly as the hike sheet's lower collar
+   carries provenance beside its scale bar. Being fixed, it also cannot make
+   the sheet jump as the pointer crosses a trace. */
+.sp-read {
+    min-width: 0; max-width: 62ch;
+    font-size: 12.5px; font-style: italic; line-height: 1.45; color: var(--ink-sub);
+}
+.sp-scale { flex: 0 0 auto; text-align: right; }
+.sp-scale .bar {
+    display: flex; height: 7px; width: 112px; margin-left: auto;
+    border: 1px solid var(--brass-edge);
+}
+.sp-scale .bar i { flex: 1; }
+.sp-scale .bar i:nth-child(odd) { background: var(--brass-edge); }
+.sp-scale .t {
+    margin-top: 4px; font-family: var(--font-display); font-size: 8px;
+    letter-spacing: 0.18em; text-transform: uppercase; color: var(--engraved);
+}
+
 @media (max-width: 900px) {
-    .spec-cabinet-wrap { flex-direction: column; }
-    .spec-cabinet { flex: none; width: 100%; max-width: none; box-sizing: border-box; }
+    .spec-sheet { padding: 12px 13px 11px; }
+    .sp-vitals { flex-wrap: wrap; gap: 12px 0; }
+    .sp-vital { flex: 1 1 45%; }
 }
+
 
 /* The shared Observatory tooltip lived here. It is gone (August 2026) — every
    panel answers on the left leaf, or in a fixed readout of its own. Nothing on
@@ -489,4 +709,30 @@
 
 @media (max-width: 720px) {
     .obs-title { font-size: 2.4em; }
+}
+
+/* =====================================================================
+   REACHING THINGS, AND ASKING FOR LESS MOTION.
+
+   THE FOCUS RING IS THE REAL BUG HERE, and it is a subtle one. `.terr-tile`
+   uses `outline` as a hairline BORDER, deliberately and for a good reason (see
+   its own comment: an outline takes no layout, so neighbouring tiles share one
+   pixel instead of doubling it). But an author `outline` declaration beats the
+   browser's own `:focus-visible` ring on cascade origin, whatever the
+   specificity — so 8 territory tiles were keyboard-reachable,
+   keyboard-operable, and gave no sign whatever that they were focused. Nothing
+   about the hairline changes; the ring is simply given back, in the Atlas's own
+   ink rather than the browser's blue, matching `.ms-row:focus-visible` in
+   threads.css so the three agree. (The drawer fronts that had the same fault
+   are gone with the cabinet; the sheet index's `.spec-tab` never used an
+   outline as a border, so it takes an ordinary offset ring.)
+   ===================================================================== */
+.terr-tile:focus-visible { outline: 2px solid var(--ink); outline-offset: -2px; }
+
+@media (prefers-reduced-motion: reduce) {
+    .obs-panel, .terr-tile::after, .terr-land, .terr-coast,
+    .stn, .spec-tab, .sp-trace, .sp-plate { transition: none; }
+    /* the plate still waits and still fades, it just stops shimmering while it
+       does — a flat bed reads as "not here yet" without the travelling sheen */
+    .sp-plate-win::after { animation: none; }
 }

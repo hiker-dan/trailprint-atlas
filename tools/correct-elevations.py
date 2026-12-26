@@ -33,6 +33,8 @@ import sys
 import time
 import xml.etree.ElementTree as ET
 
+from safe_files import read_json, write_json
+
 REPO_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 HIKES_PATH = os.path.join(REPO_ROOT, "data", "hikes.json")
 TRAILS_DIR = os.path.join(REPO_ROOT, "data", "trails")
@@ -94,8 +96,14 @@ def sample_by_distance(pts, n=PROFILE_POINTS):
 
 def query_dem(coords):
     """Ground elevation in metres for each coordinate, USGS first and the
-    global model for whatever falls outside its footprint. None only if both
-    models decline."""
+    global model for whatever falls outside its footprint.
+
+    Two different silences, and they must not be confused. A single None in the
+    list is a point both models honestly have no ground for; the caller lets it
+    borrow its neighbour, or that trail could never finish. None for the WHOLE
+    answer means a model never replied, so the trail has failed and is asked
+    again next run. The backup going quiet used to be treated as the first kind,
+    which saved 70 invented flat points on one trail as finished work."""
     out = query_one(coords, API)
     if out is None:
         return None
@@ -103,9 +111,10 @@ def query_dem(coords):
     if gaps:
         print(f"    ({len(gaps)} pts outside USGS coverage -> global model)")
         filled = query_one([coords[i] for i in gaps], API_GLOBAL)
-        if filled:
-            for i, m in zip(gaps, filled):
-                out[i] = m
+        if filled is None:
+            return None
+        for i, m in zip(gaps, filled):
+            out[i] = m
     return out
 
 
@@ -138,6 +147,10 @@ def query_one(coords, endpoint):
     return out
 
 
+def save(store):
+    write_json(OUTPUT_PATH, store, separators=(",", ":"), sort_keys=True)
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--force", action="store_true",
@@ -145,11 +158,8 @@ def main():
     ap.add_argument("--only", help="comma-separated trail_ids")
     args = ap.parse_args()
 
-    hikes = json.load(open(HIKES_PATH))
-    try:
-        store = json.load(open(OUTPUT_PATH))
-    except (OSError, ValueError):
-        store = {}
+    hikes = read_json(HIKES_PATH)
+    store = read_json(OUTPUT_PATH, missing={})
 
     only = set(args.only.split(",")) if args.only else None
     queue = []
@@ -176,6 +186,7 @@ def main():
           f"(~{est / 60:.1f} min)...\n")
 
     failures = []
+    corrected = 0
     for n, (tid, path, name) in enumerate(queue, 1):
         pts = track_points(path)
         if not pts:
@@ -209,15 +220,20 @@ def main():
             "high_at": [round(coords[hi][0], 5), round(coords[hi][1], 5)],
             "high_frac": round(hi / (len(profile) - 1), 4),
         }
+        corrected += 1
+        if corrected % 10 == 0:
+            save(store)          # a run cut short keeps what it already has
         print(f"  {n:3}/{len(queue)}  {tid:8} high {profile[hi]:>6,} ft   {name}")
 
-    with open(OUTPUT_PATH, "w") as f:
-        json.dump(store, f, separators=(",", ":"), sort_keys=True)
-
-    size = os.path.getsize(OUTPUT_PATH) / 1e3
-    print(f"\nground-elevations.json: {len(store)} trails ({size:.0f} KB)")
+    if corrected:
+        save(store)
+        size = os.path.getsize(OUTPUT_PATH) / 1e3
+        print(f"\nground-elevations.json: {len(store)} trails ({size:.0f} KB)")
+    else:
+        print(f"\nground-elevations.json: left exactly as it was ({len(store)} trails)")
     if failures:
-        print(f"failed: {', '.join(failures)} — re-run to retry")
+        print(f"FAILED: {', '.join(failures)} — anything already saved for them "
+              f"is untouched; re-run the same command to retry")
     print("Next: python3 tools/build-trails.py")
     return 1 if failures else 0
 

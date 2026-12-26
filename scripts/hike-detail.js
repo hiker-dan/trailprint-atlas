@@ -157,23 +157,54 @@ document.addEventListener('DOMContentLoaded', async () => {
         return almanacPromise.then(all => all[trailId] || null);
     }
 
+    /**
+     * Seconds from UTC at the trailhead on the day of the HIKE.
+     *
+     * Open-Meteo applies the offset in force on the day you ASK to every date
+     * you ask about, so a winter hike looked up in summer came back an hour
+     * late, and a summer hike looked up in winter an hour early. The zone NAME
+     * it returns is right; the offset is worked out from that instead. The same
+     * rule as true_offset() in tools/build-almanac.py. Change them together.
+     */
+    function trueOffset(zone, date) {
+        const noon = new Date(`${date}T12:00:00Z`);
+        const p = {};
+        new Intl.DateTimeFormat('en-US', {
+            timeZone: zone, hourCycle: 'h23', year: 'numeric', month: 'numeric',
+            day: 'numeric', hour: 'numeric', minute: 'numeric'
+        }).formatToParts(noon).forEach(part => { p[part.type] = +part.value; });
+        return (Date.UTC(p.year, p.month - 1, p.day, p.hour, p.minute) - noon) / 1000;
+    }
+
+    /** "2025-12-06T07:47" moved by a number of seconds, still wall-clock text. */
+    const shiftStamp = (stamp, seconds) =>
+        new Date(Date.parse(`${stamp}:00Z`) + seconds * 1000).toISOString().slice(0, 16);
+
     /** The live API, kept as the fallback for a hike the bake hasn't seen yet. */
     async function liveAlmanac(hike) {
+        // Two days, not one: a midsummer sunset in Alaska falls after midnight,
+        // and it needs its own hour to point at.
+        const nextDay = shiftStamp(`${hike.date_completed}T00:00`, 86400).slice(0, 10);
         const url = `https://archive-api.open-meteo.com/v1/archive?latitude=${hike.latitude}&longitude=${hike.longitude}` +
-            `&start_date=${hike.date_completed}&end_date=${hike.date_completed}` +
+            `&start_date=${hike.date_completed}&end_date=${nextDay}` +
             `&daily=temperature_2m_max,sunrise,sunset&hourly=weathercode,temperature_2m&temperature_unit=fahrenheit&timezone=auto`;
         const res = await fetch(url);
         if (!res.ok) throw new Error(`Almanac request failed: ${res.status}`);
         const d = await res.json();
         if (!d.daily || !d.hourly || !d.daily.time.length) return null;
-        const hourOf = s => +s.split('T')[1].split(':')[0];
-        const sr = hourOf(d.daily.sunrise[0]), ss = hourOf(d.daily.sunset[0]);
+        const offset = trueOffset(d.timezone, hike.date_completed);
+        const slip = offset - d.utc_offset_seconds;
+        // Hours are found by their stamp, in the service's own clock, and only
+        // then are the times moved onto the trail's.
+        const slot = stamp => d.hourly.time.findIndex(t => t.slice(0, 13) === stamp.slice(0, 13));
+        const sr = slot(d.daily.sunrise[0]), ss = slot(d.daily.sunset[0]);
+        const onePm = slot(shiftStamp(`${hike.date_completed}T13:00`, -slip));
         return {
-            sunrise: d.daily.sunrise[0], sunset: d.daily.sunset[0],
+            sunrise: shiftStamp(d.daily.sunrise[0], slip), sunset: shiftStamp(d.daily.sunset[0], slip),
             sunrise_f: Math.round(d.hourly.temperature_2m[sr]), sunrise_code: d.hourly.weathercode[sr],
-            apex_f: Math.round(d.daily.temperature_2m_max[0]), apex_code: d.hourly.weathercode[13],
+            apex_f: Math.round(d.daily.temperature_2m_max[0]), apex_code: d.hourly.weathercode[onePm],
             sunset_f: Math.round(d.hourly.temperature_2m[ss]), sunset_code: d.hourly.weathercode[ss],
-            utc_offset: d.utc_offset_seconds
+            utc_offset: offset
         };
     }
 

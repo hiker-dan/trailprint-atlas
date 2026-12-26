@@ -9,15 +9,29 @@ Six files in this repo are **generated**. None may be hand-edited; all are commi
 
 | File | Written by | Rebuild when |
 |---|---|---|
-| `data/ground-elevations.json` | `correct-elevations.py` | a GPX is added or replaced |
+| `data/ground-elevations.json` | `correct-elevations.py` | a GPX is added, or **replaced (needs flags, see below)** |
 | `data/trails.geojson` | `build-trails.py` | a GPX is added or replaced |
 | `data/elevations.json` | `build-trails.py` | (same run) |
-| `data/almanac.json` | `build-almanac.py` | a hike is added, or its date/coords change |
+| `data/almanac.json` | `build-almanac.py` | a hike is added, its GPX is replaced, or its date changes (**moved coordinates need flags, see below**) |
 | `assets/countries.json` | `build-countries.py` | a hike lands in a **new country** |
 | `assets/atlas-frame.json` | `build-countries.py` | (same run) |
 
 `data/intro-film.json` is also generated, but by the film pipeline — see "The film" below. It is
 not part of a routine rebuild.
+
+## A replaced GPX needs one extra step
+
+`correct-elevations.py` skips any trail it already holds, and it cannot tell that the recording
+underneath has changed. After swapping a GPX, name the hike, then carry on with the normal order:
+
+```
+python3 tools/correct-elevations.py --only tta_NN --force
+```
+
+Without that, the map line changes while the elevation graph and summit height stay those of the
+old recording, and nothing says so. `build-almanac.py` needs no flags for this: it re-reads every
+hike's walking hours on every run, and asks for the weather again when a hike's date has changed.
+The one thing it cannot see is a moved trailhead: `build-almanac.py --only tta_NN --force`.
 
 ## The order is load-bearing
 
@@ -38,9 +52,10 @@ raw GPS altitude into `elevations.json` — which is what the home page's True A
 page's acetate both read. `build-trails.py` names any trail still riding on raw GPS altitude in
 its output; read that list, don't skip past it.
 
-**Step 3 is independent** of 1 and 2 — the almanac owes nothing to the GPX by design, because
-the track is the largest file a hike page loads and a small weather card must not wait on it.
-Order it last only for tidiness.
+**Step 3 is independent** of 1 and 2. It reads the GPX files themselves for the walking hours,
+never the elevations. (The *page* owes the GPX nothing: the hours are baked because the track is
+the largest file a hike page loads and a small weather card must not wait on it.) Order it last
+only for tidiness.
 
 **Run `build-countries.py` every time — it guards itself.** It is tempting to run it only when
 you know a hike landed somewhere new, but that puts a judgement call in a human's hands that the
@@ -66,9 +81,15 @@ has to land on something.
 - `correct-elevations.py` — incremental by default (only queries trails it hasn't seen).
   `--force` re-queries everything; `--only tta_34` (comma-separated) targets specific trails.
   Falls back to the global `mapzen` model outside US 3DEP coverage.
-- `build-almanac.py` — same shape: incremental, `--force`, `--only tta_123`.
+- `build-almanac.py` — same shape: incremental, `--force`, `--only tta_123`. Every run ends by
+  checking each hike's clock against its own date and names any that are wrong. Open-Meteo applies
+  the offset of the day you *ask*, so never store its `utc_offset_seconds` as it comes.
 - `build-trails.py` — takes no arguments; always rebuilds both outputs.
 - `build-countries.py` — `--force` only, read from raw argv.
+
+No flag can lose a row: the old file is always loaded first, a failed request keeps what was there,
+and `--force` means "ask again". Any failure exits 1. A file that exists but cannot be read stops
+the run. All of that lives in `tools/safe_files.py`; use it for any new generated file.
 
 `correct-elevations.py` and `build-almanac.py` both use `curl` rather than urllib, because the
 system Python on macOS has no usable certificate bundle. That is deliberate — don't "fix" it.

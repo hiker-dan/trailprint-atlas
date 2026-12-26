@@ -18,11 +18,12 @@ The raw GPX files remain the archival source of truth and never ship to
 visitors. Uses only the Python standard library — nothing to install.
 """
 
-import json
 import math
 import os
 import sys
 import xml.etree.ElementTree as ET
+
+from safe_files import read_json, write_json
 
 REPO_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 HIKES_PATH = os.path.join(REPO_ROOT, "data", "hikes.json")
@@ -117,17 +118,14 @@ def round_coords(points):
 
 
 def main():
-    with open(HIKES_PATH) as f:
-        hikes = json.load(f)
+    hikes = read_json(HIKES_PATH)
 
     # USGS-corrected ground elevations, if correct-elevations.py has been run.
     # These beat the GPX's own <ele> readings, which are GPS altitude and run
     # 15-130 ft high. Trails missing from the file fall back to the raw track.
-    try:
-        with open(GROUND_PATH) as f:
-            ground = json.load(f)
-    except (OSError, ValueError):
-        ground = {}
+    # A file that is THERE but unreadable stops the run instead: treating it as
+    # "no corrections" put all 113 trails back on GPS altitude and exited 0.
+    ground = read_json(GROUND_PATH, missing={})
 
     features = []
     warnings = []
@@ -185,11 +183,8 @@ def main():
             warnings.append(f"data/trails/{name} is not referenced by any hike in hikes.json")
 
     collection = {"type": "FeatureCollection", "features": features}
-    with open(OUTPUT_PATH, "w") as f:
-        json.dump(collection, f, separators=(",", ":"))
-
-    with open(ELEV_OUTPUT_PATH, "w") as f:
-        json.dump(elevations, f, separators=(",", ":"))
+    write_json(OUTPUT_PATH, collection, separators=(",", ":"))
+    write_json(ELEV_OUTPUT_PATH, elevations, separators=(",", ":"))
 
     raw_bytes = sum(
         os.path.getsize(os.path.join(TRAILS_DIR, n))

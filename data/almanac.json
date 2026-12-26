@@ -9,6 +9,7 @@
   "sunset_f": 38,
   "sunset_code": 0,
   "utc_offset": -25200,
+  "tz": "America/Phoenix",
   "on_trail": null
  },
  "tta_02": {
@@ -21,18 +22,20 @@
   "sunset_f": 47,
   "sunset_code": 0,
   "utc_offset": -25200,
+  "tz": "America/Phoenix",
   "on_trail": null
  },
  "tta_03": {
-  "sunrise": "2022-01-11T07:50",
-  "sunset": "2022-01-11T17:54",
-  "sunrise_f": 36,
+  "sunrise": "2022-01-11T06:50",
+  "sunset": "2022-01-11T16:55",
+  "sunrise_f": 37,
   "sunrise_code": 0,
-  "apex_f": 54,
+  "apex_f": 55,
   "apex_code": 0,
-  "sunset_f": 52,
+  "sunset_f": 54,
   "sunset_code": 0,
-  "utc_offset": -25200,
+  "utc_offset": -28800,
+  "tz": "America/Los_Angeles",
   "on_trail": null
  },
  "tta_04": {
@@ -45,6 +48,7 @@
   "sunset_f": 58,
   "sunset_code": 3,
   "utc_offset": -25200,
+  "tz": "America/Los_Angeles",
   "on_trail": null
  },
  "tta_05": {
@@ -57,6 +61,7 @@
   "sunset_f": 88,
   "sunset_code": 0,
   "utc_offset": -25200,
+  "tz": "America/Los_Angeles",
   "on_trail": null
  },
  "tta_06": {
@@ -69,6 +74,7 @@
   "sunset_f": 87,
   "sunset_code": 0,
   "utc_offset": -25200,
+  "tz": "America/Los_Angeles",
   "on_trail": null
  },
  "tta_07": {
@@ -81,6 +87,7 @@
   "sunset_f": 96,
   "sunset_code": 0,
   "utc_offset": -25200,
+  "tz": "America/Los_Angeles",
   "on_trail": null
  },
  "tta_08": {
@@ -93,6 +100,7 @@
   "sunset_f": 82,
   "sunset_code": 0,
   "utc_offset": -25200,
+  "tz": "America/Los_Angeles",
   "on_trail": null
  },
  "tta_09": {
@@ -105,6 +113,7 @@
   "sunset_f": 86,
   "sunset_code": 0,
   "utc_offset": -25200,
+  "tz": "America/Los_Angeles",
   "on_trail": null
  },
  "tta_10": {
@@ -117,6 +126,7 @@
   "sunset_f": 84,
   "sunset_code": 0,
   "utc_offset": -25200,
+  "tz": "America/Los_Angeles",
   "on_trail": null
  },
  "tta_11": {
@@ -129,90 +139,98 @@
   "sunset_f": 73,
   "sunset_code": 0,
   "utc_offset": -25200,
+  "tz": "America/Los_Angeles",
   "on_trail": null
  },
  "tta_12": {
-  "sunrise": "2022-11-13T07:24",
-  "sunset": "2022-11-13T17:50",
+  "sunrise": "2022-11-13T06:24",
+  "sunset": "2022-11-13T16:50",
   "sunrise_f": 45,
   "sunrise_code": 0,
   "apex_f": 67,
   "apex_code": 0,
   "sunset_f": 65,
   "sunset_code": 0,
-  "utc_offset": -25200,
+  "utc_offset": -28800,
+  "tz": "America/Los_Angeles",
   "on_trail": null
  },
  "tta_13": {
-  "sunrise": "2022-11-18T07:20",
-  "sunset": "2022-11-18T17:39",
+  "sunrise": "2022-11-18T06:20",
+  "sunset": "2022-11-18T16:39",
   "sunrise_f": 49,
   "sunrise_code": 0,
   "apex_f": 52,
-  "apex_code": 1,
+  "apex_code": 2,
   "sunset_f": 49,
   "sunset_code": 2,
-  "utc_offset": -25200,
+  "utc_offset": -28800,
+  "tz": "America/Los_Angeles",
   "on_trail": null
  },
  "tta_14": {
-  "sunrise": "2022-11-18T07:19",
-  "sunset": "2022-11-18T17:38",
+  "sunrise": "2022-11-18T06:18",
+  "sunset": "2022-11-18T16:38",
   "sunrise_f": 53,
   "sunrise_code": 0,
   "apex_f": 62,
   "apex_code": 1,
   "sunset_f": 60,
   "sunset_code": 2,
-  "utc_offset": -25200,
+  "utc_offset": -28800,
+  "tz": "America/Los_Angeles",
   "on_trail": null
  },
  "tta_15": {
-  "sunrise": "2022-11-18T07:20",
-  "sunset": "2022-11-18T17:39",
+  "sunrise": "2022-11-18T06:20",
+  "sunset": "2022-11-18T16:39",
   "sunrise_f": 50,
   "sunrise_code": 0,
   "apex_f": 54,
-  "apex_code": 1,
+  "apex_code": 2,
   "sunset_f": 50,
   "sunset_code": 2,
-  "utc_offset": -25200,
+  "utc_offset": -28800,
+  "tz": "America/Los_Angeles",
   "on_trail": null
  },
  "tta_16": {
-  "sunrise": "2022-12-24T07:59",
-  "sunset": "2022-12-24T17:51",
+  "sunrise": "2022-12-24T06:59",
+  "sunset": "2022-12-24T16:52",
   "sunrise_f": 56,
   "sunrise_code": 0,
   "apex_f": 74,
   "apex_code": 0,
   "sunset_f": 70,
   "sunset_code": 0,
-  "utc_offset": -25200,
+  "utc_offset": -28800,
+  "tz": "America/Los_Angeles",
   "on_trail": null
  },
  "tta_17": {
-  "sunrise": "2023-01-28T07:54",
-  "sunset": "2023-01-28T18:21",
+  "sunrise": "2023-01-28T06:54",
+  "sunset": "2023-01-28T17:21",
   "sunrise_f": 50,
   "sunrise_code": 3,
   "apex_f": 60,
   "apex_code": 0,
   "sunset_f": 54,
   "sunset_code": 0,
-  "utc_offset": -25200,
+  "utc_offset": -28800,
+  "tz": "America/Los_Angeles",
   "on_trail": null
  },
  "tta_18": {
-  "sunrise": "2023-02-14T07:38",
-  "sunset": "2023-02-14T18:36",
-  "sunrise_f": 52,
+  "sunrise": "2023-02-14T06:39",
+  "sunset": "2023-02-14T17:36",
+  "sunrise_f": 53,
   "sunrise_code": 3,
-  "apex_f": 60,
+  "apex_f": 61,
   "apex_code": 3,
   "sunset_f": 55,
   "sunset_code": 51,
-  "utc_offset": -25200,
+  "utc_offset": -28800,
+  "tz": "America/Los_Angeles",
   "on_trail": null
  },
  "tta_19": {
@@ -225,6 +243,7 @@
   "sunset_f": 65,
   "sunset_code": 3,
   "utc_offset": -25200,
+  "tz": "America/Los_Angeles",
   "on_trail": null
  },
  "tta_20": {
@@ -237,6 +256,7 @@
   "sunset_f": 57,
   "sunset_code": 0,
   "utc_offset": -25200,
+  "tz": "America/Los_Angeles",
   "on_trail": null
  },
  "tta_21": {
@@ -249,6 +269,7 @@
   "sunset_f": 54,
   "sunset_code": 0,
   "utc_offset": -25200,
+  "tz": "America/Los_Angeles",
   "on_trail": null
  },
  "tta_22": {
@@ -261,6 +282,7 @@
   "sunset_f": 67,
   "sunset_code": 0,
   "utc_offset": -25200,
+  "tz": "America/Los_Angeles",
   "on_trail": null
  },
  "tta_23": {
@@ -273,6 +295,7 @@
   "sunset_f": 63,
   "sunset_code": 0,
   "utc_offset": -25200,
+  "tz": "America/Los_Angeles",
   "on_trail": null
  },
  "tta_24": {
@@ -285,6 +308,7 @@
   "sunset_f": 76,
   "sunset_code": 0,
   "utc_offset": -25200,
+  "tz": "America/Los_Angeles",
   "on_trail": null
  },
  "tta_25": {
@@ -297,6 +321,7 @@
   "sunset_f": 69,
   "sunset_code": 0,
   "utc_offset": -25200,
+  "tz": "America/Los_Angeles",
   "on_trail": null
  },
  "tta_26": {
@@ -309,6 +334,7 @@
   "sunset_f": 79,
   "sunset_code": 3,
   "utc_offset": -25200,
+  "tz": "America/Los_Angeles",
   "on_trail": null
  },
  "tta_27": {
@@ -321,6 +347,7 @@
   "sunset_f": 64,
   "sunset_code": 0,
   "utc_offset": -25200,
+  "tz": "America/Los_Angeles",
   "on_trail": null
  },
  "tta_28": {
@@ -333,6 +360,7 @@
   "sunset_f": 67,
   "sunset_code": 0,
   "utc_offset": -25200,
+  "tz": "America/Los_Angeles",
   "on_trail": null
  },
  "tta_29": {
@@ -345,141 +373,153 @@
   "sunset_f": 79,
   "sunset_code": 0,
   "utc_offset": -25200,
+  "tz": "America/Los_Angeles",
   "on_trail": null
  },
  "tta_30": {
-  "sunrise": "2023-11-12T07:22",
-  "sunset": "2023-11-12T17:50",
+  "sunrise": "2023-11-12T06:22",
+  "sunset": "2023-11-12T16:50",
   "sunrise_f": 52,
   "sunrise_code": 0,
   "apex_f": 74,
   "apex_code": 0,
   "sunset_f": 68,
   "sunset_code": 3,
-  "utc_offset": -25200,
+  "utc_offset": -28800,
+  "tz": "America/Los_Angeles",
   "on_trail": null
  },
  "tta_31": {
-  "sunrise": "2023-11-13T07:23",
-  "sunset": "2023-11-13T17:49",
+  "sunrise": "2023-11-13T06:22",
+  "sunset": "2023-11-13T16:49",
   "sunrise_f": 54,
   "sunrise_code": 3,
   "apex_f": 77,
   "apex_code": 3,
   "sunset_f": 71,
   "sunset_code": 3,
-  "utc_offset": -25200,
+  "utc_offset": -28800,
+  "tz": "America/Los_Angeles",
   "on_trail": null
  },
  "tta_32": {
-  "sunrise": "2023-11-25T07:25",
-  "sunset": "2023-11-25T17:35",
+  "sunrise": "2023-11-25T06:25",
+  "sunset": "2023-11-25T16:35",
   "sunrise_f": 43,
   "sunrise_code": 0,
   "apex_f": 56,
   "apex_code": 0,
   "sunset_f": 53,
   "sunset_code": 0,
-  "utc_offset": -25200,
+  "utc_offset": -28800,
+  "tz": "America/Los_Angeles",
   "on_trail": null
  },
  "tta_33": {
-  "sunrise": "2023-11-25T07:26",
-  "sunset": "2023-11-25T17:36",
+  "sunrise": "2023-11-25T06:26",
+  "sunset": "2023-11-25T16:36",
   "sunrise_f": 34,
   "sunrise_code": 0,
   "apex_f": 47,
   "apex_code": 0,
   "sunset_f": 44,
   "sunset_code": 0,
-  "utc_offset": -25200,
+  "utc_offset": -28800,
+  "tz": "America/Los_Angeles",
   "on_trail": null
  },
  "tta_34": {
-  "sunrise": "2023-11-25T07:26",
-  "sunset": "2023-11-25T17:36",
-  "sunrise_f": 32,
+  "sunrise": "2023-11-25T06:26",
+  "sunset": "2023-11-25T16:36",
+  "sunrise_f": 33,
   "sunrise_code": 0,
-  "apex_f": 45,
+  "apex_f": 46,
   "apex_code": 0,
-  "sunset_f": 43,
+  "sunset_f": 44,
   "sunset_code": 0,
-  "utc_offset": -25200,
+  "utc_offset": -28800,
+  "tz": "America/Los_Angeles",
   "on_trail": null
  },
  "tta_35": {
-  "sunrise": "2023-12-04T07:43",
-  "sunset": "2023-12-04T17:42",
+  "sunrise": "2023-12-04T06:42",
+  "sunset": "2023-12-04T16:42",
   "sunrise_f": 51,
   "sunrise_code": 3,
   "apex_f": 71,
-  "apex_code": 2,
+  "apex_code": 1,
   "sunset_f": 66,
   "sunset_code": 0,
-  "utc_offset": -25200,
+  "utc_offset": -28800,
+  "tz": "America/Los_Angeles",
   "on_trail": null
  },
  "tta_36": {
-  "sunrise": "2023-12-15T07:51",
-  "sunset": "2023-12-15T17:43",
+  "sunrise": "2023-12-15T06:50",
+  "sunset": "2023-12-15T16:43",
   "sunrise_f": 39,
   "sunrise_code": 3,
   "apex_f": 57,
   "apex_code": 3,
   "sunset_f": 49,
   "sunset_code": 3,
-  "utc_offset": -25200,
+  "utc_offset": -28800,
+  "tz": "America/Los_Angeles",
   "on_trail": null
  },
  "tta_37": {
-  "sunrise": "2023-12-16T07:51",
-  "sunset": "2023-12-16T17:44",
+  "sunrise": "2023-12-16T06:51",
+  "sunset": "2023-12-16T16:44",
   "sunrise_f": 43,
   "sunrise_code": 0,
   "apex_f": 64,
-  "apex_code": 0,
+  "apex_code": 1,
   "sunset_f": 58,
   "sunset_code": 3,
-  "utc_offset": -25200,
+  "utc_offset": -28800,
+  "tz": "America/Los_Angeles",
   "on_trail": null
  },
  "tta_38": {
-  "sunrise": "2024-01-21T07:54",
-  "sunset": "2024-01-21T18:09",
+  "sunrise": "2024-01-21T06:54",
+  "sunset": "2024-01-21T17:09",
   "sunrise_f": 39,
   "sunrise_code": 53,
   "apex_f": 45,
-  "apex_code": 53,
+  "apex_code": 51,
   "sunset_f": 42,
   "sunset_code": 3,
-  "utc_offset": -25200,
+  "utc_offset": -28800,
+  "tz": "America/Los_Angeles",
   "on_trail": null
  },
  "tta_39": {
-  "sunrise": "2024-01-27T07:53",
-  "sunset": "2024-01-27T18:17",
+  "sunrise": "2024-01-27T06:53",
+  "sunset": "2024-01-27T17:17",
   "sunrise_f": 48,
   "sunrise_code": 1,
   "apex_f": 67,
   "apex_code": 2,
   "sunset_f": 58,
   "sunset_code": 3,
-  "utc_offset": -25200,
+  "utc_offset": -28800,
+  "tz": "America/Los_Angeles",
   "on_trail": {
    "start": "2024-01-27T22:47:33Z",
    "end": "2024-01-28T00:59:47Z"
   }
  },
  "tta_40": {
-  "sunrise": "2024-02-11T07:41",
-  "sunset": "2024-02-11T18:32",
+  "sunrise": "2024-02-11T06:41",
+  "sunset": "2024-02-11T17:32",
   "sunrise_f": 40,
   "sunrise_code": 0,
   "apex_f": 53,
   "apex_code": 0,
   "sunset_f": 48,
   "sunset_code": 0,
-  "utc_offset": -25200,
+  "utc_offset": -28800,
+  "tz": "America/Los_Angeles",
   "on_trail": {
    "start": "2024-02-11T23:00:25Z",
    "end": "2024-02-12T01:28:03Z"
@@ -495,6 +535,7 @@
   "sunset_f": 41,
   "sunset_code": 71,
   "utc_offset": -25200,
+  "tz": "America/Los_Angeles",
   "on_trail": {
    "start": "2024-03-16T01:03:37Z",
    "end": "2024-03-16T02:33:09Z"
@@ -510,6 +551,7 @@
   "sunset_f": 43,
   "sunset_code": 3,
   "utc_offset": -25200,
+  "tz": "America/Los_Angeles",
   "on_trail": null
  },
  "tta_43": {
@@ -522,6 +564,7 @@
   "sunset_f": 54,
   "sunset_code": 0,
   "utc_offset": -25200,
+  "tz": "America/Los_Angeles",
   "on_trail": {
    "start": "2024-04-06T18:59:10Z",
    "end": "2024-04-07T01:50:45Z"
@@ -537,6 +580,7 @@
   "sunset_f": 56,
   "sunset_code": 2,
   "utc_offset": -25200,
+  "tz": "America/Los_Angeles",
   "on_trail": {
    "start": "2024-04-07T20:07:50Z",
    "end": "2024-04-07T21:16:09Z"
@@ -552,6 +596,7 @@
   "sunset_f": 57,
   "sunset_code": 2,
   "utc_offset": -25200,
+  "tz": "America/Los_Angeles",
   "on_trail": null
  },
  "tta_46": {
@@ -564,6 +609,7 @@
   "sunset_f": 71,
   "sunset_code": 0,
   "utc_offset": -25200,
+  "tz": "America/Los_Angeles",
   "on_trail": {
    "start": "2024-05-12T21:04:27Z",
    "end": "2024-05-12T22:31:04Z"
@@ -579,6 +625,7 @@
   "sunset_f": 63,
   "sunset_code": 0,
   "utc_offset": -25200,
+  "tz": "America/Los_Angeles",
   "on_trail": null
  },
  "tta_48": {
@@ -591,6 +638,7 @@
   "sunset_f": 67,
   "sunset_code": 0,
   "utc_offset": -25200,
+  "tz": "America/Los_Angeles",
   "on_trail": {
    "start": "2024-05-27T15:06:16Z",
    "end": "2024-05-27T22:40:31Z"
@@ -606,6 +654,7 @@
   "sunset_f": 62,
   "sunset_code": 0,
   "utc_offset": -25200,
+  "tz": "America/Los_Angeles",
   "on_trail": {
    "start": "2024-06-08T21:43:30Z",
    "end": "2024-06-09T00:43:26Z"
@@ -621,6 +670,7 @@
   "sunset_f": 75,
   "sunset_code": 3,
   "utc_offset": -14400,
+  "tz": "America/New_York",
   "on_trail": {
    "start": "2024-07-23T17:00:51Z",
    "end": "2024-07-23T18:16:40Z"
@@ -636,6 +686,7 @@
   "sunset_f": 70,
   "sunset_code": 2,
   "utc_offset": -14400,
+  "tz": "America/New_York",
   "on_trail": {
    "start": "2024-07-29T17:49:02Z",
    "end": "2024-07-29T20:05:55Z"
@@ -651,6 +702,7 @@
   "sunset_f": 79,
   "sunset_code": 3,
   "utc_offset": -14400,
+  "tz": "America/New_York",
   "on_trail": null
  },
  "tta_53": {
@@ -663,6 +715,7 @@
   "sunset_f": 80,
   "sunset_code": 0,
   "utc_offset": -25200,
+  "tz": "America/Los_Angeles",
   "on_trail": {
    "start": "2024-08-13T16:59:08Z",
    "end": "2024-08-13T18:40:25Z"
@@ -678,6 +731,7 @@
   "sunset_f": 63,
   "sunset_code": 0,
   "utc_offset": -25200,
+  "tz": "America/Los_Angeles",
   "on_trail": {
    "start": "2024-08-14T14:33:50Z",
    "end": "2024-08-14T15:36:19Z"
@@ -693,6 +747,7 @@
   "sunset_f": 61,
   "sunset_code": 0,
   "utc_offset": -25200,
+  "tz": "America/Los_Angeles",
   "on_trail": null
  },
  "tta_56": {
@@ -705,6 +760,7 @@
   "sunset_f": 60,
   "sunset_code": 0,
   "utc_offset": -25200,
+  "tz": "America/Los_Angeles",
   "on_trail": {
    "start": "2024-08-14T18:19:16Z",
    "end": "2024-08-14T21:03:21Z"
@@ -720,6 +776,7 @@
   "sunset_f": 62,
   "sunset_code": 0,
   "utc_offset": -25200,
+  "tz": "America/Los_Angeles",
   "on_trail": {
    "start": "2024-08-14T22:50:58Z",
    "end": "2024-08-15T00:12:51Z"
@@ -735,6 +792,7 @@
   "sunset_f": 63,
   "sunset_code": 0,
   "utc_offset": -25200,
+  "tz": "America/Los_Angeles",
   "on_trail": {
    "start": "2024-08-15T17:47:24Z",
    "end": "2024-08-15T23:20:44Z"
@@ -750,6 +808,7 @@
   "sunset_f": 76,
   "sunset_code": 0,
   "utc_offset": -25200,
+  "tz": "America/Los_Angeles",
   "on_trail": null
  },
  "tta_60": {
@@ -762,6 +821,7 @@
   "sunset_f": 75,
   "sunset_code": 0,
   "utc_offset": -25200,
+  "tz": "America/Los_Angeles",
   "on_trail": {
    "start": "2024-08-16T18:09:13Z",
    "end": "2024-08-16T23:42:14Z"
@@ -777,6 +837,7 @@
   "sunset_f": 72,
   "sunset_code": 0,
   "utc_offset": -25200,
+  "tz": "America/Los_Angeles",
   "on_trail": {
    "start": "2024-08-17T16:30:26Z",
    "end": "2024-08-17T16:59:35Z"
@@ -792,6 +853,7 @@
   "sunset_f": 64,
   "sunset_code": 0,
   "utc_offset": -25200,
+  "tz": "America/Los_Angeles",
   "on_trail": {
    "start": "2024-08-28T15:44:02Z",
    "end": "2024-08-28T20:44:41Z"
@@ -807,6 +869,7 @@
   "sunset_f": 77,
   "sunset_code": 0,
   "utc_offset": -25200,
+  "tz": "America/Los_Angeles",
   "on_trail": {
    "start": "2024-09-22T22:01:45Z",
    "end": "2024-09-23T00:57:45Z"
@@ -822,6 +885,7 @@
   "sunset_f": 74,
   "sunset_code": 0,
   "utc_offset": -25200,
+  "tz": "America/Los_Angeles",
   "on_trail": {
    "start": "2024-09-27T15:26:08Z",
    "end": "2024-09-27T18:19:48Z"
@@ -837,6 +901,7 @@
   "sunset_f": 84,
   "sunset_code": 0,
   "utc_offset": -25200,
+  "tz": "America/Los_Angeles",
   "on_trail": null
  },
  "tta_66": {
@@ -849,6 +914,7 @@
   "sunset_f": 43,
   "sunset_code": 0,
   "utc_offset": -25200,
+  "tz": "America/Los_Angeles",
   "on_trail": {
    "start": "2024-10-29T19:10:15Z",
    "end": "2024-10-30T01:34:32Z"
@@ -864,6 +930,7 @@
   "sunset_f": 50,
   "sunset_code": 0,
   "utc_offset": -25200,
+  "tz": "America/Los_Angeles",
   "on_trail": {
    "start": "2024-10-30T19:56:47Z",
    "end": "2024-10-31T00:41:04Z"
@@ -879,93 +946,100 @@
   "sunset_f": 56,
   "sunset_code": 3,
   "utc_offset": -25200,
+  "tz": "America/Los_Angeles",
   "on_trail": null
  },
  "tta_69": {
-  "sunrise": "2024-11-11T07:22",
-  "sunset": "2024-11-11T17:51",
+  "sunrise": "2024-11-11T06:22",
+  "sunset": "2024-11-11T16:50",
   "sunrise_f": 58,
   "sunrise_code": 0,
   "apex_f": 64,
-  "apex_code": 0,
+  "apex_code": 3,
   "sunset_f": 57,
   "sunset_code": 0,
-  "utc_offset": -25200,
+  "utc_offset": -28800,
+  "tz": "America/Los_Angeles",
   "on_trail": {
    "start": "2024-11-11T21:26:17Z",
    "end": "2024-11-12T00:29:18Z"
   }
  },
  "tta_70": {
-  "sunrise": "2024-11-20T07:32",
-  "sunset": "2024-11-20T17:47",
+  "sunrise": "2024-11-20T06:32",
+  "sunset": "2024-11-20T16:47",
   "sunrise_f": 40,
   "sunrise_code": 0,
   "apex_f": 72,
   "apex_code": 0,
   "sunset_f": 66,
   "sunset_code": 0,
-  "utc_offset": -25200,
+  "utc_offset": -28800,
+  "tz": "America/Los_Angeles",
   "on_trail": {
    "start": "2024-11-20T16:52:05Z",
    "end": "2024-11-20T19:09:09Z"
   }
  },
  "tta_71": {
-  "sunrise": "2024-11-23T07:35",
-  "sunset": "2024-11-23T17:46",
+  "sunrise": "2024-11-23T06:35",
+  "sunset": "2024-11-23T16:46",
   "sunrise_f": 46,
   "sunrise_code": 0,
-  "apex_f": 55,
+  "apex_f": 56,
   "apex_code": 51,
   "sunset_f": 55,
   "sunset_code": 51,
-  "utc_offset": -25200,
+  "utc_offset": -28800,
+  "tz": "America/Los_Angeles",
   "on_trail": {
    "start": "2024-11-23T23:26:59Z",
    "end": "2024-11-24T00:49:19Z"
   }
  },
  "tta_72": {
-  "sunrise": "2025-02-15T07:26",
-  "sunset": "2025-02-15T18:27",
+  "sunrise": "2025-02-15T06:27",
+  "sunset": "2025-02-15T17:28",
   "sunrise_f": 45,
   "sunrise_code": 3,
-  "apex_f": 57,
-  "apex_code": 0,
+  "apex_f": 58,
+  "apex_code": 1,
   "sunset_f": 55,
   "sunset_code": 3,
-  "utc_offset": -25200,
+  "utc_offset": -28800,
+  "tz": "America/Los_Angeles",
   "on_trail": {
    "start": "2025-02-15T19:49:08Z",
    "end": "2025-02-15T21:21:24Z"
   }
  },
  "tta_73": {
-  "sunrise": "2025-02-15T07:28",
-  "sunset": "2025-02-15T18:28",
+  "sunrise": "2025-02-15T06:28",
+  "sunset": "2025-02-15T17:28",
   "sunrise_f": 37,
   "sunrise_code": 3,
   "apex_f": 51,
-  "apex_code": 0,
+  "apex_code": 2,
   "sunset_f": 48,
   "sunset_code": 3,
-  "utc_offset": -25200,
+  "utc_offset": -28800,
+  "tz": "America/Los_Angeles",
   "on_trail": {
    "start": "2025-02-15T22:30:37Z",
    "end": "2025-02-16T00:29:01Z"
   }
  },
  "tta_74": {
-  "sunrise": "2025-02-15T07:28",
-  "sunset": "2025-02-15T18:28",
+  "sunrise": "2025-02-15T06:28",
+  "sunset": "2025-02-15T17:29",
   "sunrise_f": 38,
   "sunrise_code": 3,
   "apex_f": 51,
-  "apex_code": 0,
+  "apex_code": 1,
   "sunset_f": 48,
   "sunset_code": 3,
-  "utc_offset": -25200,
+  "utc_offset": -28800,
+  "tz": "America/Los_Angeles",
   "on_trail": {
    "start": "2025-02-16T01:02:59Z",
    "end": "2025-02-16T01:53:34Z"
@@ -981,6 +1055,7 @@
   "sunset_f": 63,
   "sunset_code": 3,
   "utc_offset": -25200,
+  "tz": "America/Los_Angeles",
   "on_trail": {
    "start": "2025-03-22T15:08:44Z",
    "end": "2025-03-22T16:37:41Z"
@@ -996,6 +1071,7 @@
   "sunset_f": 58,
   "sunset_code": 3,
   "utc_offset": -25200,
+  "tz": "America/Los_Angeles",
   "on_trail": {
    "start": "2025-03-31T00:12:42Z",
    "end": "2025-03-31T01:56:10Z"
@@ -1011,6 +1087,7 @@
   "sunset_f": 52,
   "sunset_code": 53,
   "utc_offset": -25200,
+  "tz": "America/Los_Angeles",
   "on_trail": {
    "start": "2025-05-17T15:11:00Z",
    "end": "2025-05-17T17:43:18Z"
@@ -1026,6 +1103,7 @@
   "sunset_f": 55,
   "sunset_code": 0,
   "utc_offset": -25200,
+  "tz": "America/Los_Angeles",
   "on_trail": null
  },
  "tta_79": {
@@ -1038,6 +1116,7 @@
   "sunset_f": 72,
   "sunset_code": 0,
   "utc_offset": -25200,
+  "tz": "America/Los_Angeles",
   "on_trail": {
    "start": "2025-06-15T17:02:49Z",
    "end": "2025-06-15T20:29:40Z"
@@ -1053,6 +1132,7 @@
   "sunset_f": 59,
   "sunset_code": 0,
   "utc_offset": -25200,
+  "tz": "America/Los_Angeles",
   "on_trail": {
    "start": "2025-06-18T18:41:21Z",
    "end": "2025-06-18T20:16:17Z"
@@ -1068,6 +1148,7 @@
   "sunset_f": 74,
   "sunset_code": 0,
   "utc_offset": -21600,
+  "tz": "America/Denver",
   "on_trail": {
    "start": "2025-06-24T01:01:49Z",
    "end": "2025-06-24T02:02:30Z"
@@ -1083,6 +1164,7 @@
   "sunset_f": 68,
   "sunset_code": 0,
   "utc_offset": -21600,
+  "tz": "America/Denver",
   "on_trail": {
    "start": "2025-06-24T13:31:26Z",
    "end": "2025-06-24T16:55:48Z"
@@ -1098,6 +1180,7 @@
   "sunset_f": 81,
   "sunset_code": 1,
   "utc_offset": -21600,
+  "tz": "America/Denver",
   "on_trail": {
    "start": "2025-06-25T16:38:18Z",
    "end": "2025-06-25T18:01:21Z"
@@ -1113,6 +1196,7 @@
   "sunset_f": 81,
   "sunset_code": 2,
   "utc_offset": -21600,
+  "tz": "America/Denver",
   "on_trail": null
  },
  "tta_85": {
@@ -1125,6 +1209,7 @@
   "sunset_f": 84,
   "sunset_code": 2,
   "utc_offset": -21600,
+  "tz": "America/Denver",
   "on_trail": {
    "start": "2025-06-25T20:13:32Z",
    "end": "2025-06-25T22:03:59Z"
@@ -1140,6 +1225,7 @@
   "sunset_f": 82,
   "sunset_code": 0,
   "utc_offset": -21600,
+  "tz": "America/Denver",
   "on_trail": {
    "start": "2025-06-26T12:31:34Z",
    "end": "2025-06-26T13:06:06Z"
@@ -1155,6 +1241,7 @@
   "sunset_f": 85,
   "sunset_code": 0,
   "utc_offset": -21600,
+  "tz": "America/Denver",
   "on_trail": {
    "start": "2025-06-26T14:23:02Z",
    "end": "2025-06-26T15:08:46Z"
@@ -1170,6 +1257,7 @@
   "sunset_f": 86,
   "sunset_code": 0,
   "utc_offset": -21600,
+  "tz": "America/Denver",
   "on_trail": null
  },
  "tta_89": {
@@ -1182,6 +1270,7 @@
   "sunset_f": 87,
   "sunset_code": 0,
   "utc_offset": -21600,
+  "tz": "America/Denver",
   "on_trail": {
    "start": "2025-06-26T19:52:15Z",
    "end": "2025-06-26T21:38:38Z"
@@ -1197,6 +1286,7 @@
   "sunset_f": 60,
   "sunset_code": 0,
   "utc_offset": -25200,
+  "tz": "America/Los_Angeles",
   "on_trail": {
    "start": "2025-08-16T17:10:03Z",
    "end": "2025-08-16T21:41:45Z"
@@ -1212,6 +1302,7 @@
   "sunset_f": 64,
   "sunset_code": 0,
   "utc_offset": -25200,
+  "tz": "America/Los_Angeles",
   "on_trail": {
    "start": "2025-08-17T17:51:09Z",
    "end": "2025-08-17T19:18:07Z"
@@ -1227,6 +1318,7 @@
   "sunset_f": 85,
   "sunset_code": 0,
   "utc_offset": -25200,
+  "tz": "America/Los_Angeles",
   "on_trail": {
    "start": "2025-09-06T17:16:46Z",
    "end": "2025-09-06T20:01:23Z"
@@ -1242,153 +1334,164 @@
   "sunset_f": 68,
   "sunset_code": 0,
   "utc_offset": -25200,
+  "tz": "America/Los_Angeles",
   "on_trail": {
    "start": "2025-10-18T16:17:30Z",
    "end": "2025-10-18T18:32:50Z"
   }
  },
  "tta_94": {
-  "sunrise": "2025-11-08T07:18",
-  "sunset": "2025-11-08T17:52",
+  "sunrise": "2025-11-08T06:18",
+  "sunset": "2025-11-08T16:52",
   "sunrise_f": 44,
   "sunrise_code": 0,
   "apex_f": 64,
   "apex_code": 0,
   "sunset_f": 60,
   "sunset_code": 0,
-  "utc_offset": -25200,
+  "utc_offset": -28800,
+  "tz": "America/Los_Angeles",
   "on_trail": {
    "start": "2025-11-08T17:38:04Z",
    "end": "2025-11-08T22:01:34Z"
   }
  },
  "tta_95": {
-  "sunrise": "2025-11-30T07:31",
-  "sunset": "2025-11-30T17:35",
+  "sunrise": "2025-11-30T06:31",
+  "sunset": "2025-11-30T16:35",
   "sunrise_f": 48,
   "sunrise_code": 0,
   "apex_f": 62,
-  "apex_code": 3,
+  "apex_code": 2,
   "sunset_f": 57,
   "sunset_code": 3,
-  "utc_offset": -25200,
+  "utc_offset": -28800,
+  "tz": "America/Los_Angeles",
   "on_trail": {
    "start": "2025-11-30T17:49:55Z",
    "end": "2025-11-30T18:43:45Z"
   }
  },
  "tta_96": {
-  "sunrise": "2025-11-30T07:31",
-  "sunset": "2025-11-30T17:35",
+  "sunrise": "2025-11-30T06:30",
+  "sunset": "2025-11-30T16:35",
   "sunrise_f": 47,
   "sunrise_code": 0,
   "apex_f": 63,
-  "apex_code": 3,
+  "apex_code": 2,
   "sunset_f": 58,
   "sunset_code": 3,
-  "utc_offset": -25200,
+  "utc_offset": -28800,
+  "tz": "America/Los_Angeles",
   "on_trail": {
    "start": "2025-11-30T18:53:48Z",
    "end": "2025-11-30T19:51:55Z"
   }
  },
  "tta_97": {
-  "sunrise": "2025-11-30T07:31",
-  "sunset": "2025-11-30T17:35",
-  "sunrise_f": 47,
+  "sunrise": "2025-11-30T06:30",
+  "sunset": "2025-11-30T16:35",
+  "sunrise_f": 48,
   "sunrise_code": 0,
-  "apex_f": 63,
-  "apex_code": 3,
-  "sunset_f": 58,
+  "apex_f": 64,
+  "apex_code": 2,
+  "sunset_f": 59,
   "sunset_code": 3,
-  "utc_offset": -25200,
+  "utc_offset": -28800,
+  "tz": "America/Los_Angeles",
   "on_trail": {
    "start": "2025-11-30T21:05:23Z",
    "end": "2025-11-30T23:13:51Z"
   }
  },
  "tta_98": {
-  "sunrise": "2025-11-30T07:30",
-  "sunset": "2025-11-30T17:34",
+  "sunrise": "2025-11-30T06:30",
+  "sunset": "2025-11-30T16:34",
   "sunrise_f": 50,
   "sunrise_code": 0,
   "apex_f": 71,
-  "apex_code": 2,
+  "apex_code": 3,
   "sunset_f": 68,
   "sunset_code": 3,
-  "utc_offset": -25200,
+  "utc_offset": -28800,
+  "tz": "America/Los_Angeles",
   "on_trail": {
    "start": "2025-11-30T23:32:30Z",
    "end": "2025-11-30T23:49:27Z"
   }
  },
  "tta_99": {
-  "sunrise": "2025-11-30T07:31",
-  "sunset": "2025-11-30T17:35",
+  "sunrise": "2025-11-30T06:31",
+  "sunset": "2025-11-30T16:35",
   "sunrise_f": 48,
   "sunrise_code": 0,
   "apex_f": 62,
-  "apex_code": 3,
+  "apex_code": 2,
   "sunset_f": 57,
   "sunset_code": 3,
-  "utc_offset": -25200,
+  "utc_offset": -28800,
+  "tz": "America/Los_Angeles",
   "on_trail": null
  },
  "tta_100": {
-  "sunrise": "2025-12-06T07:47",
-  "sunset": "2025-12-06T17:39",
-  "sunrise_f": 40,
+  "sunrise": "2025-12-06T06:47",
+  "sunset": "2025-12-06T16:39",
+  "sunrise_f": 41,
   "sunrise_code": 0,
   "apex_f": 60,
   "apex_code": 0,
   "sunset_f": 57,
   "sunset_code": 0,
-  "utc_offset": -25200,
+  "utc_offset": -28800,
+  "tz": "America/Los_Angeles",
   "on_trail": {
    "start": "2025-12-06T17:35:42Z",
    "end": "2025-12-07T00:37:50Z"
   }
  },
  "tta_101": {
-  "sunrise": "2026-01-24T07:56",
-  "sunset": "2026-01-24T18:16",
+  "sunrise": "2026-01-24T06:56",
+  "sunset": "2026-01-24T17:16",
   "sunrise_f": 52,
   "sunrise_code": 51,
-  "apex_f": 63,
-  "apex_code": 1,
-  "sunset_f": 57,
+  "apex_f": 64,
+  "apex_code": 0,
+  "sunset_f": 58,
   "sunset_code": 0,
-  "utc_offset": -25200,
+  "utc_offset": -28800,
+  "tz": "America/Los_Angeles",
   "on_trail": {
    "start": "2026-01-24T19:57:19Z",
    "end": "2026-01-24T22:52:07Z"
   }
  },
  "tta_102": {
-  "sunrise": "2026-02-14T07:38",
-  "sunset": "2026-02-14T18:35",
-  "sunrise_f": 50,
+  "sunrise": "2026-02-14T06:38",
+  "sunset": "2026-02-14T17:36",
+  "sunrise_f": 49,
   "sunrise_code": 0,
-  "apex_f": 65,
+  "apex_f": 64,
   "apex_code": 3,
-  "sunset_f": 61,
+  "sunset_f": 60,
   "sunset_code": 3,
-  "utc_offset": -25200,
+  "utc_offset": -28800,
+  "tz": "America/Los_Angeles",
   "on_trail": {
    "start": "2026-02-14T18:20:34Z",
    "end": "2026-02-14T19:38:15Z"
   }
  },
  "tta_103": {
-  "sunrise": "2026-02-21T07:33",
-  "sunset": "2026-02-21T18:45",
-  "sunrise_f": 47,
+  "sunrise": "2026-02-21T06:34",
+  "sunset": "2026-02-21T17:45",
+  "sunrise_f": 48,
   "sunrise_code": 0,
-  "apex_f": 64,
-  "apex_code": 0,
-  "sunset_f": 57,
+  "apex_f": 65,
+  "apex_code": 1,
+  "sunset_f": 58,
   "sunset_code": 0,
-  "utc_offset": -25200,
+  "utc_offset": -28800,
+  "tz": "America/Los_Angeles",
   "on_trail": {
    "start": "2026-02-21T17:32:41Z",
    "end": "2026-02-21T20:16:05Z"
@@ -1404,6 +1507,7 @@
   "sunset_f": 70,
   "sunset_code": 0,
   "utc_offset": -25200,
+  "tz": "America/Los_Angeles",
   "on_trail": {
    "start": "2026-03-29T21:27:32Z",
    "end": "2026-03-30T00:43:39Z"
@@ -1419,6 +1523,7 @@
   "sunset_f": 49,
   "sunset_code": 3,
   "utc_offset": -25200,
+  "tz": "America/Los_Angeles",
   "on_trail": {
    "start": "2026-04-09T19:15:00Z",
    "end": "2026-04-09T21:45:07Z"
@@ -1434,6 +1539,7 @@
   "sunset_f": 57,
   "sunset_code": 3,
   "utc_offset": -25200,
+  "tz": "America/Los_Angeles",
   "on_trail": {
    "start": "2026-04-25T16:55:58Z",
    "end": "2026-04-25T23:16:57Z"
@@ -1449,6 +1555,7 @@
   "sunset_f": 68,
   "sunset_code": 0,
   "utc_offset": -25200,
+  "tz": "America/Los_Angeles",
   "on_trail": {
    "start": "2026-05-02T17:52:53Z",
    "end": "2026-05-02T21:59:05Z"
@@ -1464,6 +1571,7 @@
   "sunset_f": 50,
   "sunset_code": 3,
   "utc_offset": -25200,
+  "tz": "America/Los_Angeles",
   "on_trail": {
    "start": "2026-05-03T17:37:04Z",
    "end": "2026-05-03T19:48:28Z"
@@ -1479,6 +1587,7 @@
   "sunset_f": 66,
   "sunset_code": 0,
   "utc_offset": -25200,
+  "tz": "America/Los_Angeles",
   "on_trail": {
    "start": "2026-05-09T17:17:27Z",
    "end": "2026-05-09T18:35:23Z"
@@ -1494,6 +1603,7 @@
   "sunset_f": 64,
   "sunset_code": 3,
   "utc_offset": -25200,
+  "tz": "America/Vancouver",
   "on_trail": null
  },
  "tta_111": {
@@ -1506,6 +1616,7 @@
   "sunset_f": 44,
   "sunset_code": 3,
   "utc_offset": -25200,
+  "tz": "America/Vancouver",
   "on_trail": {
    "start": "2026-05-25T17:44:30Z",
    "end": "2026-05-25T20:43:57Z"
@@ -1521,6 +1632,7 @@
   "sunset_f": 50,
   "sunset_code": 1,
   "utc_offset": -25200,
+  "tz": "America/Vancouver",
   "on_trail": {
    "start": "2026-05-27T16:42:47Z",
    "end": "2026-05-27T20:26:47Z"
@@ -1536,6 +1648,7 @@
   "sunset_f": 72,
   "sunset_code": 0,
   "utc_offset": -25200,
+  "tz": "America/Los_Angeles",
   "on_trail": {
    "start": "2026-06-13T22:41:53Z",
    "end": "2026-06-14T01:21:37Z"
@@ -1551,6 +1664,7 @@
   "sunset_f": 48,
   "sunset_code": 2,
   "utc_offset": -28800,
+  "tz": "America/Anchorage",
   "on_trail": {
    "start": "2026-06-16T23:29:51Z",
    "end": "2026-06-17T00:47:39Z"
@@ -1566,6 +1680,7 @@
   "sunset_f": 44,
   "sunset_code": 2,
   "utc_offset": -28800,
+  "tz": "America/Anchorage",
   "on_trail": null
  },
  "tta_116": {
@@ -1578,6 +1693,7 @@
   "sunset_f": 52,
   "sunset_code": 0,
   "utc_offset": -28800,
+  "tz": "America/Anchorage",
   "on_trail": {
    "start": "2026-06-17T23:16:54Z",
    "end": "2026-06-18T03:24:02Z"
@@ -1593,6 +1709,7 @@
   "sunset_f": 54,
   "sunset_code": 0,
   "utc_offset": -28800,
+  "tz": "America/Anchorage",
   "on_trail": {
    "start": "2026-06-18T20:59:55Z",
    "end": "2026-06-19T03:07:15Z"
@@ -1608,6 +1725,7 @@
   "sunset_f": 54,
   "sunset_code": 0,
   "utc_offset": -28800,
+  "tz": "America/Anchorage",
   "on_trail": null
  },
  "tta_119": {
@@ -1620,6 +1738,7 @@
   "sunset_f": 52,
   "sunset_code": 1,
   "utc_offset": -28800,
+  "tz": "America/Anchorage",
   "on_trail": {
    "start": "2026-06-19T18:19:33Z",
    "end": "2026-06-20T02:20:13Z"
@@ -1635,6 +1754,7 @@
   "sunset_f": 53,
   "sunset_code": 2,
   "utc_offset": -28800,
+  "tz": "America/Anchorage",
   "on_trail": {
    "start": "2026-06-20T21:30:02Z",
    "end": "2026-06-21T00:31:55Z"
@@ -1650,6 +1770,7 @@
   "sunset_f": 53,
   "sunset_code": 3,
   "utc_offset": -28800,
+  "tz": "America/Anchorage",
   "on_trail": null
  },
  "tta_122": {
@@ -1662,6 +1783,7 @@
   "sunset_f": 64,
   "sunset_code": 0,
   "utc_offset": -25200,
+  "tz": "America/Los_Angeles",
   "on_trail": {
    "start": "2026-06-28T21:18:09Z",
    "end": "2026-06-29T00:19:51Z"
@@ -1677,6 +1799,7 @@
   "sunset_f": 71,
   "sunset_code": 0,
   "utc_offset": -25200,
+  "tz": "America/Los_Angeles",
   "on_trail": {
    "start": "2026-07-18T15:34:51Z",
    "end": "2026-07-18T20:54:57Z"

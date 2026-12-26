@@ -27,6 +27,8 @@ import os
 import subprocess
 import sys
 
+from safe_files import read_json, write_json
+
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 HIKES = os.path.join(ROOT, 'data', 'hikes.json')
 OUT = os.path.join(ROOT, 'assets', 'countries.json')
@@ -223,7 +225,7 @@ def build_frame(features):
 
 def main():
     force = '--force' in sys.argv
-    hikes = json.load(open(HIKES))
+    hikes = read_json(HIKES)
     walked = sorted({h.get('country') or 'United States' for h in hikes})
     # The US is drawn state by state from assets/blank-us-map.svg — it never
     # needs a whole-country TILE silhouette, and shipping one would be dead
@@ -231,11 +233,10 @@ def main():
     # dot in California has to land on something.
     wanted = [c for c in walked if c != 'United States']
 
-    existing = {}
-    if os.path.exists(OUT) and not force:
-        existing = json.load(open(OUT))
+    # Always loaded, --force included: a country that fails keeps its old shape.
+    existing = read_json(OUT, missing={})
 
-    missing = [c for c in wanted if c not in existing]
+    missing = [c for c in wanted if force or c not in existing]
     need_frame = force or not os.path.exists(FRAME_OUT)
     if not missing and not need_frame:
         print(f'Every country already has a silhouette ({", ".join(wanted) or "none needed"}), '
@@ -252,20 +253,22 @@ def main():
 
     by_name = {f['properties'].get('name'): f for f in world['features']}
     out = dict(existing)
+    failed = []
     for c in missing:
         feat = by_name.get(ALIASES.get(c, c))
         if not feat:
             print(f'  ! no geometry found for "{c}" — skipped')
+            failed.append(c)
             continue
         built = build(c, feat)
         if built:
             out[c] = built
+        else:
+            failed.append(c)
 
     # keep only countries the Atlas still walks, so retired ones don't linger
     out = {k: v for k, v in out.items() if k in wanted}
-    with open(OUT, 'w') as f:
-        json.dump(out, f, indent=1, sort_keys=True)
-        f.write('\n')
+    write_json(OUT, out, newline=True, indent=1, sort_keys=True)
     size = os.path.getsize(OUT)
     print(f'\nWrote {OUT} — {len(out)} countr{"y" if len(out) == 1 else "ies"}, {size / 1024:.1f} KB')
 
@@ -274,14 +277,15 @@ def main():
         feats = [f for f in feats if f]
         if not feats:
             print('! no geometry for the atlas frame — not written')
-            return
+            return 1
         frame = build_frame(feats)
-        with open(FRAME_OUT, 'w') as f:
-            json.dump(frame, f, indent=1, sort_keys=True)
-            f.write('\n')
+        write_json(FRAME_OUT, frame, newline=True, indent=1, sort_keys=True)
         print(f'Wrote {FRAME_OUT} — {", ".join(frame["countries"])}, '
               f'{os.path.getsize(FRAME_OUT) / 1024:.1f} KB')
+    if failed:
+        print(f'FAILED: {", ".join(failed)} (any older shape was kept)')
+    return 1 if failed else 0
 
 
 if __name__ == '__main__':
-    main()
+    sys.exit(main())

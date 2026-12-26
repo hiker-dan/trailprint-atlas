@@ -30,6 +30,8 @@ import subprocess
 import sys
 import time
 
+from safe_files import read_json, write_json
+
 REPO_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 HIKES_PATH = os.path.join(REPO_ROOT, "data", "hikes.json")
 CREDS_PATH = os.path.join(REPO_ROOT, "tools", "cloudinary-credentials.json")
@@ -69,18 +71,17 @@ def main():
     args = ap.parse_args()
 
     key, secret = load_creds()
-    hikes = json.load(open(HIKES_PATH, encoding="utf-8"))
+    hikes = read_json(HIKES_PATH)
 
-    cache = {}
-    if os.path.exists(CACHE_PATH) and not args.force:
-        cache = json.load(open(CACHE_PATH, encoding="utf-8"))
+    # Always loaded, --force included, so --only with --force keeps the rest.
+    cache = read_json(CACHE_PATH, missing={})
 
     wanted = []
     for h in hikes:
         if args.only and h.get("primary_geography") != args.only:
             continue
         for pid in (h.get("images") or []):
-            if pid not in cache:
+            if args.force or pid not in cache:
                 wanted.append(pid)
 
     if not wanted:
@@ -99,12 +100,10 @@ def main():
         if i % 25 == 0 or i == len(wanted):
             print(f"  {i}/{len(wanted)}")
             # written as we go, so an interrupted run keeps what it got
-            with open(CACHE_PATH, "w", encoding="utf-8") as fh:
-                json.dump(cache, fh, indent=0, sort_keys=True)
+            write_json(CACHE_PATH, cache, indent=0, sort_keys=True)
         time.sleep(0.06)          # gentle on the rate limit
 
-    with open(CACHE_PATH, "w", encoding="utf-8") as fh:
-        json.dump(cache, fh, indent=0, sort_keys=True)
+    write_json(CACHE_PATH, cache, indent=0, sort_keys=True)
 
     people = sum(1 for v in cache.values() if v)
     print(f"\n{len(cache)} photographs known · {people} with people in them · "
@@ -114,7 +113,8 @@ def main():
         print(f"\n{len(failed)} could not be read (they'll be retried next run):")
         for pid in failed[:10]:
             print(f"  {pid}")
+    return 1 if failed else 0
 
 
 if __name__ == "__main__":
-    main()
+    sys.exit(main())

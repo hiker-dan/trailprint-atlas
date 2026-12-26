@@ -1,0 +1,4 @@
+#!/bin/sh
+# Refuses a commit whose pages carry stale version stamps. Why, and how to
+# switch this on in a fresh clone: see the top of tools/stamp-assets.py.
+exec python3 "$(git rev-parse --show-toplevel)/tools/stamp-assets.py" --check --staged

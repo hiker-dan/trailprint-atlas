@@ -930,6 +930,13 @@ def execute(record, plan, creds):
             add_trip_star(tag, public_id)
             checklist.append((f'trip star for "{tripname(tag)}" -> {public_id} '
                               "(scripts/config.js)", True))
+            # config.js just changed, so every page that loads it needs its new
+            # version stamp or a recent visitor keeps the old copy.
+            result = subprocess.run(
+                [sys.executable, os.path.join(REPO_ROOT, "tools", "stamp-assets.py")],
+                capture_output=True, text=True)
+            print((result.stdout + result.stderr).strip())
+            checklist.append(("page version stamps updated", result.returncode == 0))
 
     # 4. Rebuild the map bundle.
     if plan["gpx_source"]:

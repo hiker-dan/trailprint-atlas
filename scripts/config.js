@@ -68,7 +68,11 @@ const ATLAS_CONFIG = {
     // every page reads this map, and it grows itself each January.
     COLOR_MAP: (() => {
         const inks = {};
-        for (let y = 2022; y <= new Date().getUTCFullYear(); y++) inks[String(y)] = atlasYearInk(y);
+        // whichever calendar is further on, the reader's or UTC's, so a hike
+        // logged on New Year's Day has its ink ready wherever it is read
+        const now = new Date();
+        const last = Math.max(now.getFullYear(), now.getUTCFullYear());
+        for (let y = 2022; y <= last; y++) inks[String(y)] = atlasYearInk(y);
         return inks;
     })(),
     DEFAULT_COLOR: '#7f8c8d',

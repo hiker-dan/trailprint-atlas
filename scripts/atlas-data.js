@@ -126,6 +126,21 @@ function fetchCrewPortraits() {
     return orElse(_crewPortraitsPromise, {});
 }
 
+/**
+ * The names in the order they signed the register: by first outing, then by
+ * name for people who signed in on the same one. An entry number is a place in
+ * this list, and it is written once, in ink, so the tie must never be broken by
+ * anything that grows: it used to go by outings walked, and one more hike would
+ * have swapped two people's numbers (settled by Danny, December 2026). The
+ * Muster Roll and every Service Record print it, so both must ask here.
+ */
+function signatureOrder(hikes) {
+    return [...groupByCompanion([...hikes].sort(compareHikesChrono)).entries()]
+        .sort(([nameA, a], [nameB, b]) =>
+            compareHikesChrono(a[0], b[0]) || nameA.localeCompare(nameB))
+        .map(([name]) => name);
+}
+
 /** Groups hikes by companion: Map("First L." -> [hike, ...]). Solo hikes appear nowhere. */
 function groupByCompanion(hikes) {
     const people = new Map();

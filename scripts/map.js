@@ -356,7 +356,7 @@ Promise.all([fetchHikes(), fetchTrailGeometries().catch(() => ({}))])
         populateFilters(allHikesData);
         renderMapLayers(allHikesData);
         setupEventListeners();
-        renderLegend();
+        renderLegend(data);
         const sub = document.getElementById('wordmark-sub');
         if (sub) {
             const vps = data.filter(isViewpoint).length;
@@ -2678,11 +2678,12 @@ function setupEventListeners() {
     });
 }
 
-function renderLegend() {
+function renderLegend(hikes) {
     const body = document.getElementById('legend-body');
     if (!body) return;
     let html = '<div class="cartouche-label">Trail color · year last hiked</div>';
-    for (const year in ATLAS_CONFIG.COLOR_MAP) {
+    // the years walked, so a new one is listed with its first hike, not on 1 January
+    for (const year of [...new Set(hikes.map(hikeYear))].sort()) {
         html += `<div class="legend-item"><span class="legend-trail-segment" style="background-color:${ATLAS_CONFIG.COLOR_MAP[year]};"></span>${year}</div>`;
     }
     html += '<div class="cartouche-label">Outing style</div>';

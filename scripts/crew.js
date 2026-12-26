@@ -56,7 +56,9 @@ document.addEventListener('DOMContentLoaded', async () => {
     /* ---- Atlas time, squared off to whole years so the columns ARE years ---- */
     const chronological = [...allHikes].sort(compareHikesChrono);
     const firstYear = hikeYear(chronological[0]);
-    const thisYear = new Date().getUTCFullYear();
+    // a year opens with its first hike, not on New Year's Day (Danny, December
+    // 2026): from today's date, January began with an empty column
+    const thisYear = hikeYear(chronological[chronological.length - 1]);
     const T0 = Date.UTC(firstYear, 0, 1), T1 = Date.UTC(thisYear + 1, 0, 1);
     const pct = (dateStr) => ((Date.parse(dateStr) - T0) / (T1 - T0)) * 100;
     const years = [];
@@ -78,8 +80,7 @@ document.addEventListener('DOMContentLoaded', async () => {
         };
     });
     const byName = new Map(roster.map(p => [p.name, p]));
-    const signedOrder = [...roster].sort((a, b) =>
-        compareHikesChrono(a.first, b.first) || b.count - a.count);
+    const signedOrder = signatureOrder(allHikes).map(n => byName.get(n));
     const rankOrder = [...roster].sort((a, b) => b.count - a.count || b.miles - a.miles);
     const coreCrew = [...roster].filter(p => p.count >= ATLAS_CONFIG.CREW_CORE_MIN_HIKES)
         .sort((a, b) => b.count - a.count);
@@ -398,6 +399,9 @@ document.addEventListener('DOMContentLoaded', async () => {
             lane.addEventListener('click', (e) => {
                 // links inside the drawer are their own destinations
                 if (e.target.closest('a')) return;
+                // the second half of a double-click would shut what the first
+                // half opened
+                if (e.detail > 1) return;
                 toggleLane(lane);
             });
             // A lane was a plain div with a click listener: no tabindex, no role,
@@ -428,7 +432,16 @@ document.addEventListener('DOMContentLoaded', async () => {
        holds the clicked row to the pixel by measuring it before and after every
        DOM change. Both ideas are used below: hold the row, THEN bring the
        drawer's foot into view, and never at the cost of pushing the row off.
+
+       THE HOLD LASTS AS LONG AS THE DRAWERS MOVE. It used to be measured once,
+       straight after the class change, when nothing had moved yet: it corrected
+       by zero, and then the drawer above spent 0.3s closing and pulled the
+       clicked row up to 303px out from under the pointer. So it is re-applied
+       every frame until they are still. It cannot hold past the top of the
+       roll: once there is nothing left to scroll back, the row still rises.
        --------------------------------------------------------------------- */
+    const DRAWER_MS = 320;      // crew.css's 0.3s, and a frame to spare
+    let holding = 0;            // which hold is current; a newer click ends an older one
     function toggleLane(lane, force) {
         const willOpen = force !== undefined ? force : !lane.classList.contains('open');
         const before = lane.getBoundingClientRect().top;
@@ -441,8 +454,17 @@ document.addEventListener('DOMContentLoaded', async () => {
         lane.setAttribute('aria-expanded', String(willOpen));
         openLane = willOpen ? lane : null;
 
-        // 1. hold the clicked row exactly where the reader left it
-        rollEl.scrollTop += lane.getBoundingClientRect().top - before;
+        // 1. hold the clicked row where the reader left it. Only for a real
+        //    click or key: the ?open= arrival (`force`) centres the row itself,
+        //    straight after this, and a repeating hold would fight it
+        const mine = ++holding;
+        const until = performance.now() + DRAWER_MS;
+        const hold = () => {
+            if (mine !== holding) return;
+            rollEl.scrollTop += lane.getBoundingClientRect().top - before;
+            if (force === undefined && performance.now() < until) requestAnimationFrame(hold);
+        };
+        hold();
         if (!willOpen) return;
 
         // 2. then the door — but only once the drawer has actually grown. Doing
@@ -451,19 +473,15 @@ document.addEventListener('DOMContentLoaded', async () => {
         //    nowhere to scroll to and the assignment silently clamps to 0.
         const drawer = lane.querySelector('.drawer');
         if (!drawer) return;
-        let done = false;
-        const settle = () => {
-            if (done) return;
-            done = true;
+        setTimeout(() => {
+            if (mine !== holding) return;
             const rollBox = rollEl.getBoundingClientRect();
             const door = lane.querySelector('.dwr-door') || drawer;
             const overshoot = door.getBoundingClientRect().bottom - (rollBox.bottom - 12);
             if (overshoot <= 0) return;
             const headroom = lane.getBoundingClientRect().top - (rollBox.top + 46);
             rollEl.scrollTop += Math.min(overshoot, Math.max(0, headroom));
-        };
-        drawer.addEventListener('transitionend', settle, { once: true });
-        setTimeout(settle, 340);            // fallback if the transition is suppressed
+        }, DRAWER_MS + 40);
     }
 
     /* the roll's spoken channel: the cross-read is a hover effect, so without

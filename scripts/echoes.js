@@ -131,7 +131,10 @@
         const mount = document.getElementById('trail-echoes');
         if (!mount) return;
         const now = new Date();
-        const m = now.getUTCMonth(), thisYear = now.getUTCFullYear();
+        // "Now" is the reader's own calendar; only a hike's date is read in UTC,
+        // because it is stored as a plain day. Asking UTC for today turned the
+        // page to next month at 4 pm in Los Angeles on the last of every month.
+        const m = now.getMonth(), thisYear = now.getFullYear();
 
         const sub = document.getElementById('echoes-month');
         if (sub) sub.textContent = `outings that happened in ${FULL[m]}, in years past`;

@@ -114,27 +114,8 @@ document.addEventListener('DOMContentLoaded', async () => {
     const tripTotal = new Map(trips.map(tag => [tag, allHikes.filter(h => h.trip_tag === tag).length]));
     const initials = name.split(/\s+/).map(w => w[0]).join('');
 
-    /* ---- their number in the register is signature order, the same order
-            the roll itself is entered in ---- */
-    /* THE TIE-BREAK IS NOT OPTIONAL, and getting it wrong printed two different
-       numbers for the same fact one page turn apart. A debut outing can carry a
-       whole party — five people signed in together at Astral Drive in March 2022
-       and two more at Escondido Falls in January 2023 — so compareHikesChrono
-       alone returns 0 for them and the sort falls back to insertion order, which
-       here is `hiked_with`, which the Atlas stores ALPHABETICALLY. The roll
-       breaks the same tie by outings, most first (crew.js:81). Measured: six of
-       twenty companions disagreed, and Will R. was numbered 11 on the roll and
-       12 on his own record. In a bound register an entry number is written once,
-       in ink, so this now matches crew.js exactly. */
-    const firstOf = new Map(), outingsOf = new Map();
-    [...allHikes].sort(compareHikesChrono).forEach(h =>
-        (h.hiked_with || []).forEach(n => {
-            if (!firstOf.has(n)) firstOf.set(n, h);
-            outingsOf.set(n, (outingsOf.get(n) || 0) + 1);
-        }));
-    const sigNo = [...firstOf.entries()]
-        .sort((a, b) => compareHikesChrono(a[1], b[1]) || outingsOf.get(b[0]) - outingsOf.get(a[0]))
-        .findIndex(([n]) => n === name) + 1;
+    // their number in the register: the roll prints the same list, in order
+    const sigNo = signatureOrder(allHikes).indexOf(name) + 1;
 
     /* =====================================================================
        THE RECORD
@@ -249,7 +230,7 @@ document.addEventListener('DOMContentLoaded', async () => {
        width whether it is the only one on its line or one of five.
 
        Nothing has to be re-tuned as the years arrive. At five years there is
-       one course; the day the Atlas enters 2027 there are two. Because the
+       one course; with the first hike of 2027 there are two. Because the
        stacking is measured per course, wrapping also hands every year back
        the room it had in 2022, so marks that would have fused stay separate.
        ===================================================================== */
@@ -257,7 +238,8 @@ document.addEventListener('DOMContentLoaded', async () => {
     const chronological = [...allHikes].sort(compareHikesChrono);
     const laneEl = document.getElementById('member-lane');
     const firstYear = hikeYear(chronological[0]);
-    const realLastYear = new Date().getUTCFullYear();
+    // the newest hike's year, not today's: a year opens with its first hike
+    const realLastYear = hikeYear(chronological[chronological.length - 1]);
 
     /* ---- ?demo=<years> — THE REHEARSAL --------------------------------
        The wrap cannot be judged on a five-year book: the second course does

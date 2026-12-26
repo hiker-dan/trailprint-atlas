@@ -1,0 +1,17 @@
+# GitHub Pages publishes every file in this project, and turns each .md file into
+# a web page, unless it is told not to. These are the workshop: nothing a visitor
+# opens loads any of them. They stay in the project, and stay readable on GitHub.
+#
+# Do NOT add a .nojekyll file: it switches this list off.
+# Never list data/trails (the hike page draws from it), data/intro-film.json or
+# data/local-loop here.
+exclude:
+  - docs
+  - mockups
+  - tools
+  - CLAUDE.md
+  - DESIGN.md
+  - PRODUCT.md
+  - README.md
+  - "New Hike.command"
+  - data/ground-elevations.json

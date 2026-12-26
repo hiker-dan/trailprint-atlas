@@ -105,7 +105,7 @@ not negotiable.
 
 ## Step 7 — Hand it over
 
-Tell him which hike page to open in Live Server, and what to look at: the description, the
+Tell him which hike page to open in the preview (http://localhost:8765), and what to look at: the description, the
 vitals band, the acetate's shape, and the summit figure if there is one. Then wait.
 
 Do not run a browser sweep to prove it — he can see a hike page in one refresh. (`atlas-check`

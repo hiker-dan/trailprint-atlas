@@ -269,9 +269,12 @@ refinement already known and was done inside D.
      is not landing. Treat as redesign scope, not as a bug.
 
 ### F. Cross-browser parity  *(found 6 Aug 2026, in use)*
-**The whole Atlas has only ever been checked in one engine.** Danny develops in Zen
-(Gecko) and the headless harness drives Chrome (Blink), and the two have now visibly
-disagreed: on `crew.html` in Chrome he had no scroll and the shell did not follow a
+*Update, December 2026:* every page now passes a scripted sweep in both Chrome and Zen (no
+errors, nothing too wide at six widths). Scrolling and window resizing are still unchecked
+by script, and Safari has never been checked, so the work below stands.
+
+Until then the Atlas had only been checked in one engine. Danny develops in Zen (Gecko),
+the headless harness drove Chrome (Blink), and the two had visibly disagreed: on `crew.html` in Chrome he had no scroll and the shell did not follow a
 window resize, while the same page in Zen behaved. Not yet reproduced from the
 harness — a maximized Chrome window cannot be resized over CDP — so the first job is
 to reproduce it by hand at a stated window size.
@@ -285,7 +288,7 @@ What the audit already shows, and what makes this systemic rather than one page:
   cursor is. Browsers differ on exactly that: scroll chaining and overlay-scrollbar
   visibility are not the same in Gecko and Blink.
 - **Nothing uses `dvh`/`svh`/`lvh`** — every shell is the older `100vh`.
-- **No shell declares a `min-height`**, so there is no floor at which a short window
+- **Only the home page's film declares a `min-height`**, so elsewhere there is no floor at which a short window
   stops clipping and starts scrolling.
 
 Deliverable: reproduce, decide the shell contract (page-scroll fallback below a

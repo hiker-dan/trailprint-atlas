@@ -41,7 +41,7 @@ doesn't work from `file://`):
 ```bash
 git clone https://github.com/hiker-dan/trailprint-atlas.git
 cd trailprint-atlas
-python3 -m http.server 8000   # or use the VS Code "Live Server" extension
+python3 -m http.server 8000
 ```
 
 Then open `http://localhost:8000`.

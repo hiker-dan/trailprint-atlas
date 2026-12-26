@@ -7,7 +7,7 @@ description: Verify a change to the Atlas in a real browser — console errors a
 
 ## First: is this check even wanted?
 
-**Danny reviews visual work himself, in Live Server, in one refresh.** That is his standing
+**Danny reviews visual work himself, in the app's preview pane or Zen, in one refresh.** That is his standing
 call (1 Aug 2026) and it is not laziness on our part — it is faster and he is better at it.
 
 Do **not** run this harness to prove a fix he can see. No screenshot of a nudged margin, no
@@ -28,28 +28,41 @@ And when you do run it: **once**, then hand over. No exhaustive re-sweeps.
 
 ## The server
 
-Every page fetches local `.json` and `.gpx`, which fails from `file://`. Serve first, from the
-repo root:
+Every page fetches local `.json` and `.gpx`, which fails from `file://`. Danny looks at
+**http://localhost:8765**, the app's `atlas` preview (`preview_start {name: "atlas"}`). Use it for
+looking, and leave it running: it is his window too. `sweep.mjs` serves its own copy on a spare
+port, so it never gets in his way.
+
+## Two ways to check, in this order
+
+**1. The app's browser pane**, for one page or one question: open the preview, read the console,
+look at the page. It can stall CSS fades and page turns, so do not judge an animation there.
+
+**2. The scripted sweep**, for every page at once:
 
 ```bash
-python3 -m http.server 8931
+node .claude/skills/atlas-check/sweep.mjs          # Chrome
+node .claude/skills/atlas-check/sweep.mjs --zen    # Danny's own browser, a different engine
 ```
 
-Use a port that is not 5500 — that is Danny's Live Server, and taking it fights his own window.
+Nine pages at six widths in about half a minute: console errors and warnings, missing files, and
+anything too wide. It names what failed and exits 1. Nothing to install: it drives the Chrome and
+Zen already on the Mac, each with a throwaway profile, and needs only Node 22+. Pass page names or
+`--widths` to narrow it. It skips the film's video on purpose (Cloudinary's free allowance).
 
-## Two harnesses, and when to use which
+What it cannot tell you: smoothness (headless frame timings are meaningless, never report them),
+how scrolling FEELS, and anything about Safari or a phone. Scrolling, sticky panels and fixed
+shells still go to Danny to try in Zen: which page, which element, what to do.
 
-**The browser MCP (`chrome-devtools`)** is the default. It drives a real Chrome on the real GPU,
-so its frame timings are honest. Use it for console errors, screenshots, width sweeps, DOM
-assertions, network requests, and performance traces. `navigate_page` accepts an `initScript`,
-which runs before any page script — that is what makes the WebGL instrumentation below possible
-without the Python harness at all.
+Two traps that have fooled a review here. Pages in background tabs pause their animations, so a
+crew book can look shut when it is not. And a test tool may switch off the browser's Back freeze or
+its cache: test Back with the freeze ON, and anything about caching with the cache ON.
 
-**The Python/Playwright harness** (`tools/.render-venv/bin/python`, launched with
-`channel="chrome"`) is the fallback, and still the right tool for a scripted sweep across many
-viewports in one run. If screenshots hang at wide viewports, add `--disable-gpu`; that is
-SwiftShader starving `requestAnimationFrame`, not a page bug — **and frame rates measured that
-way are meaningless**, so never report them.
+**Playwright** is there for what the sweep cannot do: clicking, typing and waiting through a real
+sequence of steps. It lives in the main checkout at `tools/.render-venv/bin/python` (git-ignored, so
+a worktree or a fresh clone does not have it; `tools/render-intro.py` builds it on first run). Launch
+with `channel="chrome"` to drive the Chrome on the Mac, and block `**/video/**` on
+`res.cloudinary.com` when a test opens the home page. The sweep itself does not need it.
 
 ## The page inventory
 
@@ -97,8 +110,10 @@ r.right > p.right + 1 || r.bottom > p.bottom + 1
 ## The film: WebGL draws and dropped frames
 
 The instrumentation below counts draw calls **per canvas**, which is how the hidden-globe
-problem was found (75–78% of all draws were going to a `visibility: hidden` canvas). Inject it
-as `initScript` before navigating.
+problem was found (75–78% of all draws were going to a `visibility: hidden` canvas; fixed August
+2026). It has to run before any page script, so inject it with Chrome's
+`Page.addScriptToEvaluateOnNewDocument`, the way `sweep.mjs` does, in a VISIBLE Chrome window on the
+real GPU.
 
 ```js
 window.__M = {draws:0, frames:0, longFrames:0, worst:0, byCanvas:{}};
@@ -130,7 +145,8 @@ const q = v.getVideoPlaybackQuality();
 ({ w: v.videoWidth, dropped: q.droppedVideoFrames, total: q.totalVideoFrames })
 ```
 
-**Baseline, 31 July 2026, before Task A** (measured in this repo, not assumed):
+**The old numbers, 31 July 2026, from BEFORE the hidden-globe fix.** They show the fault, not a
+target: a healthy film draws far less to GLOBE. No baseline has been measured since.
 
 ```
 1920x1080 dpr1    frames=577  draws=830,776   {GLOBE: 625,364, ATLAS: 205,412}  video 1920, dropped 0

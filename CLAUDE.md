@@ -68,6 +68,10 @@ there is fine, with his review.
   at dashboard.basemaps.carto.com first. Free to 5M tiles a month for non-commercial use; an ordinary
   visit costs about 470, the whole expedition film about 4,400 (measured December 2026).
 - **Open-Meteo archive API** powers the Hike Almanac (historical weather + sunrise/sunset).
+- **What gets published** (December 2026): Pages publishes every file and turns each `.md` into a web
+  page unless `_config.yml` leaves it out. The workshop (docs, mockups, tools, these guides) is left
+  out; a new workshop file or folder needs adding there. Never add `.nojekyll`: it switches the list
+  off. The site is findable in search engines by Danny's choice.
 - Hosted on **GitHub Pages**. Total cost: $0/month. This architecture is a deliberate,
   audited choice — renovate it, don't replace it.
 - **Version stamps: run `python3 tools/stamp-assets.py` last, before every commit** that touches
@@ -313,18 +317,19 @@ needs new per-hike information, the first step is always to add the field to the
 
 ## Two engines — don't grow the parity debt
 
-**The whole Atlas has only ever been checked in one engine at a time.** Danny develops
-in Zen (Gecko); the headless harness drives Chrome (Blink); the two have already
-visibly disagreed (crew.html scrolled in one and not the other). The full sweep is its
+Danny develops in Zen (Gecko); Chrome is a different engine (Blink); the two have already
+visibly disagreed (crew.html scrolled in one and not the other). The `atlas-check` sweep
+now runs every page in both (December 2026: no errors, nothing too wide in either), but
+it cannot judge how scrolling behaves, and Safari has never been checked. The full pass is its
 own roadmap item — **Part F, deliberately scheduled after the design overhaul** — but
 the debt is easy to grow by accident, so new work carries these rules now. The point is
 that F stays the size it already is.
 
-- **Don't add another bare `100vh` shell.** Eight of the nine stylesheets already build
-  a fixed-viewport shell (`100vh` and/or `position: fixed` + `overflow: hidden`), **none
-  declares a `min-height`**, and nothing uses `dvh`/`svh`/`lvh`. So there is no floor at
+- **Don't add another bare `100vh` shell.** Eight stylesheets already build
+  a fixed-viewport shell (`100vh` and/or `position: fixed` + `overflow: hidden`), **only the
+  home page's film declares a `min-height`**, and nothing uses `dvh`/`svh`/`lvh`. So there is no floor at
   which a short window stops clipping and starts scrolling. A new shell needs that floor
-  from the start; retrofitting nine of them is the work F exists to do once.
+  from the start; retrofitting the rest is the work F exists to do once.
 - **Anything that can overflow needs an explicit internal scroller with a visible
   affordance.** In a fixed shell the page never scrolls as a whole, so reaching hidden
   content depends on where the cursor is — and **scroll chaining and overlay-scrollbar
@@ -334,9 +339,10 @@ that F stays the size it already is.
   skip something.** `scrollend` is avoided in `crew-member.js` for this reason (a timer
   does the job). `navigator.connection` does not exist in Firefox at all, which is half
   of why `intro-film.js` reads its width from the layout instead.
-- **The harness cannot see Gecko.** When a change touches scrolling, sticky positioning,
-  or a fixed shell, hand Danny a specific thing to check in Zen — which page, which
-  element, what to try. Verifying in Chrome alone is not verifying.
+- **Check in both, then hand scrolling to Danny.** `sweep.mjs --zen` covers errors and widths
+  in his own browser. When a change touches scrolling, sticky positioning, or a fixed shell,
+  also hand him a specific thing to try in Zen — which page, which element, what to do.
+  Verifying in Chrome alone is not verifying.
 
 ## History
 

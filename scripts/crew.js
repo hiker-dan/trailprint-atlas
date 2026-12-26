@@ -47,6 +47,19 @@ document.addEventListener('DOMContentLoaded', async () => {
     const fmtTiny = (d) => formatHikeDate(d, { month: 'short', day: 'numeric', year: '2-digit' });
     const ink = (h) => ATLAS_CONFIG.COLOR_MAP[hikeYear(h)] || ATLAS_CONFIG.DEFAULT_COLOR;
     const initialsOf = (n) => n.split(/\s+/).map(w => w[0]).join('');
+    // one address per portrait, so the cover and the roll share one download.
+    // 180px also covers the roll's 21px face on any screen.
+    const portraitUrl = (pid) => cloudinaryUrl(pid, 'w_180,h_180,c_fill,g_auto,q_auto,f_auto');
+    // a photograph that never arrives gives way to initials, as someone without
+    // a photograph already has. An image's error does not bubble, hence capture.
+    const initialsIfLost = (id, blankHtml) => document.getElementById(id).addEventListener('error', (e) => {
+        const owner = e.target.tagName === 'IMG' && e.target.closest('[data-name]');
+        if (owner) e.target.outerHTML = blankHtml(initialsOf(owner.dataset.name));
+    }, true);
+    const snapBlank = (ini) => `<div class="blank">${ini}</div>`;
+    const faceBlank = (ini) => `<span class="face blank">${ini}</span>`;
+    initialsIfLost('crew-strip', snapBlank);
+    initialsIfLost('crew-roll', faceBlank);
     const listNames = (arr) => arr.length === 1 ? arr[0]
         : arr.slice(0, -1).join(', ') + ' and ' + arr[arr.length - 1];
     // companion names already end in a period ("Mila R."), so a sentence
@@ -109,12 +122,12 @@ document.addEventListener('DOMContentLoaded', async () => {
     document.getElementById('crew-strip').innerHTML = coreCrew.map((p, i) => {
         const pid = portraits[p.name];
         const face = pid
-            ? `<img src="${cloudinaryUrl(pid, 'w_180,h_180,c_fill,g_auto,q_auto,f_auto')}" alt="${p.name}">`
-            : `<div class="blank">${initialsOf(p.name)}</div>`;
+            ? `<img src="${portraitUrl(pid)}" alt="${p.name}">`
+            : snapBlank(initialsOf(p.name));
         const href = `crew-member.html?name=${encodeURIComponent(p.name)}`;
         return `<a class="snap" style="--rot:${TILTS[i % TILTS.length]}deg" href="${href}"
                    data-turn-to="${href}" data-name="${p.name}"
-                   title="${p.name} — ${p.count} outings together">
+                   aria-label="${p.name}, ${p.count} outings together">
                     ${face}<div class="who">${p.name}</div>
                 </a>`;
     }).join('');
@@ -160,7 +173,7 @@ document.addEventListener('DOMContentLoaded', async () => {
                     <span class="ad-main">SERVICE RECORD</span>
                     <span class="ad-sub">${name}&rsquo;s own leaf of the book</span>
                 </span>
-                <svg class="ad-chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 5 L16 12 L9 19"/></svg>
+                <svg class="ad-chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M10 6l6 6-6 6"/><path d="M4 4v16"/></svg>
             </a>
         </div>`;
     };
@@ -210,8 +223,8 @@ document.addEventListener('DOMContentLoaded', async () => {
         const body = list.map((p, i) => {
             const pid = portraits[p.name];
             const face = pid
-                ? `<img class="face" src="${cloudinaryUrl(pid, 'w_96,h_96,c_fill,g_auto,q_auto,f_auto')}" alt="">`
-                : `<span class="face blank">${initialsOf(p.name)}</span>`;
+                ? `<img class="face" src="${portraitUrl(pid)}" alt="">`
+                : faceBlank(initialsOf(p.name));
 
             // the ledger's brace and ditto. Only meaningful in signature
             // order — ranked, the same-day parties are no longer adjacent.

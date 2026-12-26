@@ -129,10 +129,17 @@ document.addEventListener('DOMContentLoaded', async () => {
         ? `${hikeYear(first)}` : `${hikeYear(first)}&ndash;${hikeYear(last)}`;
 
     const pid = portraits[name];
-    document.getElementById('member-portrait').innerHTML =
+    const portraitEl = document.getElementById('member-portrait');
+    const portraitBlank = `<div class="blank">${initials}</div>`;
+    // a photograph that never arrives gives way to the initials (capture,
+    // because an image's error does not bubble)
+    portraitEl.addEventListener('error', (e) => {
+        if (e.target.tagName === 'IMG') e.target.outerHTML = portraitBlank;
+    }, true);
+    portraitEl.innerHTML =
         (pid
             ? `<img src="${cloudinaryUrl(pid, 'w_640,h_426,c_fill,g_face,q_auto,f_auto')}" alt="${name}">`
-            : `<div class="blank">${initials}</div>`) +
+            : portraitBlank) +
         `<div class="cap"><span>PLATE &mdash; PORTRAIT</span><span>${span}</span></div>`;
 
     // a single shared outing IS both the first and the last, and saying so

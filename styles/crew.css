@@ -113,6 +113,12 @@ body {
 .crew-roll   .leaf.l .inner { padding: 26px 24px 20px 30px; overflow-y: auto; }
 .crew-record .leaf.l .inner { padding: 22px 24px 18px 30px; overflow-y: auto; }
 .leaf.r .inner { padding: 20px 28px 14px 26px; }
+/* Where the reader keeps scroll bars always showing, the browser's own are wide
+   and grey down the middle of a paper page. The hike page's are thin and drawn
+   in the page's own rule; these match. */
+.crew-roll .leaf.l .inner, .crew-record .leaf.l .inner, .roll, .sheets {
+    scrollbar-width: thin; scrollbar-color: var(--rule) transparent;
+}
 
 /* shared collar type */
 .bk-kick { font-family: var(--font-display); font-size: 8px; letter-spacing: 0.32em; text-transform: uppercase; color: var(--muted); }
@@ -120,7 +126,9 @@ body {
     font-family: var(--font-display); font-weight: 700; font-size: clamp(30px, 2.1vw, 46px);
     letter-spacing: 0.055em; text-transform: uppercase; margin: 7px 0 0; line-height: 0.98;
 }
-.bk-rule { height: 1.5px; background: #2f5c40; margin: 11px 0 10px; }
+/* flex: none, or a full leaf squeezes a line this thin to nothing: it was
+   missing from fifteen of the twenty records */
+.bk-rule { flex: none; height: 1.5px; background: #2f5c40; margin: 11px 0 10px; }
 .bk-sub { font-size: 12.5px; font-style: italic; color: var(--bk-sub); line-height: 1.5; }
 
 /* =====================================================================
@@ -139,14 +147,15 @@ body {
 .tuck { margin-top: 16px; flex: none; display: flex; flex-direction: column; }
 .tuck .cap { font-family: var(--font-display); font-size: 7.5px; letter-spacing: 0.22em; text-transform: uppercase; color: var(--muted); margin-bottom: 10px; }
 /* four across: eleven photographs land in three rows, and at three columns
-   the last two fell off the bottom of the leaf */
-.strip { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px 9px; }
+   the last two fell off the bottom of the leaf. minmax(0, …) keeps the four
+   equal: a plain 1fr lets one long name widen its own column. */
+.strip { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px 9px; }
 .snap {
     position: relative; padding: 4px 4px 12px; background: var(--card); border: 1px solid #ddd0ae;
     box-shadow: 0 3px 8px rgba(60, 45, 20, 0.26); cursor: pointer; text-decoration: none; color: inherit;
     transform: rotate(var(--rot, 0deg)); transition: transform 0.16s ease, box-shadow 0.16s ease;
 }
-.snap:hover, .snap.lit { transform: rotate(0deg) translateY(-3px) scale(1.07); box-shadow: 0 10px 20px rgba(60, 45, 20, 0.36); z-index: 5; }
+.snap:hover { transform: rotate(0deg) translateY(-3px) scale(1.07); box-shadow: 0 10px 20px rgba(60, 45, 20, 0.36); z-index: 5; }
 .snap:focus-visible { outline: 2px solid #2f5c40; outline-offset: 2px; }
 .snap img { display: block; width: 100%; aspect-ratio: 1; object-fit: cover; background: #ded0a6; }
 .snap .blank {
@@ -154,7 +163,9 @@ body {
     background: radial-gradient(circle at 37% 30%, #ecdcb2 0%, #d8c496 70%);
     font-family: var(--font-display); font-weight: 700; font-size: 15px; color: #4a3a1c;
 }
-.snap .who { font-size: 10px; text-align: center; color: var(--bk-sub); margin-top: 3px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* display and height undo the register's own .who below, which is a tall flex
+   row: under a photograph it left a deep blank and never shortened a long name */
+.snap .who { display: block; height: auto; font-size: 10px; text-align: center; color: var(--bk-sub); margin-top: 3px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
 /* the key follows the photographs rather than being pinned to the foot: on a
    tall window a pinned key opened a hole through the middle of the cover.
@@ -479,8 +490,6 @@ body {
 .svc .v { font-size: 13px; color: var(--bk-ink); line-height: 1.35; }
 .svc .v em { font-style: italic; color: var(--bk-sub); font-size: 11.5px; }
 .svc .v b { font-family: var(--font-display); font-weight: 700; font-size: 17px; letter-spacing: 0.02em; }
-.svc .v a { color: #2f5c40; text-decoration: none; font-weight: 700; }
-.svc .v a:hover { text-decoration: underline; }
 /* Remarks: the service record's own word for what a measurement column
    cannot hold. Set exactly as Signed in and Ground are. */
 .svc .remarks { line-height: 1.5; }
@@ -540,7 +549,6 @@ body {
     transition: transform 0.15s ease, opacity 0.15s ease, box-shadow 0.15s ease;
 }
 /* a stacked mark keeps its tie to the moment it happened */
-.big-lane .tick[style*="--r:0"] { box-shadow: 0 1px 3px rgba(60, 45, 20, 0.35); }
 .big-lane .stem { position: absolute; width: 1px; background: rgba(120, 100, 62, 0.3); }
 .big-lane .tick:hover, .big-lane .tick.lit { transform: scale(1.5); box-shadow: 0 0 0 3px rgba(47, 92, 64, 0.45); z-index: 3; }
 .big-lane.reading .tick:not(.lit) { opacity: 0.28; }

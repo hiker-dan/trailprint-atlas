@@ -37,14 +37,20 @@ if (!host) return;
 // still builds itself — the landed sheet IS the film — but nothing animates and
 // the video is never fetched.
 const FAST_FORWARD = document.documentElement.classList.contains('intro-fast-forward');
-if (!window.maplibregl) { console.error('The intro film needs MapLibre.'); return; }
+// The live 3D flight, for the renderer and the cutting room alone. What it
+// means is told where the video's address is chosen (STAGE 4, below).
+const LIVE_FLIGHT = new URLSearchParams(location.search).get('live') === '1';
+// THROWN, not returned: the catch at the foot of this file is what shows the
+// title and brings the menu, and a quiet return never reaches it.
+if (!window.maplibregl) throw new Error('The intro film needs MapLibre.');
 
-// Data paths come from THIS SCRIPT's own location, not from the page's, because
+// Paths come from THIS SCRIPT's own location, not from the page's, because
 // the two hosts sit at different depths (`/index.html` and `/mockups/...`) and a
 // relative fetch would resolve against the document.
-const DATA = (document.currentScript && document.currentScript.src
+const ROOT = document.currentScript && document.currentScript.src
     ? document.currentScript.src.replace(/scripts\/[^/]*$/, '')
-    : new URL('.', location.href).href) + 'data/';
+    : new URL('.', location.href).href;
+const DATA = ROOT + 'data/';
 
 // ===== The stage ============================================================
 // Built here rather than written into either page's markup, so the two hosts
@@ -96,6 +102,62 @@ const btn = host.querySelector('.film-btn');
 // the film but left the nav's loading phrases running.) The cutting room has no
 // home.js at all, hence the typeof guard rather than a bare reference.
 const Intro = (typeof AtlasIntro !== 'undefined') ? AtlasIntro : null;
+
+// ---- A way out from the first moment ---------------------------------------
+// A skip can come at ANY time, the loading included, so it is listened for here
+// and not once everything is ready. It used to be registered last: an Escape
+// during the load found nobody listening, and the hero stayed on a still aerial
+// photograph with no title, under a button that said Skip and started the film.
+//
+// Before `booted` there is no film to land yet, so a skip only stops the
+// download and lets go of the waits below, and the boot then carries on straight
+// to the finished sheet. After it, landing is a call away. The flag is not
+// tidiness: finishInstantly() reads things this file has not declared yet.
+let booted = false;
+let skipHit = () => {};
+const skipSignal = new Promise(res => { skipHit = res; });
+const skipped = () => !!(Intro && Intro.skipped);
+// Stops the film's download. Replaced by a fresh one each time it is fetched.
+let filmStop = new AbortController();
+if (Intro) Intro.onSkip(() => {
+    host.classList.remove('is-arriving');
+    if (booted) { finishInstantly(); return; }
+    filmStop.abort();
+    skipHit();
+});
+// Lifts the Skip button above the loading cover (home.css).
+host.classList.toggle('is-arriving', !!Intro && !FAST_FORWARD);
+
+// The one button, two jobs, and the same rule the old film had: only the button
+// skips, never a click on the map itself (Danny's call — no accidental skips).
+let landedAt = -Infinity;
+if (btn) btn.addEventListener('click', () => {
+    // First run, the nav's loading phrases are still going: one skip lands the
+    // whole page at once, film and nav together. A replay is the film alone.
+    if (Intro && !Intro.skipped) { Intro.skip(); return; }
+    if (!booted) return;                               // skipped, still landing
+    // The second half of a double-click falls on a button that has just turned
+    // from Skip into Replay, and used to start the whole film again. Timed
+    // rather than read from event.detail, which is 0 for Enter pressed twice.
+    if (performance.now() - landedAt < 700) return;
+    if (!running) { replay(); return; }                // it reads "Replay"
+    cancelAnimationFrame(raf);
+    land();
+});
+// Escape on the FIRST showing belongs to home.js, whose listener retires with
+// it. This one is for every replay after. home.js is registered first, so by the
+// time this runs on a first showing the film has already landed.
+document.addEventListener('keydown', e => {
+    if (e.key === 'Escape' && booted && running) finishInstantly();
+});
+// Scrolling right past the film counts as having seen it (Danny, December 2026),
+// so coming back to Home does not start it over. Asked as the page is LEFT, and
+// only of a hero that is wholly off the top of the window: someone who left
+// from the film itself, or with part of it still showing, gets it again.
+if (Intro) window.addEventListener('pagehide', () => {
+    if (host.getBoundingClientRect().bottom > 0) return;
+    try { sessionStorage.setItem('introShown', 'true'); } catch (e) { /* storage refused */ }
+});
 
 // Hooks the cutting room fills in and the homepage leaves alone. They are
 // registered through the published API, which means a host has to be able to
@@ -195,8 +257,14 @@ function paint() {
     // readable as a shape a moment before the cover lifts off it.
     if (hasInk) inkPath.style.strokeDashoffset = 1 - Math.min(1, shown * 1.18);
 }
+// Is there still a dial to turn? Not once the cover is off, nor if the film
+// failed: the catch at the foot of the file cannot reach these loops to stop
+// them, so they look for themselves. Without it a video that finished arriving
+// after the cover had gone left this running, unseen, for good.
+const dialDown = () => loadEl.style.display === 'none' || host.classList.contains('film-failed');
 function tick() {
     if (!ticking) return;
+    if (dialDown()) { ticking = false; return; }
     // Ease toward the truth, and if the truth is standing still, drift the last
     // stretch anyway — never past it, and never past 0.97 until the truth says
     // so, because a bar that sits on 100% while you wait is a lie.
@@ -209,6 +277,7 @@ function tick() {
 // The truth moved. `aim` never lets it fall back — progress that retreats reads
 // as something having gone wrong.
 function aim(p) {
+    if (dialDown()) return;
     p = Math.max(0, Math.min(1, p));
     if (p > target) target = p;
     if (!ticking) { ticking = true; requestAnimationFrame(tick); }
@@ -229,6 +298,7 @@ function phase(from, ceil, tau) {
     aim(from);
     const t0 = performance.now();
     const id = setInterval(() => {
+        if (dialDown()) { stopCreep(); return; }
         aim(from + (ceil - from) * (1 - Math.exp(-(performance.now() - t0) / tau)));
     }, 80);
     stopCreep = () => { clearInterval(id); stopCreep = () => {}; };
@@ -280,7 +350,11 @@ function layTrailprint(features, colorOf) {
     hasInk = true;
 }
 
+let liftTimers = [];
 function showCover(caption) {
+    // A cover still on its way off must not take this one with it: Replay can
+    // be pressed inside the 1.4 s the last one needs to leave.
+    liftTimers.forEach(clearTimeout);
     loadEl.style.display = '';
     loadEl.classList.remove('is-gone');
     if (caption) loadCap.textContent = caption;
@@ -292,14 +366,29 @@ function liftCover() {
     aim(1);
     // Let the last of the motion land before the cover starts to go, so the
     // ring is seen to close rather than being whisked away mid-stroke.
-    setTimeout(() => loadEl.classList.add('is-gone'), 260);
-    setTimeout(() => { loadEl.style.display = 'none'; ticking = false; }, 1400);
+    liftTimers = [
+        setTimeout(() => loadEl.classList.add('is-gone'), 260),
+        setTimeout(() => {
+            loadEl.style.display = 'none'; ticking = false;
+            host.classList.remove('is-arriving');
+        }, 1400)
+    ];
 }
 
 // ===== Data =================================================================
-const [hikes, geo] = await Promise.all([
+// All four at once. The last two used to be waited for one after another further
+// down, each holding up everything behind it. Those two are also OPTIONAL: null
+// if they fail, and each place that reads them says what it does without.
+//
+// The state outlines are the Atlas's own copy. They came from a stranger's
+// GitHub project through a public mirror, which could change or vanish any day,
+// and which cost every opening three seconds whenever it was slow.
+const optional = url => fetch(url).then(r => r.ok ? r.json() : null).catch(() => null);
+const [hikes, geo, statesGeo, filmRecord] = await Promise.all([
     fetch(DATA + 'hikes.json').then(r => r.json()),
-    fetch(DATA + 'trails.geojson').then(r => r.json())
+    fetch(DATA + 'trails.geojson').then(r => r.json()),
+    optional(ROOT + 'assets/us-states.json'),
+    LIVE_FLIGHT ? null : optional(DATA + 'intro-film.json')
 ]);
 const byId = {}; hikes.forEach(h => { byId[h.trail_id] = h; });
 // The plate has something real to draw now.
@@ -447,11 +536,6 @@ const ANF_N = anfFC.features.length;
 // wider than the country it holds — the source has to cover the whole VIEWPORT,
 // not just the trails.
 const US_BOUNDS = [-138, 14, -52, 60];
-const statesGeo = await Promise.race([
-    fetch('https://cdn.jsdelivr.net/gh/PublicaMundi/MappingAPI@master/data/geojson/us-states.json')
-        .then(r => r.ok ? r.json() : null).catch(() => null),
-    new Promise(res => setTimeout(() => res(null), 3000))
-]);
 const statesFC = statesGeo ? {
     type: 'FeatureCollection',
     features: statesGeo.features.filter(f =>
@@ -536,6 +620,12 @@ const collectHook = (url, kind) => {
 // 200 MB of GPU memory, and paying that to fix nothing is a bad trade. The same
 // note on the globe below reaches the same conclusion from the other direction.
 // Leave the default alone.
+//
+// The view below is never seen, and nothing is ever fetched for it: the boot
+// waits only for the STYLE and then runs without a pause to wherever the sheet
+// first stands, so the map's first frame is already the right one.
+const RELIEF_TILE = 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Shaded_Relief/MapServer/tile/{z}/{y}/{x}';
+const RELIEF_MAX = 13;
 const atlasMap = new maplibregl.Map({
     container: atlasEl, interactive: false, attributionControl: false,
     center: [-98.58, 39.82], zoom: 3.4, transformRequest: collectHook,
@@ -544,8 +634,8 @@ const atlasMap = new maplibregl.Map({
         sources: {
             relief: {
                 type: 'raster',
-                tiles: ['https://server.arcgisonline.com/ArcGIS/rest/services/World_Shaded_Relief/MapServer/tile/{z}/{y}/{x}'],
-                tileSize: 256, maxzoom: 13, bounds: US_BOUNDS
+                tiles: [RELIEF_TILE],
+                tileSize: 256, maxzoom: RELIEF_MAX, bounds: US_BOUNDS
             },
             states: { type: 'geojson', data: statesFC },
             nat: { type: 'geojson', data: natFC, tolerance: 0 },
@@ -598,6 +688,13 @@ const atlasMap = new maplibregl.Map({
         ]
     }
 });
+// Listened for on the spot, because an event missed is waited for for ever.
+//
+// 'style.load', NOT 'load'. 'load' waits for the first view's tiles as well, so
+// a tile server that simply never answered held the loading dial open for good.
+// Nothing between here and the settling wait at the end of the boot needs a
+// tile, and that wait has a limit.
+const sheetReady = new Promise(r => atlasMap.once('style.load', r));
 // ---- CHEAP WHILE IT MOVES, SHARP WHEN IT STOPS -----------------------------
 // The pull-back is one continuous zoom across six levels, and every pixel of it
 // is shaded on every frame and then blended a second time by the parchment wash
@@ -738,7 +835,7 @@ const WASH = (v => v === null ? 0.7 : +v)(new URLSearchParams(location.search).g
 // the file branches on which one is running: the camera, the schedule, the
 // cloud and the sheet are identical either way, and that is the point. The
 // video replaces a PICTURE, not a piece of the choreography.
-const LIVE_FLIGHT = new URLSearchParams(location.search).get('live') === '1';
+// (LIVE_FLIGHT itself is read at the top of the file: the boot needs it early.)
 // ---- Where the baked film comes from ---------------------------------------
 // Cloudinary, not the repository. renders/ is git-ignored on purpose — a ~50 MB
 // binary re-cut every time the choreography is retuned is the thing git is worst
@@ -801,8 +898,16 @@ function noteStruggle() {
 }
 
 const VIDEO_SRC = (() => {
+    // ?vid= is for testing: one of the three widths, or a copy of the film kept
+    // beside the site. A full web address works on this computer only, or a link
+    // to the real site could be made to play somebody else's film. Anything else
+    // is ignored and the normal choice below stands.
     const q = new URLSearchParams(location.search).get('vid');
-    if (q) return q.startsWith('http') || q.startsWith('.') ? q : introUrl(+q);
+    if (q) {
+        const local = ['localhost', '127.0.0.1'].includes(location.hostname);
+        if (INTRO_WIDTHS.includes(+q)) return introUrl(+q);
+        if (q.startsWith('.') || (local && /^https?:\/\//.test(q))) return q;
+    }
     // NEVER send fewer pixels than the layout lays out: below its CSS width the
     // film is being enlarged, and that is visible.
     // NEVER go past 1920 for the sake of a device pixel ratio ALONE. Measured
@@ -829,6 +934,13 @@ const VIDEO_SRC = (() => {
     if (ix < 0) ix = INTRO_WIDTHS.length - 1;
     return introUrl(INTRO_WIDTHS[Math.max(0, ix - introDemotion())]);
 })();
+// ASKED FOR THE MOMENT ITS ADDRESS IS KNOWN. The film is by far the longest wait
+// in the boot, so everything else happens while it travels. It used to be asked
+// for last, once the maps, the clouds and the tile list were done, and a first
+// visit waited three seconds longer for its first frame. The whole of it is
+// still in memory before it plays (see loadFilm).
+let filmPromise = null;
+if (!FAST_FORWARD && !skipped()) loadFilm();
 // ---- THE FILM RECORD, and why the Atlas can keep growing ---------------------
 // `data/intro-film.json` is written by tools/render-intro.py at the moment the
 // video is baked. It holds the handful of facts that are TRUE OF THAT VIDEO and
@@ -860,8 +972,7 @@ const VIDEO_SRC = (() => {
 //
 // In live mode there is no record to honour — that run IS the cut being made —
 // so everything is computed fresh and the renderer writes the result out.
-const FILM = LIVE_FLIGHT ? null : await fetch(DATA + 'intro-film.json')
-    .then(r => r.ok ? r.json() : null).catch(() => null);
+const FILM = filmRecord;               // fetched with the rest, at the top
 // A missing record is not fatal: fall back to deriving everything, which is
 // what the film did before the record existed. It will be right for today's
 // data and wrong only after the next hike is added, which is loud enough.
@@ -909,7 +1020,11 @@ const DEM_BAND = ((new URLSearchParams(location.search).get('dem') || '0-14')
 const FADE = (v => v === null ? 250 : +v)
              (new URLSearchParams(location.search).get('fade'));
 
-const globe = new maplibregl.Map({
+// Only the LIVE flight needs this map. For a visitor the flight is a finished
+// video, and building the satellite map behind it anyway cost a second WebGL
+// context and drew nothing anyone could see. So in video mode `globe` is null,
+// and whatever touches it either belongs to the live flight or checks first.
+const globe = !LIVE_FLIGHT ? null : new maplibregl.Map({
     container: globeEl, interactive: false, attributionControl: false,
     center: ANCHOR, zoom: 16.0, pitch: 70, bearing: -200,
     maxPitch: 85, preserveDrawingBuffer: CAPTURE,
@@ -1075,8 +1190,9 @@ const globe = new maplibregl.Map({
 });
 
 await Promise.all([
-    new Promise(r => globe.on('load', r)),
-    new Promise(r => atlasMap.on('load', r))
+    // The live flight needs its first tiles, so it waits for more than the style.
+    globe && new Promise(r => globe.once('load', r)),
+    sheetReady
 ]);
 // The camera's reference height, and the reason the pull-back is smooth. Named
 // and applied through a function because the reveal schedule below has to take
@@ -1084,7 +1200,7 @@ await Promise.all([
 const PIN_PARAM = new URLSearchParams(location.search).get('pin');
 const CENTER_ELEV = PIN_PARAM === null ? 2100 : +PIN_PARAM;
 function applyPin() {
-    if (PIN_PARAM === 'off') return;
+    if (!globe || PIN_PARAM === 'off') return;
     globe.setCenterClampedToGround(false);
     if (typeof globe.setCenterElevation === 'function') globe.setCenterElevation(CENTER_ELEV);
     else globe.transform.elevation = CENTER_ELEV;
@@ -1484,7 +1600,7 @@ const anfBounds = (() => {
     });
     return [[w, s], [e, n]];
 })();
-const anfCam = globe.cameraForBounds(anfBounds, { padding: 60 });
+const anfCam = globe && globe.cameraForBounds(anfBounds, { padding: 60 });
 
 // ---- Where the sheet picks up what the satellite put down --------------------
 // The pitch the flight comes to rest at, named because the hand-off depends on
@@ -1597,16 +1713,8 @@ let atlasViewZ = NaN;
 function setAtlasView(zoom) {
     if (zoom === atlasViewZ) return;
     atlasViewZ = zoom;
-    // how far through the sheet's own journey this zoom is — the centre drift is
-    // tied to the ZOOM, not to the clock, so the two can never disagree
-    const a = clamp01((atlasStart.zoom - zoom) / (atlasStart.zoom - atlasEnd.zoom));
-    const S = Math.pow(2, zoom - atlasEnd.zoom);
-    const hx = mx(atlasStart.center[0]), hy = my(atlasStart.center[1]);
-    const fx = mx(atlasEnd.center[0]),   fy = my(atlasEnd.center[1]);
-    atlasMap.jumpTo({
-        center: [imx(hx + (fx - hx) * a / S), imy(hy + (fy - hy) * a / S)],
-        zoom
-    });
+    const c = sheetView(zoom);
+    atlasMap.jumpTo({ center: [imx(c.x), imy(c.y)], zoom });
 }
 
 // The reveal schedule (which trail inks when, and how its stroke is drawn) is
@@ -1820,15 +1928,6 @@ let raf = null, running = false, t0 = 0, anfLit = 0, natLit = 0, globeParked = f
 // Whichever surface is carrying the flight. Everything downstream crossfades
 // THIS, so the seam is written once rather than twice.
 const flightEl = LIVE_FLIGHT ? globeEl : filmEl;
-if (!LIVE_FLIGHT) {
-    // `visibility`, NOT `display`. The globe is still a live map in video mode —
-    // it is the camera the reveal schedule is built by walking, and that walk
-    // asks its canvas how big the frame is. `display:none` collapses the canvas
-    // to 0x0, so every trail was tested against a frame with no width and not
-    // one of them ever came "into view". Hidden keeps the box, and the box is
-    // the whole point.
-    globeEl.style.visibility = 'hidden';
-}
 // ---- Pulling the film down, in full, before a frame of it is shown --------
 // FETCHED rather than handed to the <video> element, and that is the fix for
 // the choppy first watch. Given a src, Chrome downloads only what it thinks a
@@ -1843,16 +1942,23 @@ if (!LIVE_FLIGHT) {
 // A visitor who has already seen the film this session never calls this at all —
 // they land on the finished sheet, so those megabytes are not spent. That is most
 // visits, and it is the single biggest saving in the whole design.
-// It is called ONCE, whenever it is first needed — at boot for a first visit,
-// or the moment someone presses Replay after a repeat visit, where the film was
-// deliberately never fetched. Memoised, so pressing Replay twice does not pull it twice.
-let filmPromise = null;
+// It is called ONCE, whenever it is first needed — at boot for a first visit
+// (see VIDEO_SRC), or the moment someone presses Replay after a repeat visit,
+// where the film was deliberately never fetched. Memoised, so pressing Replay
+// twice does not pull it twice — but only a SUCCESS is remembered. A film that was
+// skipped or refused is forgotten, so that Replay can ask for it again.
+//
+// Is there a picture to show? 2, "a frame is decoded", and not 3: a film that
+// has finished sits at 2 in Firefox and Zen, and asking for 3 made every Replay
+// there fetch it afresh.
+function hasPicture() { return LIVE_FLIGHT || (!filmEl.error && filmEl.readyState >= 2); }
 function loadFilm() {
     if (LIVE_FLIGHT) return Promise.resolve();
     if (filmPromise) return filmPromise;
+    const stop = filmStop = new AbortController();
     filmPromise = (async () => {
         try {
-            const res = await fetch(VIDEO_SRC);
+            const res = await fetch(VIDEO_SRC, { signal: stop.signal });
             if (!res.ok) throw new Error('HTTP ' + res.status);
             // Cloudinary sends a length; if a proxy ever strips it, fall back to
             // the size we expect so the plate still has something honest to
@@ -1865,11 +1971,13 @@ function loadFilm() {
                 const { done, value } = await reader.read();
                 if (done) break;
                 chunks.push(value); got += value.length;
-                aim(0.42 + 0.48 * Math.min(1, got / total));
+                aim(0.22 + 0.68 * Math.min(1, got / total));
             }
             filmEl.src = URL.createObjectURL(
                 new Blob(chunks, { type: res.headers.get('content-type') || 'video/mp4' }));
         } catch (e) {
+            // Skipped, not failed: the visitor does not want it.
+            if (stop.signal.aborted) { filmPromise = null; return; }
             // Fall back to letting the element stream it. A film that stutters
             // is a poorer opening than one that does not; a film that never
             // appears is not an opening at all.
@@ -1885,6 +1993,7 @@ function loadFilm() {
             filmEl.addEventListener('error', go, { once: true });
             setTimeout(go, 8000);
         });
+        if (!hasPicture()) filmPromise = null;
     })();
     return filmPromise;
 }
@@ -1901,10 +2010,7 @@ function loadFilm() {
 // filmQ). What is left here is scrubbing: a seek, a screenshot, the cutting
 // room's ?q= parking, all of which happen with the film stopped.
 function syncFilm(q) {
-    // `collectFlightTiles` walks the whole film at boot to note what the SHEET
-    // will ask for; dragging the video's decoder along behind that sweep would
-    // cost seconds and achieve nothing.
-    if (LIVE_FLIGHT || collecting || running) return;
+    if (LIVE_FLIGHT || running) return;
     const want = q * D / 1000;
     if (Math.abs(filmEl.currentTime - want) > 0.005) filmEl.currentTime = want;
 }
@@ -1968,7 +2074,13 @@ const PUFFS = [
     { tex: 2, size:  78, scale0: 1.30, scale1: 6.4, dx: -0.30, dy: -0.46, lead: 0.28 },
     { tex: 3, size:  56, scale0: 1.45, scale1: 8.6, dx: 0.62, dy: 0.22, lead: 0.42 }
 ];
-{
+// Painted once, and only for a film that is going to be watched: noise at this
+// size is real work, and a repeat visit lands on a sheet with no cloud over it.
+// Anything that shows the film afterwards (replay, seek) asks for them itself.
+let cloudsPainted = false;
+function paintClouds() {
+    if (cloudsPainted) return;
+    cloudsPainted = true;
     const texes = [cloudTexture(512, 9161, 6), cloudTexture(512, 4423, 6),
                    cloudTexture(256, 7717, 5), cloudTexture(256, 2939, 5)];
     PUFFS.forEach((p, i) => {
@@ -1977,6 +2089,7 @@ const PUFFS = [
         el.style.backgroundSize = `${p.size}% ${p.size}%`;
     });
 }
+if (!FAST_FORWARD && !skipped()) paintClouds();
 
 // The camera, and ONLY the camera, as a pure function of q. Split out of
 // renderAt so the reveal schedule below can be built by WALKING the film's own
@@ -1984,37 +2097,15 @@ const PUFFS = [
 // without dragging the ink and the reveal, which depend on that schedule, round
 // in a circle with it.
 // ===== THE FLIGHT IS ONLY FLOWN WHEN IT IS THE PICTURE =====================
-// In video mode the first half of the film is a finished video, and the globe
-// underneath it is HIDDEN (see the `visibility` note where flightEl is chosen).
-// It was still being flown anyway — camera moved, trails inked, hero gradient
-// rewritten — thirty to a hundred and twenty times a second, drawing a picture
-// that was then thrown away. Measured in Chrome at a 2560 window, over five
-// seconds inside the video half:
-//
-//     total WebGL draw calls          1,286,326
-//     ...of which the HIDDEN globe    1,002,502   (78%)
-//     ...of which the sheet, at
-//        opacity 0 until the cloud      283,824   (22%)
-//
-// Every one of them invisible. `visibility: hidden` hides a canvas; it does not
-// stop WebGL drawing into it, and a jumpTo marks the map dirty whether anyone
-// can see it or not. Muting just the globe's share took the worst frame from
-// 125 ms to 25 ms and dropped video frames from 6 to 0 on a machine with
-// nothing else running — which is the whole judder, on hardware that had room
-// to spare. A 4K screen has none.
-//
-// So in video mode the globe becomes an INSTRUMENT rather than a picture. It is
-// still built, and it is still MEASURED — the reveal schedule walks this camera
-// at boot and asks the canvas how big the frame is — but from the moment the
-// film starts it is never moved, never re-inked, and never repainted. The
-// handoff it hands over to is not re-derived either: `data/intro-film.json`
-// records the ground the video's last frame shows and the trails it drew, so
-// the sheet always picks up in exactly the same place.
-//
-// The gate is safe INCLUDING during the boot walk, and that is worth checking
-// rather than assuming: the walk's flight half is already `LIVE_FLIGHT`-only
-// (see SCHED), and the sheet half projects against atlasMap, not the globe. So
-// nothing in video mode ever needs the globe to have moved.
+// In video mode the first half of the film is a finished video, and there is no
+// satellite map under it to fly. There used to be: hidden, and still moved,
+// inked and redrawn on every frame. Measured in Chrome at a 2560 window it was
+// 78% of the page's WebGL draw calls, every one invisible, and muting it took
+// the worst frame from 125 ms to 25 ms. It then sat built but idle, on the
+// belief that the reveal schedule had to measure it. It does not: the walk's
+// flight half is live-only (see SCHED), the sheet half projects against
+// atlasMap, and data/intro-film.json records where the video's last frame
+// stands and which trails it drew. So now it is not built (see `globe`).
 function cameraAt(q) {
     if (LIVE_FLIGHT) {
         if (q < S2) {
@@ -2085,7 +2176,10 @@ function makePens(map, n, layers) {
 // On the flight the trails are large on screen, so they get the same glow-and-
 // core treatment the static Angeles layers wear. On the sheet a casing would be
 // sub-pixel, so one stroke is honest.
-const gPens = makePens(globe, 10, [
+// The count has its own name because the cascade's pacing is worked out from it,
+// whether or not there is a flight here to hold the pens.
+const FLIGHT_PENS = 10;
+const gPens = globe && makePens(globe, FLIGHT_PENS, [
     { 'line-blur': ANF_W.glowBlur, 'line-width': ANF_W.glow },
     { 'line-blur': 0.3, 'line-width': ANF_W.case },
     { 'line-blur': 0.5, 'line-width': ANF_W.body }
@@ -2171,7 +2265,7 @@ const footIn = (map, pts, cx, cy, frac) => {
     return true;
 };
 const SCHED = (() => {
-    const gc = globe.getCanvas(), ac = atlasMap.getCanvas();
+    const ac = atlasMap.getCanvas(), gc = globe ? globe.getCanvas() : ac;
     const gx = gc.clientWidth / 2, gy = gc.clientHeight / 2;
     const ax = ac.clientWidth / 2, ay = ac.clientHeight / 2;
     const anfIn = new Array(anfCentroid.length).fill(null);
@@ -2196,7 +2290,7 @@ const SCHED = (() => {
     // be, which would make a gate depend on whether a trail happens to sit on a
     // peak or in a canyon. Waiting for the DEM instead would put ten seconds on
     // the boot and still give a worse answer.
-    const terrain = (typeof globe.getTerrain === 'function') ? globe.getTerrain() : null;
+    const terrain = (globe && typeof globe.getTerrain === 'function') ? globe.getTerrain() : null;
     if (terrain) globe.setTerrain(null);
     for (let i = 0; i <= N; i++) {
         const q = i / N;
@@ -2248,7 +2342,7 @@ const SCHED = (() => {
     // never ask for more pens than exist, because an unpenned trail does not
     // draw at all, it just appears. Above that floor the strokes spread to FILL
     // the window rather than bunching early and leaving it empty.
-    const A_MIN = DRAW_Q / (gPens.length * 0.8);
+    const A_MIN = DRAW_Q / (FLIGHT_PENS * 0.8);
     const A_GAP = Math.max(A_MIN, (SHROUD_IN - aFirstGate - DRAW_Q) / Math.max(1, anfRows.length));
     let ai = 0, aLast = -9;
     for (let i = 0; i <= N * 3; i++) {
@@ -2350,13 +2444,8 @@ const SCHED = (() => {
 })();
 const PRE_LIT = SCHED.preN;
 
-// The globe has now been MEASURED, which was its only remaining job in video
-// mode: SCHED walks its camera and asks its canvas how big the frame is. From
-// here it is never moved, never inked and never drawn, so it has no business
-// being a full-screen WebGL surface in the compositor's layer tree either.
-// `visibility: hidden` was deliberate earlier — it keeps the box, and the
-// schedule needed the box. The schedule is built now, so the box can go, and
-// eight megapixels of dead canvas leave every composite with it.
+// The live flight's box holds nothing in video mode, so it leaves the page's
+// layers altogether.
 if (!LIVE_FLIGHT) globeEl.style.display = 'none';
 const anfOrder = SCHED.anf;      // setAnfLit lights a prefix of this
 const natOrder = SCHED.nat;      // setNatLit lights a prefix of this
@@ -2594,22 +2683,59 @@ function renderAt(q) {
 // guessed at a corridor wider than the film used and nearly doubled the network.
 // This list is the film's own requests, in the film's own order — the same
 // bytes, moved earlier.
+//
+// AND THE SHEET'S HALF OF IT IS WORKED OUT, NOT WALKED (December 2026). Moving
+// the real map through the zoom made it download every tile it passed, at a
+// fixed pace: 2.5 s and some 320 requests on every opening, including the return
+// visits that never play the film. But the sheet is flat, north-up and a pure
+// function of its zoom, so which tiles it will want is arithmetic. This is the
+// arithmetic, in about a millisecond, off setAtlasView's own formula; the live
+// flight tilts and turns and is still walked, in collectFlightTiles.
+function sheetView(zoom) {
+    // how far through the sheet's own journey this zoom is — the centre drift is
+    // tied to the ZOOM, not to the clock, so the two can never disagree
+    const a = clamp01((atlasStart.zoom - zoom) / (atlasStart.zoom - atlasEnd.zoom));
+    const S = Math.pow(2, zoom - atlasEnd.zoom);
+    const hx = mx(atlasStart.center[0]), hy = my(atlasStart.center[1]);
+    const fx = mx(atlasEnd.center[0]),   fy = my(atlasEnd.center[1]);
+    return { x: hx + (fx - hx) * a / S, y: hy + (fy - hy) * a / S };
+}
+function listSheetTiles() {
+    // 8 px over the edge on every side: a level is at its widest BETWEEN two
+    // steps, and without this a whole row of tiles slipped through (measured: 9).
+    const w = atlasEl.clientWidth + 16, h = atlasEl.clientHeight + 16;
+    const between = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
+    const ZSTEP = 0.02;
+    for (let i = 0; ; i++) {
+        const zoom = Math.max(atlasStart.zoom - i * ZSTEP, atlasEnd.zoom);
+        const c = sheetView(zoom);
+        // MapLibre's own rule for a 256 px raster: one level up, rounded.
+        const z = Math.min(RELIEF_MAX, Math.round(zoom + 1)), n = Math.pow(2, z);
+        const px = 512 * Math.pow(2, zoom);            // the world's width on screen
+        const X0 = Math.floor(mx(US_BOUNDS[0]) * n), X1 = Math.floor(mx(US_BOUNDS[2]) * n);
+        const Y0 = Math.floor(my(US_BOUNDS[3]) * n), Y1 = Math.floor(my(US_BOUNDS[1]) * n);
+        const col = v => between(Math.floor(v * n), X0, X1);
+        const row = v => between(Math.floor(v * n), Y0, Y1);
+        for (let y = row(c.y - h / 2 / px); y <= row(c.y + h / 2 / px); y++)
+            for (let x = col(c.x - w / 2 / px); x <= col(c.x + w / 2 / px); x++) {
+                const url = RELIEF_TILE.replace('{z}', z).replace('{y}', y).replace('{x}', x);
+                if (!seenUrl.has(url)) { seenUrl.add(url); flightUrls.push(url); }
+            }
+        if (zoom <= atlasEnd.zoom) return;
+    }
+}
+// ?live=1 only: it really does drive both maps past every tile.
 async function collectFlightTiles() {
     collecting = true;
     // ---- the flight ----
     // Sampled in q, because the flight's camera turns and pitches as well as
-    // widening, and no single variable stands in for where it is looking. In
-    // video mode this fetches NOTHING (measured: the hidden globe requests not
-    // one tile), so it is skipped outright and the whole budget goes to the
-    // sheet, which is the only thing still live.
-    if (LIVE_FLIGHT) {
-        const N = 24;
-        for (let i = 0; i <= N; i++) {
-            renderAt(i / N * S2);
-            // two frames per step: jumpTo only marks the map dirty, and MapLibre
-            // decides what to load on ITS next render, not on the call
-            await new Promise(r => setTimeout(r, 32));
-        }
+    // widening, and no single variable stands in for where it is looking.
+    const N = 24;
+    for (let i = 0; i <= N; i++) {
+        renderAt(i / N * S2);
+        // two frames per step: jumpTo only marks the map dirty, and MapLibre
+        // decides what to load on ITS next render, not on the call
+        await new Promise(r => setTimeout(r, 32));
     }
     // ---- the sheet ----
     // Sampled in ZOOM, not in q, and that is the whole fix for the flicker Danny
@@ -2720,6 +2846,7 @@ function frame(now) {
 
 function land(animated) {
     running = false;
+    landedAt = performance.now();      // see the button: a double-click ends here
     vClockOn = false;
     if (!LIVE_FLIGHT) filmEl.pause();
     // Did this machine cope with the cut it was sent? The only honest way to
@@ -2796,8 +2923,6 @@ function run() {
     setTimeout(warmFlight, 1200);   // in video mode this is the sheet's tiles alone
 }
 
-// The one button, two jobs, and the same rule the old film had: only the button
-// skips, never a click on the map itself (Danny's call — no accidental skips).
 let arming = false;
 // Replay has to be able to do what the first load did. After a REPEAT visit the
 // film was deliberately never fetched — that is the whole saving — so pressing
@@ -2812,28 +2937,29 @@ async function replay() {
     arming = true;
     if (btn) btn.textContent = 'Skip';
     try {
-        const held = !LIVE_FLIGHT && filmEl.readyState >= 3 && filmPromise;
+        const held = !LIVE_FLIGHT && hasPicture() && filmPromise;
         if (!held) {
             showCover('Preparing the plate');
-            await Promise.race([loadFilm(), new Promise(r => setTimeout(r, 45000))]);
+            const film = loadFilm();
+            // a moment for the cover to be on screen before the clouds are painted
+            await new Promise(r => setTimeout(r, 60));
+            paintClouds();
+            await Promise.race([film, new Promise(r => setTimeout(r, 45000))]);
+            // Still no picture. Back to the finished sheet rather than an empty
+            // stage; the button goes on offering, and will ask again.
+            if (!hasPicture()) { finishInstantly(); liftCover(); return; }
             aim(1);
             await new Promise(r => setTimeout(r, 420));
             liftCover();
             await new Promise(r => setTimeout(r, 500));
         }
+        paintClouds();
         run();
     } finally { arming = false; }
 }
 
-if (btn) btn.addEventListener('click', () => {
-    if (!running) { replay(); return; }               // it reads "Replay"
-    cancelAnimationFrame(raf);
-    // First run, the nav's loading phrases are still going: one skip lands the
-    // whole page at once, film and nav together. A replay is the film alone.
-    if (Intro && !Intro.skipped) Intro.skip();
-    else land();
-});
 const seek = q => {
+    if (q < 1) paintClouds();          // a parked frame may be inside the cloud
     cancelAnimationFrame(raf); running = false; renderAt(clamp01(q));
     // Seeking to the very end is standing on the landed sheet, so the plates
     // belong there — laid, not animated, because nothing led up to it.
@@ -2850,6 +2976,7 @@ const DBG = { S2, S4, D, Z_OFFSET, Z_SPAN, PRE_LIT, HANDOFF_Z, PITCH0, SWEEP,
 // `warm` / `quiet` / `settle` / `dress` and nothing else — the renderer must
 // never own a copy of the choreography, or the video and the live map would
 // drift apart the first time a beat is retuned.
+const globeQuiet = () => !globe || (globe.loaded() && globe.areTilesLoaded());
 const API = {
     // the whole film's tiles into the browser cache, awaitable
     warm: () => warmFlight(),
@@ -2858,7 +2985,7 @@ const API = {
     // on a virtual clock that is frozen between frames, and a frozen clock
     // means no requestAnimationFrame — so anything that waits for a frame in
     // order to answer simply never answers.
-    quiet: () => globe.loaded() && globe.areTilesLoaded() &&
+    quiet: () => globeQuiet() &&
                  atlasMap.loaded() && atlasMap.areTilesLoaded(),
     // The same question asked the patient way, for the real-time fallback:
     // both maps quiet and two frames actually presented, because `loaded()`
@@ -2867,7 +2994,7 @@ const API = {
     settle: maxMs => new Promise(res => {
         const t0 = performance.now();
         const check = () => {
-            const quiet = globe.loaded() && globe.areTilesLoaded() &&
+            const quiet = globeQuiet() &&
                           atlasMap.loaded() && atlasMap.areTilesLoaded();
             if (quiet || performance.now() - t0 > maxMs)
                 requestAnimationFrame(() => requestAnimationFrame(() => res(quiet)));
@@ -2898,45 +3025,60 @@ const API = {
 PUBLISH(API);
 
 
-// Note down the whole flight's tiles first (invisible — the boot sheet is
-// opaque), THEN let the opening shot settle. This order matters: the sweep ends
-// back at q=0, so the wait below is waiting for exactly the frame about to be
-// shown.
-// The flight's tiles only exist to be flown through live. In video mode the
-// only live surface left is the Atlas sheet, and it is warmed by the same sweep.
-phase(0.22, 0.42, 11000);     // the tile sweep, which reports nothing
-await collectFlightTiles();
-
-// ---- THE WHOLE FILM, not `canplaythrough` --------------------------------
-// See loadFilm(): fetched in full rather than streamed, because Chrome will not
-// finish downloading a paused video and `canplaythrough` is only its optimistic
-// guess. A repeat visit skips this entirely and never spends the bytes; the
-// Replay button calls loadFilm() itself if it finds nothing loaded.
-// The film itself. Its read loop reports honestly and will normally outrun
-// this creep by a long way; the creep is only here so a stalled download still
-// looks like a page that is working rather than one that has died.
-phase(0.42, 0.86, 26000);
-if (!FAST_FORWARD) await Promise.race([loadFilm(), new Promise(r => setTimeout(r, 45000))]);
+// The list of tiles the pull-back will want, for warmFlight(). Made on a repeat
+// visit too, although nothing plays: Replay is one press away and needs it.
+if (LIVE_FLIGHT) {
+    phase(0.22, 0.42, 11000);      // the tile sweep, which reports nothing
+    await collectFlightTiles();
+} else {
+    listSheetTiles();
+}
 
 // Give the first shot's imagery and terrain a moment to land before opening,
 // so the film never starts on grey tiles. This wait can be several seconds and
 // reports NOTHING — it is where the ring used to sit motionless at 96% for 8
 // seconds (measured), which is exactly the stall Danny saw. So it gets a creep
-// of its own rather than a number that arrives and then waits.
-phase(0.90, 0.995, 3500);
-await new Promise(res => {
-    let done = false;
-    const go = () => { if (!done) { done = true; res(); } };
+// of its own (SETTLING) rather than a number that arrives and then waits.
+const SETTLING = [0.90, 0.995, 3500];
+const settled = () => new Promise(res => {
     // ASK FIRST, then listen. `once('idle')` only fires on the NEXT settle, and
     // by this point the map has usually settled already — so the film sat here
     // for the full nine-second timeout on every single load (measured: 9s of a
-    // 13s boot). And it must be the map that will actually be SEEN: in video
-    // mode the globe is hidden and requests nothing, so waiting on it was
-    // waiting on a surface nobody was going to look at.
+    // 13s boot). And it must be the map that will actually be SEEN first.
     const m = LIVE_FLIGHT ? globe : atlasMap;
-    if (m.loaded() && m.areTilesLoaded()) go();
-    else { m.once('idle', go); setTimeout(go, 9000); }
+    if (m.loaded() && m.areTilesLoaded()) res();
+    else { m.once('idle', res); setTimeout(res, 9000); }
 });
+
+if (!FAST_FORWARD && !skipped()) {
+    // Stand on the film's first frame, so what settles is what is about to show.
+    // Its nine seconds start NOW, alongside the download and not after it, so a
+    // tile server that never answers costs no more than it must.
+    if (!LIVE_FLIGHT) renderAt(0);
+    const firstShot = settled();
+    // ---- THE WHOLE FILM, not `canplaythrough` ----------------------------
+    // See loadFilm(): fetched in full rather than streamed, because Chrome will
+    // not finish downloading a paused video and `canplaythrough` is only its
+    // optimistic guess. It has been on its way since its address was known. A
+    // repeat visit skips this entirely and never spends the bytes; the Replay
+    // button calls loadFilm() itself if it finds nothing loaded.
+    // Its read loop reports honestly and will normally outrun this creep by a
+    // long way; the creep is only here so a stalled download still looks like a
+    // page that is working rather than one that has died.
+    phase(LIVE_FLIGHT ? 0.42 : 0.22, 0.86, 26000);
+    await Promise.race([loadFilm(), skipSignal, new Promise(r => setTimeout(r, 45000))]);
+    phase(...SETTLING);
+    await Promise.race([firstShot, skipSignal]);
+}
+// Is anyone going to watch? Not on a repeat visit, not after a skip, and not if
+// the film never came: the finished sheet is a homepage, an empty stage is not.
+// (The cutting room has no landing to fall back on, and always runs.)
+const STRAIGHT_TO_LANDING = FAST_FORWARD || skipped() || (!!Intro && !hasPicture());
+if (STRAIGHT_TO_LANDING) {
+    setAtlasView(atlasEnd.zoom);       // where the cover is about to lift
+    phase(...SETTLING);
+    await settled();
+}
 stopCreep();
 aim(1);
 
@@ -2955,8 +3097,8 @@ aim(1);
 const parked = new URLSearchParams(location.search).get('q')
             ?? new URLSearchParams(location.search).get('p');
 
-// Straight to the finished sheet, with nothing animating: a repeat visit this
-// session, or a visitor whose system asks for reduced motion. index.html sets
+// Straight to the finished sheet, with nothing animating: a skip, a repeat visit
+// this session, or a visitor whose system asks for reduced motion. index.html sets
 // that class before first paint, precisely so this decision costs no flicker.
 function finishInstantly() {
     cancelAnimationFrame(raf);
@@ -2966,10 +3108,11 @@ function finishInstantly() {
     land(false);
 }
 
+booted = true;                         // from here a skip can land the film itself
 if (parked !== null) {
     seek(+parked);
     liftCover();
-} else if (FAST_FORWARD) {
+} else if (STRAIGHT_TO_LANDING || skipped()) {
     // Land FIRST, lift the cover second, and that order is the whole fix for
     // "coming back to the home page shows frames from the animation then gets
     // to the final live map frame". It was not landing late — it was landing
@@ -2979,12 +3122,10 @@ if (parked !== null) {
     finishInstantly();
     liftCover();
 } else if (Intro) {
-    // A skip from anywhere — the button, Escape, the nav — lands the film too.
-    Intro.onSkip(finishInstantly);
     // The cover lifts onto the film's own first frame, then a beat, then it
     // moves — so the opening is a held shot rather than a cut into motion.
     liftCover();
-    if (!Intro.skipped) Intro.schedule(run, 900);
+    Intro.schedule(run, 900);
 } else {
     liftCover();
     run();          // the cutting room, which has no intro to coordinate with

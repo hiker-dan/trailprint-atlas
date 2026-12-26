@@ -34,7 +34,7 @@
     <link rel="stylesheet" href="styles/threads.css?v=cc01e47c"/>
     <link rel="stylesheet" href="styles/observatory.css?v=04a8c2c0"/>
     <link rel="stylesheet" href="styles/records.css?v=bac72450"/>
-    <link rel="stylesheet" href="styles/home.css?v=4793462e"/>
+    <link rel="stylesheet" href="styles/home.css?v=5b92ab9b"/>
     <link rel="stylesheet" href="styles/keymap.css?v=9b68c22d"/>
 </head>
 <body>
@@ -45,7 +45,11 @@
       // system asks for reduced motion) skip the hero film — the page loads
       // straight into its finished state, nav and all. So does anyone coming
       // back to a place further down the page, film finished or not.
-      if (sessionStorage.getItem('introShown') || AtlasReturn.returning ||
+      // The read is guarded because a browser told to refuse all site storage
+      // throws on it, and the two checks beside it must still get their say.
+      let introShown = null;
+      try { introShown = sessionStorage.getItem('introShown'); } catch (e) { /* storage refused */ }
+      if (introShown || AtlasReturn.returning ||
           (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches)) {
         document.documentElement.classList.add('intro-fast-forward');
       }
@@ -457,23 +461,17 @@
          in the Atlas is Leaflet (hike.html, trip.html, the crew Service Record)
          and this is one more of them. The film remains MapLibre and is
          unchanged. Two map libraries on one page is a real payload cost, paid
-         knowingly: Leaflet is ~43 KB gzipped against MapLibre's ~230 KB, it
-         loads after the film's own scripts, and it draws below the fold. -->
+         knowingly: Leaflet is ~43 KB gzipped against MapLibre's ~230 KB. The
+         small one loads first, so the plates never queue behind the film. -->
 
    <!-- Shared Atlas config + data layer (must load before other Atlas scripts) -->
    <script src="scripts/config.js?v=bcb84736"></script>
    <script src="scripts/atlas-data.js?v=a836543f"></script>
 
    <!-- Homepage logic (extracted in Phase 1.4) -->
-   <script src="scripts/home.js?v=650b68ad"></script>
+   <script src="scripts/home.js?v=ad452e25"></script>
 
-   <!-- The opening film. MapLibre GL renders both of its maps; home.js must go
-        first because the film coordinates its skip through AtlasIntro. -->
-   <script src="https://unpkg.com/maplibre-gl@5.6.1/dist/maplibre-gl.js"></script>
-   <script src="scripts/intro-film.js?v=3b4b0a75"></script>
-
-   <!-- The Key Map: the volume's left leaf. Loads after the film's scripts so
-        the film owns the network for its own first seconds, and publishes
+   <!-- The Key Map: the volume's left leaf. Publishes
         window.AtlasKeyMap — the ONE way the front matter talks to the land.
         No other script on this page may reference Leaflet. -->
    <script src="assets/vendor/leaflet-1.9.4/leaflet.js"></script>
@@ -487,6 +485,16 @@
 
    <!-- The Record Books: the closing guideposts (home redesign, July 2026) -->
    <script src="scripts/records.js?v=0a59c293"></script>
+
+   <!-- The opening film, LAST of the page's own sections (December 2026). It
+        used to go first "to own the network", and measured, it gained nothing
+        by it while every plate above waited in line behind MapLibre's 244 KB.
+        home.js must still come before it: the film coordinates its skip
+        through AtlasIntro. The integrity hash belongs to 5.6.1 alone, so a new
+        version needs a new one or the browser will refuse the file. -->
+   <script src="https://unpkg.com/maplibre-gl@5.6.1/dist/maplibre-gl.js"
+           integrity="sha384-/L1njH4bbgNt9Uk3HwJ272N9fxJzRBQCxhtwGkZiqgl+Nxpq2ETUNZhNMNV1RgyW" crossorigin=""></script>
+   <script src="scripts/intro-film.js?v=1c6f54a5"></script>
 
    <!-- Shared script to update the 'Latest Hike' nav link -->
    <script src="scripts/nav-updater.js?v=358df106"></script>

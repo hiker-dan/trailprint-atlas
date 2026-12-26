@@ -106,6 +106,7 @@ h1 {
 /* If the film cannot start at all, the hero is still a hero: parchment, the
    title, and the page carrying on below it. */
 .hero-film.film-failed { background: var(--paper-mid); }
+.hero-film.film-failed .if-load,
 .hero-film.film-failed .if-map,
 .hero-film.film-failed .if-video { display: none; }
 
@@ -302,6 +303,10 @@ h1 {
     color: var(--evergreen); cursor: pointer; font-family: var(--font-body);
     transition: background-color 0.2s ease, transform 0.2s ease; }
 .film-btn:hover { background: var(--paper-card); transform: translateY(-1px); }
+/* While the film is still loading for its FIRST showing, Skip stands above the
+   loading cover (z 800), or the wait has no visible way out. Only then: behind a
+   Replay's cover the button has nothing to skip yet. */
+.hero-film.is-arriving .film-btn { z-index: 801; }
 
 /* =============================================================================
    PLATE I — THE ABSTRACT (the Odometer, re-set as the volume's title page)

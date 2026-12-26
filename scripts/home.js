@@ -46,7 +46,9 @@ const AtlasIntro = {
         this.skipped = true;
         this.timeouts.forEach(clearTimeout);
         document.documentElement.classList.add('intro-fast-forward');
-        sessionStorage.setItem('introShown', 'true');
+        // Guarded: a browser that refuses site storage throws here, and
+        // everything below this line is what actually lands the page.
+        try { sessionStorage.setItem('introShown', 'true'); } catch (e) { /* storage refused */ }
         this.finishers.forEach(fn => {
             try { fn(); } catch (e) { console.error('intro skip finisher failed:', e); }
         });
@@ -183,6 +185,7 @@ const STRIP_DIGITS = 20;
     loadingText.textContent = allPhrases[0];
     const PHRASE_MS = 5200;
     const cycle = () => {
+        if (AtlasIntro._landed) return;           // nobody can see them any more
         loadingText.style.opacity = 0;
         setTimeout(() => {
             phrase = (phrase + 1) % allPhrases.length;

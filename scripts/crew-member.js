@@ -48,12 +48,18 @@ document.addEventListener('DOMContentLoaded', async () => {
 
     let allHikes, portraits, geometries;
     try {
-        allHikes = await fetchHikes();
-        portraits = await fetchCrewPortraits();
-        geometries = await fetchTrailGeometries();
+        // the trails fail on their own: without them the record still has its
+        // dates, its ledger and its dots, so one lost file must not wipe it
+        [allHikes, portraits, geometries] = await Promise.all([
+            fetchHikes(),
+            fetchCrewPortraits(),
+            fetchTrailGeometries().catch(err => {
+                console.error('Could not load the trail lines:', err);
+                return {};
+            })
+        ]);
     } catch (err) {
         console.error('Could not load the Atlas records:', err);
-        geometries = geometries || {};
     }
 
     const shared = (allHikes && name)

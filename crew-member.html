@@ -23,8 +23,13 @@
     <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
      integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY="
      crossorigin=""/>
-    <link rel="stylesheet" href="styles/base.css?v=e975bdda"/>
-    <link rel="stylesheet" href="styles/crew.css?v=4a695133"/>
+    <link rel="stylesheet" href="styles/base.css?v=3c15ee18"/>
+    <link rel="stylesheet" href="styles/crew.css?v=c24e5703"/>
+    <!-- Asked for at once, side by side, instead of one after another once the
+         scripts have run. Each address must match its fetch exactly. -->
+    <link rel="preload" href="data/hikes.json" as="fetch" crossorigin>
+    <link rel="preload" href="data/crew.json" as="fetch" crossorigin>
+    <link rel="preload" href="data/trails.geojson" as="fetch" crossorigin>
 </head>
 <body>
     <!-- Shared nav: structure injected by scripts/nav.js (one copy for all pages) -->
@@ -35,11 +40,15 @@
          person's entry. Left leaf is the record, right leaf is the country
          walked together. The enlarged lane on the left is not decoration:
          it is the INDEX to the plates on the right, and the two are wired
-         to each other in both directions. -->
-    <div class="crew-book crew-record">
+         to each other in both directions.
+         It arrives SHUT: `pre-turn`, the scrim and the turning leaf are in the
+         page itself, so the first thing painted is paper. Every way out of the
+         script must call bookOpen(), or the book never opens. -->
+    <div class="crew-book crew-record pre-turn">
 
         <!-- the record -->
         <div class="leaf l">
+            <div class="leaf-scrim"></div>
             <div class="inner">
                 <div class="rk">
                     <span id="sig-no">Signature</span>
@@ -90,6 +99,7 @@
 
         <!-- the plates -->
         <div class="leaf r">
+            <div class="page-turn"></div>
             <div class="inner">
                 <div class="rec-head">
                     <span class="t">The country walked together</span>
@@ -109,15 +119,17 @@
         </div>
     </div>
 
-    <!-- Leaflet JS -->
-    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
+    <!-- Leaflet JS. Deferred so that a slow or missing copy cannot hold up
+         crew-book.js, whose failsafe is what opens the book without it. It still
+         runs before DOMContentLoaded, which is when crew-member.js draws. -->
+    <script defer src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
     <!-- Shared Atlas config + data layer (must load before other Atlas scripts) -->
     <script src="scripts/config.js?v=bcb84736"></script>
     <script src="scripts/atlas-data.js?v=e49a9882"></script>
     <!-- The page turn: the gesture shared with crew.html -->
-    <script src="scripts/crew-book.js?v=c577a9f9"></script>
+    <script src="scripts/crew-book.js?v=45234144"></script>
     <!-- This page's script -->
-    <script src="scripts/crew-member.js?v=2b34f4f3"></script>
+    <script src="scripts/crew-member.js?v=19974ddb"></script>
     <!-- Shared script: active-page highlight (+ the credits slideshow) -->
     <script src="scripts/nav-updater.js?v=358df106"></script>
 </body>

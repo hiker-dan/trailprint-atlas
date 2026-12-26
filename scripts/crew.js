@@ -29,8 +29,7 @@ document.addEventListener('DOMContentLoaded', async () => {
 
     let allHikes, portraits;
     try {
-        allHikes = await fetchHikes();
-        portraits = await fetchCrewPortraits();
+        [allHikes, portraits] = await Promise.all([fetchHikes(), fetchCrewPortraits()]);
     } catch (err) {
         console.error('Could not load hike data:', err);
         document.getElementById('crew-roll').innerHTML =
@@ -39,6 +38,7 @@ document.addEventListener('DOMContentLoaded', async () => {
                 <h2 class="tl-title">The register could not be opened</h2>
                 <p class="tl-msg">The Atlas's own records did not load. A reload usually settles it.</p>
              </div>`;
+        bookOpen();
         return;
     }
 

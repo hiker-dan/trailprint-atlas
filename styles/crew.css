@@ -812,6 +812,13 @@ body {
 .crew-book.turn-open .leaf-scrim { opacity: 0; }
 .crew-book.pre-turn .leaf-scrim { opacity: 1; transition: none; }
 .crew-book.pre-turn .page-turn { opacity: 1; transform: rotateY(0deg); }
+/* nothing under the paper is readable, focusable or seen to move until it lifts */
+.crew-book.pre-turn .inner { visibility: hidden; }
+/* with scripts switched off nothing would ever open the book */
+@media (scripting: none) {
+    .crew-book.pre-turn .page-turn, .crew-book.pre-turn .leaf-scrim { display: none; }
+    .crew-book.pre-turn .inner { visibility: visible; }
+}
 
 @media (prefers-reduced-motion: reduce) {
     .page-turn, .leaf-scrim { display: none; }

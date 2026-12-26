@@ -285,7 +285,13 @@ nav#top-bar-container a:hover {
 .atlas-door.is-wide:hover::before { background: #cfc7ae; box-shadow: 0 13px 0 #cfc7ae; }
 .atlas-door.is-wide .ad-glyph { width: 22px; height: 22px; }
 .atlas-door.is-wide .ad-chev { width: 17px; height: 17px; }
-.atlas-door.is-wide:hover { transform: translateY(-2px); box-shadow: 0 10px 26px rgba(20, 15, 5, 0.3); }
+/* The ground is restated because `.is-wide` sets its own cream, and at equal
+   weight the later rule wins: the lettering turned cream for a green door that
+   never came, and the words vanished under the pointer. */
+.atlas-door.is-wide:hover {
+    background: #24401f;
+    transform: translateY(-2px); box-shadow: 0 10px 26px rgba(20, 15, 5, 0.3);
+}
 .ad-copy { display: flex; flex-direction: column; gap: 2px; text-align: left; flex: 1 1 auto; min-width: 0; }
 .ad-main { font-size: 11px; letter-spacing: 0.2em; }
 /* the sub-line is the written voice, not the routed one, and must not invert

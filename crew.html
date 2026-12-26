@@ -19,8 +19,12 @@
     <meta name="twitter:card" content="summary_large_image">
     <meta name="twitter:title" content="Trail Crew — The Trailprint Atlas">
     <meta name="twitter:description" content="The Muster Roll — everyone who has shared the trail, in the order they first signed.">
-    <link rel="stylesheet" href="styles/base.css?v=e975bdda"/>
-    <link rel="stylesheet" href="styles/crew.css?v=4a695133"/>
+    <link rel="stylesheet" href="styles/base.css?v=3c15ee18"/>
+    <link rel="stylesheet" href="styles/crew.css?v=c24e5703"/>
+    <!-- Asked for at once, side by side, instead of one after another once the
+         scripts have run. Each address must match its fetch exactly. -->
+    <link rel="preload" href="data/hikes.json" as="fetch" crossorigin>
+    <link rel="preload" href="data/crew.json" as="fetch" crossorigin>
 </head>
 <body>
     <!-- Shared nav: structure injected by scripts/nav.js (one copy for all pages) -->
@@ -30,11 +34,15 @@
     <!-- THE MUSTER ROLL — a muster roll IS a register: a bound book listing
          everyone present, with the date each one signed and the seasons they
          served. Left leaf is the cover, right leaf is the roll. A person is
-         not a separate page; they are a page IN it, reached by turning. -->
-    <div class="crew-book crew-roll">
+         not a separate page; they are a page IN it, reached by turning.
+         It arrives SHUT: `pre-turn`, the scrim and the turning leaf are in the
+         page itself, so the first thing painted is paper. Every way out of the
+         script must call bookOpen(), or the book never opens. -->
+    <div class="crew-book crew-roll pre-turn">
 
         <!-- the front cover -->
         <div class="leaf l">
+            <div class="leaf-scrim"></div>
             <div class="inner">
                 <div class="bk-kick">The Trailprint Atlas &middot; Vol. I</div>
                 <h1 class="bk-title">The Muster<br>Roll</h1>
@@ -59,6 +67,7 @@
 
         <!-- the roll -->
         <div class="leaf r">
+            <div class="page-turn"></div>
             <div class="inner">
                 <div class="r-head">
                     <span class="t">The Register of Company</span>
@@ -77,9 +86,9 @@
     <script src="scripts/config.js?v=bcb84736"></script>
     <script src="scripts/atlas-data.js?v=e49a9882"></script>
     <!-- The page turn: the gesture shared with crew-member.html -->
-    <script src="scripts/crew-book.js?v=c577a9f9"></script>
+    <script src="scripts/crew-book.js?v=45234144"></script>
     <!-- This page's script -->
-    <script src="scripts/crew.js?v=4970f161"></script>
+    <script src="scripts/crew.js?v=37c1fedd"></script>
     <!-- Shared script: active-page highlight (+ the credits slideshow) -->
     <script src="scripts/nav-updater.js?v=358df106"></script>
 </body>

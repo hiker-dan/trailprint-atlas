@@ -20,37 +20,23 @@
 const BOOK_STILL = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 /**
- * Lays the turning leaf across the right-hand page and the scrim across the
- * left, so a page can be arrived at already covered. Called by both halves.
- * @returns {HTMLElement|null} the .crew-book element, or null if absent
- */
-function bookDressStage() {
-    const book = document.querySelector('.crew-book');
-    if (!book || BOOK_STILL) return book;
-    const right = book.querySelector('.leaf.r');
-    const left = book.querySelector('.leaf.l');
-    if (!right || !left) return book;
-    if (!right.querySelector('.page-turn')) {
-        const turn = document.createElement('div');
-        turn.className = 'page-turn';
-        right.appendChild(turn);
-    }
-    if (!left.querySelector('.leaf-scrim')) {
-        const scrim = document.createElement('div');
-        scrim.className = 'leaf-scrim';
-        left.appendChild(scrim);
-    }
-    return book;
-}
-
-/**
  * Arriving: the leaf is already flat across the page, and swings open.
  * Runs on every load of both crew pages — reaching Trail Crew from the nav
  * reads as opening the book, which is exactly what it is.
+ *
+ * The paper is in the HTML, shut (`pre-turn`), not made here. It used to be
+ * made here, after all the data had landed, so every arrival showed a
+ * half-empty book, then paper dropping over it, then the turn.
+ *
+ * Call it from EVERY way out of a page's script, failures included: nothing
+ * else opens the book. Calling it on an open book does nothing, so data that
+ * lands after the failsafe below cannot slam it shut again.
  */
 function bookOpen() {
-    const book = bookDressStage();
-    if (!book || BOOK_STILL) return;
+    const book = document.querySelector('.crew-book');
+    if (!book || book.classList.contains('turn-open')) return;
+    // still, but never left shut: `pre-turn` also hides what is written
+    if (BOOK_STILL) { book.classList.remove('pre-turn'); return; }
     // paint one frame with the leaf shut, so the animation has somewhere to
     // start from and the page beneath is never briefly visible
     book.classList.add('pre-turn');
@@ -60,6 +46,13 @@ function bookOpen() {
     }));
 }
 
+/* THE FAILSAFE. If a page's script dies before it reaches bookOpen() — the map
+   library never arriving is the likely one — the book opens anyway, on
+   whatever was written, rather than staying shut for good. */
+setTimeout(() => {
+    if (document.querySelector('.crew-book.pre-turn')) bookOpen();
+}, 4000);
+
 /**
  * Leaving: the leaf swings shut, and the new page is loaded behind it.
  * Navigation fires just before the leaf lands so the arriving document is
@@ -67,7 +60,7 @@ function bookOpen() {
  * @param {string} href - where the turn leads
  */
 function bookTurnTo(href) {
-    const book = bookDressStage();
+    const book = document.querySelector('.crew-book');
     if (!book || BOOK_STILL) { window.location.href = href; return; }
     book.classList.remove('turn-open');
     book.classList.add('turn-shut');
@@ -101,7 +94,7 @@ function bookWireTurns(root = document) {
  * it was, so a page left by bookTurnTo() returns with the paper still lying
  * shut across both leaves, and nothing on it re-runs to lift it: Back used to
  * land on two sheets of blank paper. `persisted` is true only for a thawed
- * page; an ordinary load has already called bookOpen() for itself.
+ * page; an ordinary load calls bookOpen() for itself.
  *
  * It lives at the top level so each page of the volume hears it exactly once.
  * To test it the browser's freeze must be ON, and Playwright turns it off by
@@ -110,7 +103,9 @@ function bookWireTurns(root = document) {
 window.addEventListener('pageshow', (e) => {
     if (!e.persisted) return;
     const book = document.querySelector('.crew-book');
-    if (!book || !book.classList.contains('turn-shut')) return;
-    book.classList.remove('turn-shut');
-    bookOpen();
+    if (!book) return;
+    // straight from shut to open, not through bookOpen(): the paper is already
+    // down, and `pre-turn` hides what is written, which would drop a keyboard
+    // reader's place on the photograph or door they left by
+    book.classList.replace('turn-shut', 'turn-open');
 });

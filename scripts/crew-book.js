@@ -95,3 +95,22 @@ function bookWireTurns(root = document) {
         });
     });
 }
+
+/**
+ * Coming BACK. A browser freezes a page as it is left and thaws it exactly as
+ * it was, so a page left by bookTurnTo() returns with the paper still lying
+ * shut across both leaves, and nothing on it re-runs to lift it: Back used to
+ * land on two sheets of blank paper. `persisted` is true only for a thawed
+ * page; an ordinary load has already called bookOpen() for itself.
+ *
+ * It lives at the top level so each page of the volume hears it exactly once.
+ * To test it the browser's freeze must be ON, and Playwright turns it off by
+ * default (ignore_default_args=['--disable-back-forward-cache']).
+ */
+window.addEventListener('pageshow', (e) => {
+    if (!e.persisted) return;
+    const book = document.querySelector('.crew-book');
+    if (!book || !book.classList.contains('turn-shut')) return;
+    book.classList.remove('turn-shut');
+    bookOpen();
+});

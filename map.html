@@ -26,6 +26,12 @@
     <link rel="stylesheet" href="assets/vendor/leaflet-1.9.4/leaflet.css"/>
     <link rel="stylesheet" href="styles/base.css?v=3c15ee18"/>
     <link rel="stylesheet" href="styles/map.css?v=f8dab9ee"/>
+    <!-- Asked for at once, while the scripts are still arriving, instead of after
+         the last one has run. Each address must match its fetch exactly or the
+         file downloads twice, and these stay BELOW the stylesheets, which must
+         never have to share the line with them. -->
+    <link rel="preload" href="data/hikes.json" as="fetch" crossorigin>
+    <link rel="preload" href="data/trails.geojson" as="fetch" crossorigin>
 </head>
 <body>
     <!-- Shared nav: structure injected by scripts/nav.js (one copy for all pages) -->

@@ -55,28 +55,31 @@
         AtlasKeyMap.light(hs.map(h => h.trail_id), label, place);
     };
 
-    Promise.all([
-        fetchHikes(),
-        fetch('assets/blank-us-map.svg').then(r => r.text()),
-        // National silhouettes for the countries walked outside the US, built by
-        // tools/build-countries.py. Never fatal: a missing file just means the
-        // country tiles fall back to their pennant.
-        fetch('assets/countries.json').then(r => r.ok ? r.json() : {}).catch(() => ({})),
-        /* The Specimen Sheets press the real GPS traces, so this plate needs the
-           geometry — the same cached, shared fetch map.html and the crew Service
-           Record use, not a second copy. Neither this nor the almanac is fatal:
-           without geometry a sheet simply has no specimens on it, and without
-           the almanac the vitals band drops its temperature cell. */
+    /* Each panel waits only for its OWN files. They used to wait for all five
+       together, so one silent file emptied three plates down to their headings.
+       hikes.json is the only one a panel cannot do without; the rest have a
+       stand-in, and one panel failing never takes its neighbours along. */
+    const panel = (build, ...files) => Promise.all([fetchHikes(), ...files])
+        .then(got => build(...got))
+        .catch(err => console.error('An Observatory panel could not be drawn:', err));
+    const json = url => fetch(url).then(r => (r.ok ? r.json() : {}));
+
+    panel(buildEffortField);
+    // Without the US drawing, or the national silhouettes built by
+    // tools/build-countries.py, a tile falls back to its pennant.
+    panel(buildTerritories,
+        orElse(fetch('assets/blank-us-map.svg').then(r => (r.ok ? r.text() : '')), ''),
+        orElse(json('assets/countries.json'), {}));
+    panel(buildAscents);
+    panel(buildCadence);
+    panel(buildNetwork);
+    /* The Specimen Sheets press the real GPS traces: the same cached, shared
+       fetch map.html and the crew Service Record use, not a second copy.
+       Without geometry a sheet simply has no specimens on it, and without the
+       almanac the vitals band drops its temperature cell. */
+    panel(buildSpecimens,
         fetchTrailGeometries().catch(() => ({})),
-        fetch('data/almanac.json').then(r => r.ok ? r.json() : {}).catch(() => ({}))
-    ]).then(([hikes, usSvgText, countryShapes, geoms, almanac]) => {
-        buildEffortField(hikes);
-        buildTerritories(hikes, usSvgText, countryShapes);
-        buildAscents(hikes);
-        buildCadence(hikes);
-        buildNetwork(hikes);
-        buildSpecimens(hikes, geoms, almanac);
-    });
+        orElse(json('data/almanac.json'), {}));
 
     // Blend two hex colours — the atmospheric-haze workhorse for the panorama.
     const mix = (a, b, t) => {
@@ -296,7 +299,7 @@
         const summits = hikes.filter(h => h.summit_trail && h.summit_elevation && h.gpx_file)
             .filter(h => !seen.has(h.trail_name) && seen.add(h.trail_name));
 
-        fetch('data/elevations.json').then(r => r.json()).then(profiles => {
+        orElse(json('data/elevations.json'), {}).then(profiles => {
             const list = summits
                 .map(h => { const prof = profiles[h.trail_id]; return prof && prof.length >= 20 ? { h, prof, peak: Math.max(...prof) } : null; })
                 .filter(Boolean)

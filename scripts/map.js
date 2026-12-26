@@ -346,7 +346,9 @@ const activeFilters = {
     search: ''
 };
 
-Promise.all([fetchHikes(), fetchTrailGeometries()])
+// The trail lines are a detail here: without them every outing still stands at
+// its trailhead, so losing them must not empty the land.
+Promise.all([fetchHikes(), fetchTrailGeometries().catch(() => ({}))])
     .then(([data, trailGeometries]) => {
         allHikesData = Object.values(groupByTrail(data));
         allTrailGeometries = trailGeometries;
@@ -422,7 +424,23 @@ Promise.all([fetchHikes(), fetchTrailGeometries()])
             if (!sheetHikeId && fullBounds) map.fitBounds(fullBounds, { ...ATLAS_FRAME, animate: false });
         }
     })
-    .catch(error => console.error('Error loading map data:', error));
+    .catch(error => {
+        console.error('Error loading map data:', error);
+        showMapLost();
+    });
+
+/** The records never came: say so, and put away the controls that would
+ *  otherwise offer an expedition of 0 chapters. */
+function showMapLost() {
+    const shell = document.querySelector('.map-shell');
+    if (!shell || shell.classList.contains('is-lost')) return;
+    shell.classList.add('is-lost');
+    const card = document.createElement('div');
+    card.className = 'ui-card map-lost';
+    card.setAttribute('role', 'status');
+    card.innerHTML = `<h2>The map could not be opened</h2><p>${RECORDS_LOST}</p>`;
+    shell.appendChild(card);
+}
 
 /**
  * Trailheads too close together on screen would stack their stamps; fan them
@@ -1048,13 +1066,13 @@ const sheetBodyEl = document.getElementById('ms-sheet');
 let sheetHikeId = null;          // trail_id of the hike the sheet is showing
 let sheetCameraBefore = null;    // where the land stood before the first raise
 let sheetWalker = null;          // the acetate's marker on the land
-let elevProfiles = null;         // data/elevations.json, fetched on first raise
+let elevProfiles = null;         // data/elevations.json, asked for on first raise
 
 async function ensureElevations() {
     if (!elevProfiles) {
-        elevProfiles = await fetch('data/elevations.json').then(r => r.json()).catch(() => ({}));
+        elevProfiles = fetch('data/elevations.json').then(r => (r.ok ? r.json() : {}));
     }
-    return elevProfiles;
+    return orElse(elevProfiles, {});
 }
 
 /** The camera's frame while a sheet is up: the trail owns the left strip. */

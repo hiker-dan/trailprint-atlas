@@ -151,10 +151,9 @@ document.addEventListener('DOMContentLoaded', async () => {
     function bakedAlmanac(trailId) {
         if (!almanacPromise) {
             almanacPromise = fetch('data/almanac.json')
-                .then(r => (r.ok ? r.json() : {}))
-                .catch(() => ({}));
+                .then(r => (r.ok ? r.json() : {}));
         }
-        return almanacPromise.then(all => all[trailId] || null);
+        return orElse(almanacPromise, {}).then(all => all[trailId] || null);
     }
 
     /**
@@ -824,10 +823,9 @@ document.addEventListener('DOMContentLoaded', async () => {
     function groundProfile(trailId) {
         if (!elevationsPromise) {
             elevationsPromise = fetch('data/elevations.json')
-                .then(r => (r.ok ? r.json() : {}))
-                .catch(() => ({}));
+                .then(r => (r.ok ? r.json() : {}));
         }
-        return elevationsPromise.then(all => {
+        return orElse(elevationsPromise, {}).then(all => {
             const profile = all[trailId];
             if (!Array.isArray(profile) || profile.length < 2) return null;
             return { profile, high_ft: Math.max(...profile), low_ft: Math.min(...profile) };
@@ -1041,6 +1039,8 @@ document.addEventListener('DOMContentLoaded', async () => {
         $('sheet').innerHTML = `<div class="sheet-empty"><h1>${title}</h1><p>${message}</p></div>`;
         $('slides-col').style.display = 'none';
         $('side-col').style.display = 'none';
+        // with its neighbours gone the sheet would be squeezed into the slides' column
+        $('sheet').parentElement.style.gridColumn = '1 / -1';
     }
 
     /* ===================== the doors to the land ===================== */
@@ -1097,6 +1097,6 @@ document.addEventListener('DOMContentLoaded', async () => {
         displayHike(hike, allHikes);
     } catch (error) {
         console.error('Error initializing the hike page:', error);
-        showEmptySheet('Error loading data', 'Could not load the hike details. Please check the console.');
+        showEmptySheet('This sheet could not be opened', RECORDS_LOST);
     }
 });

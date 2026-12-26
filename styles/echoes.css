@@ -215,3 +215,6 @@ body {
     .echoes-title { font-size: 2.4em; }
     #loop-photos { grid-template-columns: repeat(2, 1fr); }
 }
+
+/* a section whose records did not arrive (echoes.js, sayLost) */
+.echo-lost { margin: 6px 0; font-style: italic; color: var(--stone); }

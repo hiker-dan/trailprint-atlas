@@ -124,7 +124,9 @@
         indexSvg     = document.getElementById('atlas-index');
 
         const [hikes, geometries, atlasFrame] = await Promise.all([
-            fetchHikes(), fetchTrailGeometries(), fetchAtlasFrame()
+            fetchHikes(),
+            fetchTrailGeometries().catch(() => ({})),   // the dots stand without the lines
+            orElse(fetchAtlasFrame(), null)
         ]);
         allHikes = hikes;
         geo = geometries;
@@ -532,5 +534,13 @@
 
     window.AtlasKeyMap = { ready, light, clear, plate, benchmarks, showBenchmarks };
 
-    boot();
+    boot().catch(error => {
+        console.error('The detail plate could not be opened:', error);
+        // this leaf is the one thing on the page always in view, so it is where
+        // the volume says that nothing beside it could be drawn
+        if (allHikes.length || !titleTextEl) return;
+        titleTextEl.textContent = 'The Atlas could not be opened';
+        fitTitle();
+        if (placeEl) placeEl.textContent = RECORDS_LOST;
+    });
 })();

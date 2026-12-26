@@ -29,8 +29,7 @@
     <link rel="preconnect" href="https://basemaps.cartocdn.com">
     <!-- The key map on the left leaf is Leaflet, like every other static plate
          in the Atlas. (The hero film is MapLibre and stays MapLibre.) -->
-    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
-          integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin=""/>
+    <link rel="stylesheet" href="assets/vendor/leaflet-1.9.4/leaflet.css"/>
     <link rel="stylesheet" href="styles/base.css?v=3c15ee18"/>
     <link rel="stylesheet" href="styles/threads.css?v=cc01e47c"/>
     <link rel="stylesheet" href="styles/observatory.css?v=04a8c2c0"/>
@@ -463,7 +462,7 @@
 
    <!-- Shared Atlas config + data layer (must load before other Atlas scripts) -->
    <script src="scripts/config.js?v=bcb84736"></script>
-   <script src="scripts/atlas-data.js?v=e49a9882"></script>
+   <script src="scripts/atlas-data.js?v=a836543f"></script>
 
    <!-- Homepage logic (extracted in Phase 1.4) -->
    <script src="scripts/home.js?v=650b68ad"></script>
@@ -477,15 +476,14 @@
         the film owns the network for its own first seconds, and publishes
         window.AtlasKeyMap — the ONE way the front matter talks to the land.
         No other script on this page may reference Leaflet. -->
-   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
-           integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
-   <script src="scripts/keymap.js?v=097fa4cf"></script>
+   <script src="assets/vendor/leaflet-1.9.4/leaflet.js"></script>
+   <script src="scripts/keymap.js?v=57a6474a"></script>
 
    <!-- Threads of the Trail: the milestone quadrangle (home redesign, July 2026) -->
    <script src="scripts/threads.js?v=717ea874"></script>
 
    <!-- The Observatory: deep-data section (home redesign, July 2026) -->
-   <script src="scripts/observatory.js?v=f8dc1871"></script>
+   <script src="scripts/observatory.js?v=fc6ccd31"></script>
 
    <!-- The Record Books: the closing guideposts (home redesign, July 2026) -->
    <script src="scripts/records.js?v=0a59c293"></script>

@@ -4,6 +4,50 @@
  * every page shares. Load after config.js and before any page script.
  */
 
+/**
+ * What a visitor is told when the Atlas's own records do not arrive. One
+ * sentence, used by every page, so it can be reworded in one place. The wording
+ * is Danny's choice (December 2026).
+ */
+const RECORDS_LOST = "The hikes didn't load. Refreshing the page usually fixes it.";
+
+/**
+ * One of the files a page cannot do without. A dropped request is usually a
+ * passing thing, so it is asked for once more after a second before anyone is
+ * told. The second ask is for the SAME address (a page may preload it, and a
+ * different one would download twice) but goes past the browser's saved copy,
+ * because a damaged answer can be the thing that was saved.
+ */
+async function fetchRecord(url) {
+    const ask = async options => {
+        const response = await fetch(url, options);
+        if (!response.ok) throw new Error(`Failed to load ${url}: ${response.status}`);
+        return response.json();
+    };
+    try {
+        return await ask();
+    } catch (error) {
+        await new Promise(resolve => setTimeout(resolve, 1000));
+        return ask({ cache: 'reload' });
+    }
+}
+
+/**
+ * A detail the page can live without: `standIn` if it is refused, or if it has
+ * not answered after `ms`. A `catch` alone only covers a refusal; a file that
+ * never answers would hold everything waiting beside it for good.
+ *
+ * Eight seconds, not less: the hike page's stand-in is the GPX's own altitude,
+ * which reads 15 to 130 ft high, so a merely slow visitor must not be given it.
+ * Race the CALL, never the saved promise, or the stand-in is what gets kept.
+ */
+function orElse(promise, standIn, ms = 8000) {
+    return Promise.race([
+        Promise.resolve(promise).catch(() => standIn),
+        new Promise(resolve => setTimeout(() => resolve(standIn), ms))
+    ]);
+}
+
 let _hikesPromise = null;
 
 /**
@@ -12,10 +56,9 @@ let _hikesPromise = null;
  */
 function fetchHikes() {
     if (!_hikesPromise) {
-        _hikesPromise = fetch('data/hikes.json').then(response => {
-            if (!response.ok) throw new Error(`Failed to load hikes.json: ${response.status}`);
-            return response.json();
-        });
+        _hikesPromise = fetchRecord('data/hikes.json');
+        // a failure is not worth keeping: the next caller asks afresh
+        _hikesPromise.catch(() => { _hikesPromise = null; });
     }
     return _hikesPromise;
 }
@@ -29,10 +72,7 @@ let _trailGeometryPromise = null;
  */
 function fetchTrailGeometries() {
     if (!_trailGeometryPromise) {
-        _trailGeometryPromise = fetch('data/trails.geojson').then(response => {
-            if (!response.ok) throw new Error(`Failed to load trails.geojson: ${response.status}`);
-            return response.json();
-        }).then(geojson => {
+        _trailGeometryPromise = fetchRecord('data/trails.geojson').then(geojson => {
             const byId = {};
             geojson.features.forEach(feature => {
                 const segments = feature.geometry.type === 'LineString'
@@ -45,6 +85,7 @@ function fetchTrailGeometries() {
             });
             return byId;
         });
+        _trailGeometryPromise.catch(() => { _trailGeometryPromise = null; });
     }
     return _trailGeometryPromise;
 }
@@ -80,10 +121,9 @@ let _crewPortraitsPromise = null;
 function fetchCrewPortraits() {
     if (!_crewPortraitsPromise) {
         _crewPortraitsPromise = fetch('data/crew.json')
-            .then(response => (response.ok ? response.json() : {}))
-            .catch(() => ({}));
+            .then(response => (response.ok ? response.json() : {}));
     }
-    return _crewPortraitsPromise;
+    return orElse(_crewPortraitsPromise, {});
 }
 
 /** Groups hikes by companion: Map("First L." -> [hike, ...]). Solo hikes appear nowhere. */

@@ -54,6 +54,19 @@ body { margin: 0; font-family: var(--font-body); overflow: hidden; }
     box-shadow: 0 4px 16px rgba(60, 50, 30, 0.22);
 }
 
+/* --- the records never came: one plain card, and no controls that would
+       have nothing to work on --- */
+.map-shell.is-lost :is(.finder, .control-rail, .deck, .atlas-chain) { display: none; }
+.map-lost {
+    top: 50%; left: 50%; transform: translate(-50%, -50%);
+    width: 340px; max-width: calc(100% - 48px); padding: 26px 30px; text-align: center;
+}
+.map-lost h2 {
+    margin: 0 0 8px; font-family: var(--font-display); font-size: 20px;
+    letter-spacing: 0.04em; color: var(--evergreen);
+}
+.map-lost p { margin: 0; text-wrap: balance; font-style: italic; color: var(--stone); }
+
 /* --- cinema: the ranger-led expedition fades every control but the deck,
        leaving the land, the field card, and the timeline --- */
 .wordmark, .map-shell .leaflet-control-zoom { transition: opacity 0.5s ease; }

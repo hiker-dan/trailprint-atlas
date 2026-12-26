@@ -46,7 +46,8 @@ document.addEventListener('DOMContentLoaded', () => {
         '1.4-1.2 3.3-1.8 5.8-1.8h3V5.4h-3c-2.5 0-4.4.6-5.8 1.8Z"/><path d="M12 7.2v12.2"/>';
     const GLYPH_MAP = '<path d="M9 4 3 6v14l6-2 6 2 6-2V4l-6 2-6-2Z"/><path d="M9 4v14M15 6v14"/>';
 
-    function showLost(message) {
+    function showLost(message, title) {
+        if (title) $('tl-title').textContent = title;
         $('frontis').classList.add('lift');
         $('tl-msg').textContent = message;
         $('trip-lost').hidden = false;
@@ -55,6 +56,11 @@ document.addEventListener('DOMContentLoaded', () => {
     /* =================================================================
        THE LAND — fixed. Every handle that could move it is off.
        ================================================================= */
+    if (typeof L === 'undefined') {
+        // the map library never came; without this the cover never lifts
+        showLost("The map didn't load. Refreshing the page usually fixes it.", 'This chapter could not be opened');
+        return;
+    }
     const map = L.map('trip-map', {
         zoomControl: false, zoomSnap: 0,
         dragging: false, scrollWheelZoom: false, doubleClickZoom: false,
@@ -149,7 +155,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
     /* ================================================================= */
     Promise.all([fetchHikes(), fetchTrailGeometries(),
-                 fetch('data/elevations.json').then(r => r.json()).catch(() => ({}))])
+                 orElse(fetch('data/elevations.json').then(r => (r.ok ? r.json() : {})), {})])
         .then(([allHikes, geometries, elevations]) => {
 
         const tag = (new URLSearchParams(window.location.search).get('tag') || '').trim();
@@ -515,6 +521,7 @@ document.addEventListener('DOMContentLoaded', () => {
             const y = LEVEL ? (() => base) : (ft => base - (ft - lo) / spanFt * (base - top));
             rangeEl.textContent = LEVEL
                 ? `Level ground · ${gain.toLocaleString()} ft climbed all trip`
+                : !vals.length ? 'Vertical section · the heights did not load'
                 : `Vertical section · cut at ${Math.round(lo).toLocaleString()} ft`;
 
             svg.innerHTML = '';
@@ -898,6 +905,6 @@ document.addEventListener('DOMContentLoaded', () => {
 
     }).catch(error => {
         console.error('Error initializing the trip page:', error);
-        showLost('Could not load this chapter. Please check the console.');
+        showLost(RECORDS_LOST, 'This chapter could not be opened');
     });
 });

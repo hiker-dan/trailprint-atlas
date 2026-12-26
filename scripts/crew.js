@@ -36,7 +36,7 @@ document.addEventListener('DOMContentLoaded', async () => {
             `<div class="bk-lost">
                 <div class="tl-kick">The Trailprint Atlas</div>
                 <h2 class="tl-title">The register could not be opened</h2>
-                <p class="tl-msg">The Atlas's own records did not load. A reload usually settles it.</p>
+                <p class="tl-msg">${RECORDS_LOST}</p>
              </div>`;
         bookOpen();
         return;

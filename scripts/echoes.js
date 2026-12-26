@@ -22,8 +22,21 @@
     fetchHikes().then(hikes => {
         buildFreshTracks(hikes);
         buildTrailEchoes(hikes);
+    }).catch(error => {
+        console.error('Could not load the Atlas records:', error);
+        sayLost('fresh-tracks');
+        sayLost('trail-echoes');
     });
-    fetch('data/local-loop.json').then(r => r.json()).then(buildLocalLoop);
+    fetchRecord('data/local-loop.json').then(buildLocalLoop).catch(error => {
+        console.error('Could not load the Runyon record:', error);
+        sayLost('loop-tally');
+    });
+
+    // a heading over nothing reads as a broken page; one line says what happened
+    function sayLost(id) {
+        const mount = document.getElementById(id);
+        if (mount && !mount.childElementCount) mount.innerHTML = `<p class="echo-lost">${RECORDS_LOST}</p>`;
+    }
 
     // ---- The page's photo lightbox (same conventions as the hike page) ----
     let lb = null, lbIds = [], lbIdx = 0;
@@ -388,7 +401,7 @@
                     chip.innerHTML = `${name}${c > 1 ? ` <em>×${c}</em>` : ''}`;
                     roll.appendChild(chip);
                 });
-            });
+            }).catch(() => sayLost('loop-rollcall'));
         }
     }
 })();

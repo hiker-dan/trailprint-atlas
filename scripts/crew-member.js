@@ -60,6 +60,19 @@ document.addEventListener('DOMContentLoaded', async () => {
         ]);
     } catch (err) {
         console.error('Could not load the Atlas records:', err);
+        document.getElementById('member-name').textContent = name || '';
+        document.getElementById('sig-no').textContent = '';
+        document.getElementById('member-portrait').remove();
+        document.getElementById('member-lane-block').remove();
+        document.getElementById('member-sheets').innerHTML = `
+            <div class="bk-lost">
+                <div class="tl-kick">The Trailprint Atlas</div>
+                <h2 class="tl-title">This record could not be opened</h2>
+                <p class="tl-msg">${RECORDS_LOST}</p>
+            </div>`;
+        bookWireTurns(document);
+        bookOpen();
+        return;
     }
 
     const shared = (allHikes && name)
@@ -748,7 +761,14 @@ document.addEventListener('DOMContentLoaded', async () => {
     const plateFits = [];       // (map, bounds) pairs, for post-layout re-fits
     const grabLayers = [];      // invisible fat lines that make a 3.8px trail pointable
 
-    regions.forEach((cluster, i) => {
+    // Without the map library there are no plates, but the lane, the panel and
+    // the loose sheet owe it nothing and must still open.
+    const NO_MAPS = typeof L === 'undefined';
+    if (NO_MAPS && regions.length) {
+        platesEl.style.display = 'none';
+        document.getElementById('member-platecount').textContent = 'The maps did not load';
+    }
+    (NO_MAPS ? [] : regions).forEach((cluster, i) => {
         // static, like the hike page's map: this is a plate, not a vehicle
         const plateMap = L.map(`plate-map-${i}`, {
             zoomControl: false, dragging: false, scrollWheelZoom: false, doubleClickZoom: false,

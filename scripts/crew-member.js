@@ -833,8 +833,9 @@ document.addEventListener('DOMContentLoaded', async () => {
     // Late layout shifts (web fonts landing, a scrollbar appearing) change
     // container sizes after init — re-measure and re-centre every plate.
     const refitPlates = () => plateFits.forEach(({ map, bounds }) => {
-        map.invalidateSize();
-        map.fitBounds(bounds, { padding: [18, 18] });
+        map.invalidateSize({ animate: false });
+        // cut, never glide: this runs on a resize too, in plain view
+        map.fitBounds(bounds, { padding: [18, 18], animate: false });
     });
     setTimeout(refitPlates, 80);
     if (document.fonts && document.fonts.ready) document.fonts.ready.then(refitPlates);
@@ -1003,17 +1004,24 @@ document.addEventListener('DOMContentLoaded', async () => {
        scroll until the pointer genuinely moves again. A mouseleave we caused
        is not a gesture and is not counted as one.
 
-       "Genuinely" is load-bearing: browsers re-run hit testing after a scroll
-       and emit a pointermove at the SAME coordinates to refresh :hover, so
-       the release waits for coordinates that actually differ. When the real
-       move comes, where it lands decides — a mark, the panel or a loose print
-       and the panel holds; anywhere else and it goes home on the usual grace.
+       "Genuinely" is load-bearing twice over. Browsers re-run hit testing
+       after a scroll and emit a pointermove at the SAME coordinates, so the
+       release waits for coordinates that differ. And a hand does not stop
+       dead: it enters a mark still slowing down, and those last few pixels
+       used to count as leaving. The mark had been scrolled away from under
+       them, they landed on bare paper, and the answer went home a third of a
+       second after it came (December 2026: about one hover in five). So
+       NOTHING the pointer does while the leaf settles releases the pin. Once
+       it has settled, the next real move decides by where it lands: a mark,
+       the panel, a loose print or a trail on a plate and the panel holds;
+       anywhere else and it goes home on the usual grace.
 
-       Two more things hold for the length of the scroll itself. A mark on a
-       LOWER course (the lane wraps every five years) would be dragged up
-       under the stationary cursor and open a chapter nobody asked for, so
-       ticks ignore the pointer while the leaf is moving. And someone who has
-       asked for less motion gets the jump, not the glide. */
+       Two more things hold for the length of the scroll itself. A mark dragged
+       up under the pointer would open something nobody asked for, so ticks
+       ignore the pointer while the leaf is moving, UNLESS it has travelled
+       most of the way to a neighbour since the pin: that is a hand going to another
+       mark, not one coming to rest on this one. And someone who has asked for
+       less motion gets the jump, not the glide. */
     const scroller = document.querySelector('.crew-record .leaf.l .inner');
     const doorBlock = document.querySelector('.rec-back');
     /* Declared here rather than read from crew-book.js's BOOK_STILL: that is a
@@ -1032,29 +1040,49 @@ document.addEventListener('DOMContentLoaded', async () => {
     let scrollHold = 0;
     const leafMoving = () => performance.now() < scrollHold;
 
-    /* Whatever the pointer "leaves" while this is up, it did not leave.
-       The release waits for the pointer to travel, and the reference it
-       travels FROM is set by the first move after the pin rather than by the
-       pin itself. That is not a nicety — a mouse crossing into an element
-       emits pointerover/mouseenter and THEN a pointermove, so the move that
-       delivers the hover always arrives just after the leaf starts scrolling,
-       at fractional coordinates a fraction of a pixel away (measured:
-       180,567 -> 180.2266,567.9141). Treated as travel it unpinned instantly
-       and the panel went home 340ms later, which is the bug this whole block
-       exists to stop. It is the tail of the gesture that opened the panel, so
-       it is where the reader IS, not evidence of them going anywhere. */
-    const PIN_SLACK = 3;
-    let pinned = false, pinX = null, pinY = null;
-    document.addEventListener('pointermove', (e) => {
-        if (!pinned) return;
-        if (pinX === null) { pinX = e.clientX; pinY = e.clientY; return; }
-        if (Math.abs(e.clientX - pinX) < PIN_SLACK && Math.abs(e.clientY - pinY) < PIN_SLACK) return;
+    /* Where the hand is. `pointerover` as well as `pointermove`, because it
+       comes before the mouseenter that opens the panel, so the pin starts from
+       where the hand really was and not from its last position before that. */
+    let handX = 0, handY = 0;
+    const PIN_SLACK = 3;        // less than this is a redrawn cursor, not a move
+    const HAND_WENT = 8;        // more than this is a hand going somewhere else
+                                // (neighbouring marks stand 12 to 16px apart)
+    // `from` is where the hand was at the pin; `rest` follows it as it settles
+    let pinned = false, pinFrom = [0, 0], pinRest = [0, 0], settleUntil = 0;
+    const strayed = ([x, y]) => Math.hypot(handX - x, handY - y);
+    // the instrument: the lane, the panel, the loose prints, and the trails on
+    // the plates (Leaflet's own class for anything that can be pointed at)
+    const onInstrument = (el) => el instanceof Element
+        && !!el.closest('.tick, .readout, .print, .leaflet-interactive');
+
+    function pin() {
+        pinned = true;
+        pinFrom = [handX, handY];
+        pinRest = [handX, handY];
+        settleUntil = performance.now() + SCROLL_MS;
+    }
+    function unpin(el) {
         pinned = false;
-        const el = e.target;
-        // the instrument is the lane, the panel and the loose prints; a real
-        // move to anywhere else is the reader done reading
-        if (!(el instanceof Element) || !el.closest('.tick, .readout, .print')) scheduleRest();
-    }, { passive: true });
+        if (!onInstrument(el)) scheduleRest();
+    }
+    const trackHand = (e) => {
+        handX = e.clientX; handY = e.clientY;
+        if (!pinned) return;
+        if (performance.now() < settleUntil) { pinRest = [handX, handY]; return; }
+        if (strayed(pinRest) >= PIN_SLACK) unpin(e.target);
+    };
+    document.addEventListener('pointerover', trackHand, { passive: true, capture: true });
+    document.addEventListener('pointermove', trackHand, { passive: true, capture: true });
+
+    // the leaf has stopped: somebody who walked right away while it was moving,
+    // and has not stirred since, still gets the panel sent home
+    function leafSettled() {
+        if (!pinned || performance.now() < settleUntil) return;
+        if (strayed(pinFrom) > HAND_WENT) {
+            const el = document.elementFromPoint(handX, handY);
+            if (!onInstrument(el)) unpin(el);
+        }
+    }
 
     /* `topUp` is the second look. THE DOOR IS STICKY, and on a short record it
        has not finished travelling to where it sticks, so it moves DOWN the
@@ -1076,19 +1104,20 @@ document.addEventListener('DOMContentLoaded', async () => {
             || readout.querySelector('.d')
             || readout.querySelector('.t');
         if (!target) return;
-        // nothing was disturbed unless we actually move the leaf. On the
-        // second look the pin is already earned and must survive a no-op.
-        if (!topUp) pinned = false;
+        // nothing was disturbed unless the leaf actually moves, or is still
+        // moving for the last mark. On the second look the pin is already
+        // earned and must survive a no-op.
+        if (!topUp) { pinned = false; if (leafMoving()) pin(); }
         const delta = Math.round(target.getBoundingClientRect().bottom + ROW_CLEAR
             - doorBlock.getBoundingClientRect().top);
         if (delta < 2) return;
         const top = Math.min(scroller.scrollTop + delta,
             scroller.scrollHeight - scroller.clientHeight);
         if (top - scroller.scrollTop < 2) return;
-        if (!topUp) { pinned = true; pinX = null; pinY = null; }
+        if (!topUp) pin();
         scrollHold = performance.now() + (LEAF_STILL ? 0 : SCROLL_MS);
         scroller.scrollTo({ top, behavior: LEAF_STILL ? 'auto' : 'smooth' });
-        if (!topUp) setTimeout(() => revealPanel(true), SCROLL_MS + 40);
+        if (!topUp) setTimeout(() => { leafSettled(); revealPanel(true); }, SCROLL_MS + 40);
     }
 
     function setPanel(html, isRest) {
@@ -1182,6 +1211,14 @@ document.addEventListener('DOMContentLoaded', async () => {
     readout.addEventListener('focusout', (e) => {
         if (!readout.contains(e.relatedTarget)) scheduleRest();
     });
+    /* A MOUSE MUST NOT LEAVE FOCUS IN HERE. Clicking a link focuses it, and
+       the browser keeps that focus through Back, so setPanel took a returning
+       mouse for somebody tabbing through the list and never repainted again.
+       Refusing the press's focus leaves the click itself alone. On the panel,
+       not the rows, because the rows are rebuilt with every repaint. */
+    readout.addEventListener('mousedown', (e) => {
+        if (e.target.closest('a')) e.preventDefault();
+    });
 
     // the lane is rebuilt whenever the leaf changes width, so its marks are
     // wired from there rather than once at the end
@@ -1205,9 +1242,12 @@ document.addEventListener('DOMContentLoaded', async () => {
     function wireTicks() {
         laneEl.querySelectorAll('.tick').forEach(tick => {
             const ids = [...new Set((tick.dataset.fused || tick.dataset.h).split(',').map(realId))];
-            // not while the leaf is scrolling itself: a mark on a lower course
-            // dragged up under a stationary cursor is not somebody pointing
-            tick.addEventListener('mouseenter', () => { if (!leafMoving()) showMark(tick); });
+            // not while the leaf is scrolling under a pointer that has not
+            // moved: a mark on a lower course dragged up under a stationary
+            // cursor is not somebody pointing. One the hand travelled to is.
+            tick.addEventListener('mouseenter', () => {
+                if (!leafMoving() || strayed(pinFrom) > HAND_WENT) showMark(tick);
+            });
             // scheduled, not immediate: the pointer has to cross empty paper
             // to reach the list this mark just opened
             tick.addEventListener('mouseleave', scheduleRest);
@@ -1239,11 +1279,12 @@ document.addEventListener('DOMContentLoaded', async () => {
     setDoorPaper();
     layoutLane();
     // the leaf is fluid, so what collides — and how tall the panel must be —
-    // changes with the window
+    // changes with the window. So does the room each plate has: they cannot be
+    // dragged, so a trail cropped by a smaller window stayed out of reach
     let laneTimer;
     window.addEventListener('resize', () => {
         clearTimeout(laneTimer);
-        laneTimer = setTimeout(() => { setDoorPaper(); layoutLane(); }, 180);
+        laneTimer = setTimeout(() => { setDoorPaper(); layoutLane(); refitPlates(); }, 180);
     });
 
     bookWireTurns(document);

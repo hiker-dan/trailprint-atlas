@@ -836,7 +836,7 @@ document.addEventListener('DOMContentLoaded', async () => {
         // plates at all, the loose sheet is simply the whole record
         document.getElementById('member-loose-count').textContent = regions.length
             ? `${singles.length} outing${singles.length === 1 ? '' : 's'} too far from the rest to share a plate`
-            : `${singles.length === 1 ? 'the one outing' : `all ${singles.length} outings`} you have walked together, drawn as ${singles.length === 1 ? 'its own trailprint' : 'their own trailprints'}`;
+            : `${singles.length === 1 ? 'the one outing' : `all ${singles.length} outings`} we have walked together, drawn as ${singles.length === 1 ? 'its own trailprint' : 'their own trailprints'}`;
         document.getElementById('member-prints').innerHTML = singles.map(hike => `
             <a class="print" data-h="${hike.trail_id}" href="hike.html?id=${hike.trail_id}">
                 ${trailprintSVG(geometries[hike.trail_id], ink(hike))}

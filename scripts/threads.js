@@ -91,9 +91,9 @@
         // (>= 3000 ft), so a 420 ft city overlook doesn't claim the title.
         push(0, G.first, 'The First Step', 'First Step', chrono[0], 'Where the Atlas begins. Every mile since traces back to this trailhead.');
         push(1, G.group, 'First Group Hike', 'First Group', firstWhere(h => h.hike_size === 'Group'), 'The first walk with company — the trail got a little louder.');
-        push(2, G.solo, 'First Solo Hike', 'First Solo', firstWhere(h => h.hike_size === 'Solo'), 'Just you and the quiet.');
+        push(2, G.solo, 'First Solo Hike', 'First Solo', firstWhere(h => h.hike_size === 'Solo'), 'Just me and the quiet.');
         push(3, G.summit, 'First Summit', 'First Summit', firstWhere(h => h.summit_trail && h.summit_elevation >= 3000), null);
-        push(4, G.night, 'First Night on the Trail', 'First Night', firstWhere(h => h.hike_type === 'Backpacking'), 'The first time you carried everything in and slept out on the trail itself.');
+        push(4, G.night, 'First Night on the Trail', 'First Night', firstWhere(h => h.hike_type === 'Backpacking'), 'The first time I carried everything in and slept out on the trail itself.');
         // "Beyond the Border" asks the country field, not a list of state
         // abbreviations kept here — atlas-data.js owns that rule for the whole site.
         push(5, G.border, 'Beyond the Border', 'Beyond Border', firstWhere(h => hikeCountry(h) !== 'United States'), null);
@@ -104,7 +104,7 @@
             push(10, G.outings, `The ${ordinal(n)} Outing`, `${ordinal(n)} Outing`, chrono[n - 1], `Outing number ${n}. The Atlas keeps growing.`);
         }
         [100, 250, 500, 750, 1000].forEach(mi => {
-            push(20, G.miles, `${mi.toLocaleString()} Miles`, `${mi.toLocaleString()} Miles`, cumCross('miles', mi), `Your cumulative trail mileage crossed ${mi.toLocaleString()} on this hike.`);
+            push(20, G.miles, `${mi.toLocaleString()} Miles`, `${mi.toLocaleString()} Miles`, cumCross('miles', mi), `My cumulative trail mileage crossed ${mi.toLocaleString()} on this hike.`);
         });
         [50000, 100000, 250000].forEach(ft => {
             push(30, G.feet, `${(ft / 1000)}K Feet Climbed`, `${(ft / 1000)}K Feet`, cumCross('elevation_gain', ft), `Total climbing passed ${ft.toLocaleString()} ft — that's ${Math.round(ft / 5280)} vertical miles.`);
@@ -113,8 +113,8 @@
         // Context notes that reference the resolved hike
         defs.forEach(d => {
             const h = d.hike;
-            if (d.kicker === 'First Summit') d.note = `Your first true mountain summit at ${h.summit_elevation.toLocaleString()} ft: ${climbName(h)}.`;
-            if (d.kicker === 'Beyond the Border') d.note = `Your first hike outside the United States, in ${h.region}.`;
+            if (d.kicker === 'First Summit') d.note = `My first true mountain summit at ${h.summit_elevation.toLocaleString()} ft: ${climbName(h)}.`;
+            if (d.kicker === 'Beyond the Border') d.note = `My first hike outside the United States, in ${h.region}.`;
         });
 
         // One milestone per hike (highest priority wins), then chronological

@@ -502,7 +502,7 @@
                 if (!o) {
                     card.style.setProperty('--accent', '#b9a97f');
                     card.innerHTML = `<div class="asc-card-lead"><div class="asc-card-name">The whole range</div>
-                        <div class="asc-card-meta">${n} summit climbs at true scale, sea level to ${top.summit_elevation.toLocaleString()} ft. The bright crestline is ground you actually walked; the soft flanks are the mountain beneath it.</div></div>
+                        <div class="asc-card-meta">${n} summit climbs at true scale, sea level to ${top.summit_elevation.toLocaleString()} ft. The bright crestline is ground I actually walked; the soft flanks are the mountain beneath it.</div></div>
                         <div class="asc-card-hint">Hover a ridge to raise it from the haze · click to stand on it again</div>`;
                     return;
                 }
@@ -906,7 +906,7 @@
         const peakM = monthTotal.indexOf(maxT);
         const SEASON = ['winter', 'winter', 'spring', 'spring', 'spring', 'summer', 'summer', 'summer', 'fall', 'fall', 'fall', 'winter'];
         const cap = document.getElementById('cad-caption');
-        if (cap) cap.innerHTML = `You answer the call most in <b>${FULL[peakM]}</b> — the heart of <b>${SEASON[peakM]}</b>. Each ring outward is another year on the trail.`;
+        if (cap) cap.innerHTML = `I answer the call most in <b>${FULL[peakM]}</b> — the heart of <b>${SEASON[peakM]}</b>. Each ring outward is another year on the trail.`;
         /* THE CADENCE'S OWN KEY IS GONE (August 2026). The year ink is stated
            once for the whole volume, in the left leaf's collar — see
            keymap.js's buildYearKey. This panel was one of only two that
@@ -1516,7 +1516,7 @@
                 <p class="net-ro-note">Every companion is a station, set at the middle of their era —
                 clockwise from the top runs ${new Date(byEra[0].mid).getUTCFullYear()} to
                 ${new Date(byEra[byEra.length - 1].mid).getUTCFullYear()}. The nearer the centre, the
-                more ground you have covered together. A line between two stations means they have
+                more ground we have covered together. A line between two stations means they have
                 walked together too, and the heavier it is drawn, the more often.</p>`;
         }
 

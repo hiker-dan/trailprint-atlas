@@ -200,7 +200,15 @@ document.addEventListener('DOMContentLoaded', () => {
         clearTimeout(cutTimer);
         stopWaiting();
         veil.classList.add('on');
-        cutTimer = setTimeout(() => {
+        const asked = performance.now();
+        const cut = () => {
+            /* Closed is looked at, not assumed. The veil's own fade takes exactly as
+               long as this wait, so on a busy machine the camera could move while it
+               was still closing, which is the one thing it is there to hide. */
+            if (getComputedStyle(veil).opacity < 0.99 && performance.now() - asked < 900) {
+                cutTimer = setTimeout(cut, 16);
+                return;
+            }
             const pad = chromePads();
             map.fitBounds(bounds, {
                 paddingTopLeft: pad.topLeft, paddingBottomRight: pad.bottomRight,
@@ -209,7 +217,8 @@ document.addEventListener('DOMContentLoaded', () => {
             laySheets(bounds);
             if (afterCut) afterCut();
             liftWhenLanded();
-        }, 300);
+        };
+        cutTimer = setTimeout(cut, 300);
     }
     /** re-frame in place with no veil — for when the CHROME changed, not the view */
     function reframe() {
@@ -435,14 +444,22 @@ document.addEventListener('DOMContentLoaded', () => {
          * them a different distance at every zoom and can shove one clean out
          * of the framed bounds.
          */
+        /* Two rings of six, then the same two rings at the angles between, then a
+           wider one. With the first twelve alone a crowded trailhead could run out,
+           and the last try was kept wherever it fell: at some window sizes one
+           Denali pin sat squarely on top of another. */
+        const FAN = [[25, 0], [40, 0], [25, 0.5], [40, 0.5], [55, 0], [55, 0.5]].flatMap(([r, turn]) =>
+            [0, 1, 2, 3, 4, 5].map(n => {
+                const a = (n + turn) * (Math.PI / 3) + 0.6;
+                return [Math.cos(a) * r, Math.sin(a) * r];
+            }));
         function refreshPins() {
             const placed = [];
             trip.forEach(h => {
                 const p = map.latLngToContainerPoint(home[h.trail_id]);
                 let dx = 0, dy = 0, q = p, tries = 0;
-                while (placed.some(pp => pp.distanceTo(q) < 30) && tries < 12) {
-                    const a = tries * (Math.PI / 3) + 0.6, r = 25 + Math.floor(tries / 6) * 15;
-                    dx = Math.cos(a) * r; dy = Math.sin(a) * r;
+                while (placed.some(pp => pp.distanceTo(q) < 30) && tries < FAN.length) {
+                    [dx, dy] = FAN[tries];
                     q = p.add([dx, dy]);
                     tries++;
                 }

@@ -50,7 +50,14 @@ body {
     background: radial-gradient(ellipse at 50% 36%, #faf4e3 0%, #f2e8ce 52%, #e2d3ac 100%);
     box-shadow: inset 0 0 90px rgba(120,95,50,0.28), 0 10px 40px rgba(0,0,0,0.5);
     color: var(--lt-charcoal);
+    /* the footer starts below the fold, so it never drops as the desk fills */
+    min-height: calc(100vh - 92px);
 }
+/* The desk is held back until it is laid, then shown whole. Painted bare, its
+   empty title block and vitals band filled in a moment later and pushed the map
+   down the page. visibility, never display:none: Leaflet has to measure its box
+   while the desk is still hidden. Every way out of hike-detail.js adds .ready. */
+.light-table:not(.ready) .desk { visibility: hidden; }
 
 /* The side columns give ground before the sheet does: on a window that isn't
    maximised, fixed 196/306 tracks starve the middle, which shrinks the map and
@@ -65,6 +72,8 @@ body {
 /* a hike with no photos drops the slide column from the template entirely —
    merely hiding it would slide the sheet into the narrow slide track */
 .desk.no-slides { grid-template-columns: minmax(0, 1fr) clamp(240px, 21vw, 306px); }
+/* a link to no hike: one sheet, centred, with nothing either side of it */
+.desk.is-empty { grid-template-columns: minmax(0, 760px); justify-content: center; }
 
 /* ============================================================
    THE SLIDES — photos, rethought for a light table
@@ -483,7 +492,8 @@ body {
     color: #43597a;
     margin-bottom: 2px;
 }
-.shape-chart { position: relative; cursor: crosshair; }
+/* min-height is the drawn chart's real height, held before the GPX arrives */
+.shape-chart { position: relative; min-height: 148px; cursor: crosshair; }
 .shape-chart svg { display: block; width: 100%; height: auto; }
 .shape-readout {
     position: absolute;
@@ -855,7 +865,8 @@ a.log-entry:hover { background: #f7f0dc; }
     text-transform: uppercase;
     color: var(--lt-ink-deep);
 }
-.sheet-empty p { color: var(--lt-stone); font-style: italic; }
+.sheet-empty p { color: var(--lt-stone); font-style: italic; overflow-wrap: anywhere; }
+.sheet-empty .atlas-door { margin-top: 26px; }
 
 @media (prefers-reduced-motion: reduce) {
     .slide, .slide img, .split, .glass-pane, .lb-frame img, .tab { transition: none !important; }

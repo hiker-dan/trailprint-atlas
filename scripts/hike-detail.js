@@ -805,6 +805,9 @@ document.addEventListener('DOMContentLoaded', async () => {
         renderLogbook(hike, hikes);
         renderAlmanac(hike, trackPromise);
 
+        // everything is in its place: show the desk whole (hike.css hides it till now)
+        $('light-table').classList.add('ready');
+
         // First framing happens once the containers have their real size
         requestAnimationFrame(() => {
             fitCollar();
@@ -1042,13 +1045,30 @@ document.addEventListener('DOMContentLoaded', async () => {
         section.style.display = 'block';
     }
 
-    /** The sheet a bad ?id lands on. */
+    /**
+     * The sheet a bad ?id lands on. The message can carry words straight from the
+     * address bar, so it is only ever written as TEXT: as HTML, a doctored link
+     * could run a stranger's code under the Atlas's own address.
+     */
     function showEmptySheet(title, message) {
-        $('sheet').innerHTML = `<div class="sheet-empty"><h1>${title}</h1><p>${message}</p></div>`;
+        const door = $('land-door').cloneNode(true);
+        door.removeAttribute('id');
+        door.href = 'map.html';
+        door.title = 'Back to the map';
+
+        const note = document.createElement('div');
+        note.className = 'sheet-empty';
+        const head = document.createElement('h1');
+        head.textContent = title;
+        const line = document.createElement('p');
+        line.textContent = message;
+        note.append(head, line, door);
+
+        $('sheet').replaceChildren(note);
         $('slides-col').style.display = 'none';
         $('side-col').style.display = 'none';
-        // with its neighbours gone the sheet would be squeezed into the slides' column
-        $('sheet').parentElement.style.gridColumn = '1 / -1';
+        document.querySelector('.desk').classList.add('is-empty');
+        $('light-table').classList.add('ready');   // or the message stays hidden
     }
 
     /* ===================== the doors to the land ===================== */

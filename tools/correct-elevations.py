@@ -23,9 +23,16 @@ A viewpoint has no track, so it gets one number instead of a profile
 page draws it standing there, where it used to borrow the height of whichever
 hikes were beside it and put a seaside stop at 2,677 ft.
 
+Two things the model gets wrong on its own, both put right here (December
+2026). In a narrow canyon a point a few metres off lands on the wall or down the
+slot, so the profile grew cliffs nobody climbed: see despike(). And 120 evenly
+spaced points usually step over the exact top of a mountain, so summit figures
+read up to 22 ft low: see find_summit().
+
 Runs locally, never ships. Network is only touched for trails not already in
-the file, so a normal rebuild is offline and instant. Re-run after adding a
-hike; pass --force to re-query everything.
+the file, or whose GPX has been REPLACED since (each row keeps a short
+fingerprint of its recording), so a normal rebuild is offline and instant.
+Re-run after adding or swapping a hike; pass --force to re-query everything.
 
     python3 tools/correct-elevations.py [--force] [--only tta_34,tta_38]
 """
@@ -33,11 +40,13 @@ import argparse
 import json
 import math
 import os
+import statistics
 import subprocess
 import sys
 import time
 import xml.etree.ElementTree as ET
 
+from gpx_track import fingerprint, segments
 from safe_files import read_json, write_json
 
 REPO_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -45,7 +54,6 @@ HIKES_PATH = os.path.join(REPO_ROOT, "data", "hikes.json")
 TRAILS_DIR = os.path.join(REPO_ROOT, "data", "trails")
 OUTPUT_PATH = os.path.join(REPO_ROOT, "data", "ground-elevations.json")
 
-GPX_NS = "{http://www.topografix.com/GPX/1/1}"
 M2FT = 3.28084
 PROFILE_POINTS = 120        # matches elevations.json; the shape of the day
 BATCH = 100                 # opentopodata's per-request ceiling
@@ -56,6 +64,8 @@ THROTTLE_S = 1.1            # public API allows 1 call/sec
 API = "https://api.opentopodata.org/v1/ned10m"
 API_GLOBAL = "https://api.opentopodata.org/v1/mapzen"
 EARTH_MI = 3958.8
+SPIKE_FT = 60               # a false sample stands at least this far off...
+SPIKE_GRADE = 0.6           # ...and further than this share of the ground between samples
 
 
 def haversine_mi(a, b):
@@ -66,23 +76,98 @@ def haversine_mi(a, b):
     return 2 * EARTH_MI * math.asin(math.sqrt(s))
 
 
-def track_points(path):
-    """Every trkpt as (lat, lon), plus cumulative miles."""
+def track_points(path, hike=None):
+    """Every recorded point as (lat, lon, cumulative miles, GPS altitude or None).
+
+    Where the recorder was paused the miles stand still: nobody recorded that
+    ground, so it is not counted, and no height is asked for along it. The GPS
+    altitude is only ever a hint about WHERE the top was, never a height."""
     try:
-        root = ET.parse(path).getroot()
+        pieces = segments(path, hike)
     except ET.ParseError as exc:
         print(f"    ! unreadable GPX: {exc}")
         return []
-    pts = [(float(p.get("lat")), float(p.get("lon")))
-           for p in root.iter(f"{GPX_NS}trkpt")]
-    if len(pts) < 2:
-        return []
     out, dist = [], 0.0
-    for i, p in enumerate(pts):
-        if i:
-            dist += haversine_mi(pts[i - 1], p)
-        out.append((p[0], p[1], dist))
+    for piece in pieces:
+        for i, (lat, lon, ele) in enumerate(piece):
+            if i:
+                dist += haversine_mi(piece[i - 1], (lat, lon))
+            out.append((lat, lon, dist, ele))
     return out if dist > 0 else []
+
+
+def spacing_ft(pts, n=PROFILE_POINTS):
+    return pts[-1][2] * 5280 / (n - 1)
+
+
+def spikes(heights, spacing):
+    """Which samples stand on a wall or in a slot the walker never touched: too
+    far from the middle value of their own five-sample neighbourhood for the
+    ground covered.
+
+    GPS altitude is deliberately not consulted. On the two worst cases (Canyon
+    Overlook's pit, the Zion Narrows' wall) it AGREES with the false height.
+    Tried over all 113 profiles, this touches seven samples on three hikes and
+    leaves real steep ground, such as Walter's Wiggles, alone."""
+    limit = max(SPIKE_FT, SPIKE_GRADE * spacing)
+    return {i for i in range(1, len(heights) - 1)
+            if abs(heights[i] - statistics.median(heights[max(0, i - 2):i + 3])) > limit}
+
+
+def despike(profile, spacing):
+    """The profile with each false sample redrawn between its honest neighbours."""
+    bad = spikes(profile, spacing)
+    out = list(profile)
+    for i in bad:
+        a = next(j for j in range(i - 1, -1, -1) if j not in bad)
+        b = next(j for j in range(i + 1, len(profile)) if j not in bad)
+        out[i] = round(profile[a] + (profile[b] - profile[a]) * (i - a) / (b - a))
+    return out, len(bad)
+
+
+def measure(row, coords):
+    """Everything that follows from a profile, worked out in one place."""
+    profile = row["profile"]
+    hi = max(range(len(profile)), key=lambda i: profile[i])
+    row.update(high_ft=profile[hi], low_ft=min(profile),
+               high_at=[round(coords[hi][0], 5), round(coords[hi][1], 5)],
+               high_frac=round(hi / (len(profile) - 1), 4))
+    return row
+
+
+def find_summit(row, pts):
+    """Look closely around the top, because the evenly spaced samples step over
+    it. Asks for up to one batch of RECORDED points within one spacing of the
+    profile's high point and of the GPS's own highest point.
+
+    The answer goes INTO the profile, at its nearest sample, because the hike
+    page takes the chart's flag from the profile's maximum and the two must
+    agree. Only for summit hikes: asked of every trail, a search for the highest
+    answer nearby would go looking for canyon walls. False if nobody answered."""
+    total, n = pts[-1][2], len(row["profile"])
+    gap = total / (n - 1)
+    tops = [row["high_frac"] * total]
+    heard = [p for p in pts if p[3] is not None]
+    if heard:
+        tops.append(max(heard, key=lambda p: p[3])[2])
+    near = [p for p in pts if any(abs(p[2] - t) <= gap for t in tops)]
+    if len(near) > BATCH:       # thin evenly, keeping both ends
+        near = [near[round(i * (len(near) - 1) / (BATCH - 1))] for i in range(BATCH)]
+    metres = query_dem([(p[0], p[1]) for p in near])
+    if metres is None:
+        return False
+    found = [(m * M2FT, p) for m, p in zip(metres, near) if m is not None]
+    wild = spikes([f for f, _ in found], 0)
+    found = [f for i, f in enumerate(found) if i not in wild]
+    if found:
+        best, p = max(found, key=lambda f: f[0])
+        if round(best) > row["high_ft"]:
+            i = round(p[2] / gap)
+            row["profile"][i] = round(best)
+            row.update(high_ft=round(best), high_frac=round(i / (n - 1), 4),
+                       high_at=[round(p[0], 5), round(p[1], 5)])
+    row["summit_checked"] = True
+    return True
 
 
 def sample_by_distance(pts, n=PROFILE_POINTS):
@@ -168,6 +253,8 @@ def main():
 
     only = set(args.only.split(",")) if args.only else None
     queue = []
+    summits = []                # profile in hand, exact top still to be found
+    tidied = 0
     spots = []                  # no track, only somewhere to stand
     for h in hikes:
         tid, gpx = h["trail_id"], h.get("gpx_file")
@@ -179,13 +266,32 @@ def main():
             continue
         if only and tid not in only:
             continue
-        if tid in store and not args.force:
-            continue
         path = os.path.join(TRAILS_DIR, gpx)
         if not os.path.exists(path):
             print(f"  ! {tid}: {gpx} missing from data/trails/")
             continue
-        queue.append((tid, path, h["trail_name"]))
+        job = (h, path)
+        row = store.get(tid)
+        if args.force or not row or "profile" not in row:
+            queue.append(job)
+            continue
+        mark = fingerprint(path, h)
+        if "gpx" not in row:
+            # A row from before December 2026. Its heights were never checked for
+            # canyon walls; that needs no network, so bring it up to date in place.
+            pts = track_points(path, h)
+            row["profile"], n = despike(row["profile"], spacing_ft(pts))
+            if n:
+                measure(row, sample_by_distance(pts))
+                print(f"  {tid:8} {n} false height{'s' if n > 1 else ''} removed   {h['trail_name']}")
+            row["gpx"] = mark
+            tidied += 1
+        elif row["gpx"] != mark:
+            print(f"  {tid:8} its recording changed, asking again   {h['trail_name']}")
+            queue.append(job)
+            continue
+        if h.get("summit_trail") and not row.get("summit_checked"):
+            summits.append(job)
 
     failures = []
     corrected = 0
@@ -201,7 +307,7 @@ def main():
             corrected += 1
             print(f"  {tid:8} {store[tid]['ground_ft']:>6,} ft   {name}")
 
-    if not queue and not spots:
+    if not queue and not spots and not summits and not tidied:
         print(f"Nothing to do — {len(store)} trails already corrected.")
         return 0
 
@@ -210,8 +316,9 @@ def main():
         print(f"Correcting {len(queue)} trails against USGS 3DEP "
               f"(~{est / 60:.1f} min)...\n")
 
-    for n, (tid, path, name) in enumerate(queue, 1):
-        pts = track_points(path)
+    for n, (h, path) in enumerate(queue, 1):
+        tid, name = h["trail_id"], h["trail_name"]
+        pts = track_points(path, h)
         if not pts:
             print(f"  {n:3}/{len(queue)}  {tid:8} no usable track")
             failures.append(tid)
@@ -234,21 +341,30 @@ def main():
                     near = next((m2 for m2 in filled[i + 1:] if m2 is not None), 0)
                 filled[i] = near
 
-        profile = [round(m * M2FT) for m in filled]
-        hi = max(range(len(profile)), key=lambda i: profile[i])
-        store[tid] = {
-            "profile": profile,
-            "high_ft": profile[hi],
-            "low_ft": min(profile),
-            "high_at": [round(coords[hi][0], 5), round(coords[hi][1], 5)],
-            "high_frac": round(hi / (len(profile) - 1), 4),
-        }
+        profile, false = despike([round(m * M2FT) for m in filled], spacing_ft(pts))
+        row = measure({"profile": profile, "gpx": fingerprint(path, h)}, coords)
+        if h.get("summit_trail") and not find_summit(row, pts):
+            print(f"  {n:3}/{len(queue)}  {tid:8} DEM lookup failed at the summit")
+            failures.append(tid)
+            continue
+        store[tid] = row
         corrected += 1
         if corrected % 10 == 0:
             save(store)          # a run cut short keeps what it already has
-        print(f"  {n:3}/{len(queue)}  {tid:8} high {profile[hi]:>6,} ft   {name}")
+        print(f"  {n:3}/{len(queue)}  {tid:8} high {row['high_ft']:>6,} ft   {name}"
+              f"{f'  (false heights removed: {false})' if false else ''}")
 
-    if corrected:
+    for h, path in summits:
+        tid, name = h["trail_id"], h["trail_name"]
+        was = store[tid]["high_ft"]
+        if not find_summit(store[tid], track_points(path, h)):
+            print(f"  {tid:8} DEM lookup failed at the summit")
+            failures.append(tid)
+            continue
+        corrected += 1
+        print(f"  {tid:8} summit {was:>6,} -> {store[tid]['high_ft']:>6,} ft   {name}")
+
+    if corrected or tidied:
         save(store)
         size = os.path.getsize(OUTPUT_PATH) / 1e3
         print(f"\nground-elevations.json: {len(store)} places ({size:.0f} KB)")

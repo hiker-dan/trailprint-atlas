@@ -10,7 +10,7 @@ fifty states reads as an accident rather than a collection.
 So each country the Atlas has actually walked needs one silhouette. This fetches
 world country geometry once, keeps only the countries present in hikes.json,
 projects and simplifies each, and writes assets/countries.json — a committed
-asset, like data/trails.geojson. Nothing here runs in a visitor's browser.
+asset, like data/trails.json. Nothing here runs in a visitor's browser.
 
 Projection: Lambert azimuthal equal-area, centred on each country's OWN centre.
 Web Mercator would do for a tile, but it stretches high-latitude countries badly
@@ -19,6 +19,8 @@ undistorted shape whatever its latitude, which is what a silhouette is for.
 
 Run it after adding a hike in a new country:  python3 tools/build-countries.py
   --force   re-fetch and rebuild every country, not just the missing ones
+  --wide    draw the shared map even when the walked countries span more than
+            half the globe (look at the home page before keeping it)
 """
 
 import json
@@ -39,7 +41,9 @@ FRAME_OUT = os.path.join(ROOT, 'assets', 'atlas-frame.json')
 
 # Plain GeoJSON (not TopoJSON) so this stays stdlib-only — one feature per
 # country, with a readable `name` in its properties.
-SOURCE = 'https://raw.githubusercontent.com/johan/world.geo.json/master/countries.geo.json'
+# Pinned to one commit, so a stranger's edit can never redraw the Atlas's countries.
+SOURCE = ('https://raw.githubusercontent.com/johan/world.geo.json/'
+          '0cd701afcecfaeaf95113d742c7c8c09bd9556a4/countries.geo.json')
 
 # The Atlas's country names vs. the source's. Only the ones that differ.
 ALIASES = {
@@ -48,6 +52,7 @@ ALIASES = {
 
 VIEW = 100.0        # every silhouette is normalised into a 100-unit box
 TOLERANCE = 0.22    # Douglas-Peucker, in normalised units (~0.2% of the box)
+MAX_SPAN = 180.0    # degrees of longitude one flat map can hold and still read
 
 
 def fetch(url):
@@ -76,6 +81,20 @@ def laea(lon, lat, lon0, lat0):
             k * (math.cos(p0) * math.sin(p) - math.sin(p0) * math.cos(p) * math.cos(dl)))
 
 
+def middle_longitude(lons):
+    """(centre, width) of the narrowest arc of the globe holding every longitude.
+
+    The plain middle of the smallest and largest number is wrong once the arc
+    crosses the date line: with New Zealand beside the United States it fell near
+    Africa and squashed America into a sliver."""
+    ring = sorted({lon % 360 for lon in lons})
+    gaps = [(b - a, b) for a, b in zip(ring, ring[1:] + [ring[0] + 360])]
+    empty, start = max(gaps)             # the widest empty stretch; the land starts after it
+    span = 360 - empty
+    centre = (start + span / 2.0) % 360
+    return (centre - 360 if centre > 180 else centre), span
+
+
 def simplify(pts, tol):
     """Douglas-Peucker, same idea as build-trails.py's."""
     if len(pts) < 3:
@@ -83,11 +102,13 @@ def simplify(pts, tol):
     ax, ay = pts[0]
     bx, by = pts[-1]
     dx, dy = bx - ax, by - ay
-    span = math.hypot(dx, dy)
+    length2 = dx * dx + dy * dy
     worst, wi = -1.0, 0
     for i in range(1, len(pts) - 1):
         px, py = pts[i]
-        d = (abs(dy * px - dx * py + bx * ay - by * ax) / span) if span else math.hypot(px - ax, py - ay)
+        # to the nearest place on the PIECE, not on an endless line through it
+        t = max(0.0, min(1.0, ((px - ax) * dx + (py - ay) * dy) / length2)) if length2 else 0.0
+        d = math.hypot(px - ax - t * dx, py - ay - t * dy)
         if d > worst:
             worst, wi = d, i
     if worst <= tol:
@@ -100,10 +121,8 @@ def build(name, feature):
     lons = [c[0] for r in rings for c in r]
     lats = [c[1] for r in rings for c in r]
 
-    # Centre the projection on the country's own middle. Islands that cross the
-    # antimeridian would break a naive mean; none of ours do, and a country that
-    # did would need its own handling anyway.
-    lon0 = (min(lons) + max(lons)) / 2.0
+    # Centre the projection on the country's own middle.
+    lon0, _ = middle_longitude(lons)
     lat0 = (min(lats) + max(lats)) / 2.0
 
     projected = []
@@ -179,7 +198,7 @@ def build_frame(features):
     rings = [r for f in features for r in rings_of(f['geometry'])]
     lons = [c[0] for r in rings for c in r]
     lats = [c[1] for r in rings for c in r]
-    lon0 = (min(lons) + max(lons)) / 2.0
+    lon0, _ = middle_longitude(lons)
     lat0 = (min(lats) + max(lats)) / 2.0
 
     projected = []
@@ -237,7 +256,10 @@ def main():
     existing = read_json(OUT, missing={})
 
     missing = [c for c in wanted if force or c not in existing]
-    need_frame = force or not os.path.exists(FRAME_OUT)
+    # The shared map is stale the moment a new country is walked, not only when it
+    # is absent: the outline used to arrive while the new hike's dot sat off the map.
+    in_frame = sorted(ALIASES.get(c, c) for c in walked)
+    need_frame = force or read_json(FRAME_OUT, missing={}).get('countries') != in_frame
     if not missing and not need_frame:
         print(f'Every country already has a silhouette ({", ".join(wanted) or "none needed"}), '
               'and the atlas frame is built. Use --force to rebuild.')
@@ -277,6 +299,13 @@ def main():
         feats = [f for f in feats if f]
         if not feats:
             print('! no geometry for the atlas frame — not written')
+            return 1
+        _, span = middle_longitude([c[0] for f in feats for r in rings_of(f['geometry']) for c in r])
+        if span > MAX_SPAN and '--wide' not in sys.argv:
+            print(f'STOPPED before the shared map: {", ".join(in_frame)} span {span:.0f} degrees, '
+                  'more than half the globe.\nOne flat map that wide bends its edges badly, so how it '
+                  'should look is a choice for Danny.\nThe old map was kept. To see it drawn anyway: '
+                  'python3 tools/build-countries.py --wide')
             return 1
         frame = build_frame(feats)
         write_json(FRAME_OUT, frame, newline=True, indent=1, sort_keys=True)

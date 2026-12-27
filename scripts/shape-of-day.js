@@ -1,196 +1,93 @@
 /**
  * The Shape of the Day — the hike page's elevation profile.
  *
- * Hand-drawn SVG, no chart library. Parses the same GPX text the trail map
- * uses (one fetch serves both) and draws the day's terrain: an area chart in
- * the Atlas palette with a summit flag at the high point, elevation gridlines,
- * and mile markers. Hovering scrubs a crosshair here and reports each sample
- * to the page, which glides a dot along the trail line on the map above.
+ * Hand-drawn SVG, no chart library. Takes the hike's baked track file
+ * (data/tracks/<trail_id>.json, written by tools/build-trails.py) and draws the
+ * day's terrain: an area chart in the Atlas palette with a summit flag at the
+ * high point, elevation gridlines, and mile markers. Hovering scrubs a crosshair
+ * here and reports each sample to the page, which glides a dot along the trail
+ * line on the map above.
  *
  * The chart's height is honest: a fixed feet-per-pixel scale (within bounds)
  * means a 2,000-foot climb towers and a flat stroll stays a low ribbon —
  * the shape of the day at a glance, comparable across hikes.
  *
- * Elevation comes from data/ground-elevations.json when the trail has been
- * corrected (USGS 3DEP ground truth at each recorded coordinate) — the GPX's
- * own <ele> is GPS altitude and reads 15-130 ft high, which is why the summit
- * flag and the page's Summit vital used to disagree. The GPX still supplies
- * the route's shape and coordinates; only the heights are replaced.
+ * The heights are USGS ground truth (see tools/correct-elevations.py), never the
+ * recording's own GPS altitude, which reads 15-130 ft high. The flag and the
+ * page's Summit vital come from the same profile, so they cannot disagree.
  *
  * Exposes:
- *   AtlasShape.parseGpx(xmlText, corrected)  -> track object, or null
+ *   AtlasShape.fromTrack(file)  -> track object, or null
  *   AtlasShape.render(el, track, { onScrub, onLeave })
  */
 const AtlasShape = (() => {
 
     const SAMPLE_COUNT = 240;       // evenly spaced points the chart draws
-    const SMOOTH_HALF_WINDOW = 5;   // moving-average reach, tames GPS jitter
     const PX_PER_FT = 0.1;          // the honest vertical scale
     const MIN_PLOT_PX = 48;         // floor so flat days still read as a ribbon
+    const PAUSE_FT = 500;           // a pause that skipped this much ground is marked
+    const PAUSE_PX = 10;            // ...by a break this wide in the terrain
     const MAX_PLOT_PX = 240;        // ceiling so big climbs don't swallow the page
-    // The pace a real hiking day never reaches. Over all 123 records the fastest
-    // genuine AVERAGE is 2.9 mph (the Zion Narrows Riverside Walk, flat and
-    // short), so 4.0 leaves headroom for a brisk day and still rejects every
-    // synthesized clock measured. See the note in parseGpx.
-    const MAX_AVG_MPH = 4.0;
-    const MAX_P95_MPH = 6.0;        // real tracks sit under 4.1; the fake ones start at 8.3
 
     /**
-     * Parses GPX text into an evenly spaced elevation track.
-     * `corrected` is this trail's entry from ground-elevations.json (optional);
-     * when present its distance-sampled ground profile replaces GPS altitude.
-     * Returns null when the file can't yield a drawable profile.
+     * The baked file -> SAMPLE_COUNT evenly spaced points of the day, each with
+     * its mile, its height and its place on the line. Null when the file holds
+     * no heights to draw.
+     *
+     * The line comes in pieces, broken wherever the recording was paused, and
+     * the distance along it does not count the breaks. The 120 heights were
+     * measured evenly along that same distance, so position maps straight across.
      */
-    function parseGpx(xmlText, corrected) {
-        const xml = new DOMParser().parseFromString(xmlText, 'application/xml');
-        const trkpts = [...xml.querySelectorAll('trkpt')];
-        if (trkpts.length < 2) return null;
+    function fromTrack({ miles, line, heights }) {
+        if (!heights || heights.length < 2 || !miles) return null;
 
-        const raw = [];
-        for (const pt of trkpts) {
-            const eleNode = pt.querySelector('ele');
-            if (!eleNode) continue;
-            raw.push({
-                lat: parseFloat(pt.getAttribute('lat')),
-                lon: parseFloat(pt.getAttribute('lon')),
-                ele: parseFloat(eleNode.textContent) * 3.28084 // meters -> feet
-            });
-        }
-        if (raw.length < 2) return null;
-
-        // Cumulative trail miles (haversine between consecutive points)
-        const R = 3958.8;
+        // how far along the drawn line each point is (planar is plenty here:
+        // only the PROPORTION is used, and the miles come from the file)
+        const span = (p, q) => Math.hypot(p[0] - q[0], (p[1] - q[1]) * Math.cos(p[0] * Math.PI / 180));
+        const FT_PER_DEG = 365200;
+        const points = [], along = [], pauses = [];
         let dist = 0;
-        raw.forEach((p, i) => {
-            if (i > 0) {
-                const a = raw[i - 1];
-                const dLat = (p.lat - a.lat) * Math.PI / 180;
-                const dLon = (p.lon - a.lon) * Math.PI / 180;
-                const s = Math.sin(dLat / 2) ** 2 +
-                    Math.cos(a.lat * Math.PI / 180) * Math.cos(p.lat * Math.PI / 180) * Math.sin(dLon / 2) ** 2;
-                dist += 2 * R * Math.asin(Math.sqrt(s));
-            }
-            p.mi = dist;
+        line.forEach((piece, n) => {
+            const before = n && line[n - 1][line[n - 1].length - 1];
+            // Most pauses are a few steps wide (a phone in a pocket). Only the
+            // ones that skipped real ground are worth telling a reader about.
+            if (before && span(before, piece[0]) * FT_PER_DEG >= PAUSE_FT) pauses.push(dist);
+            piece.forEach((p, i) => {
+                if (i) dist += span(p, piece[i - 1]);
+                points.push(p);
+                along.push(dist);
+            });
         });
-        if (dist === 0) return null;
 
-        // Smooth the elevation before drawing: raw GPS altitude is jittery
-        const smoothed = raw.map((p, i) => {
-            let sum = 0, n = 0;
-            const from = Math.max(0, i - SMOOTH_HALF_WINDOW);
-            const to = Math.min(raw.length - 1, i + SMOOTH_HALF_WINDOW);
-            for (let j = from; j <= to; j++) { sum += raw[j].ele; n++; }
-            return sum / n;
-        });
-        raw.forEach((p, i) => { p.ele = smoothed[i]; });
-
-        // Resample to evenly spaced points so the drawing (and hover lookup)
-        // is uniform no matter how unevenly the GPS recorded
-        const samples = [];
+        const samples = [], last = heights.length - 1;
         let k = 0;
         for (let i = 0; i < SAMPLE_COUNT; i++) {
-            const target = dist * i / (SAMPLE_COUNT - 1);
-            while (k < raw.length - 2 && raw[k + 1].mi < target) k++;
-            const a = raw[k], b = raw[k + 1];
-            const t = b.mi > a.mi ? (target - a.mi) / (b.mi - a.mi) : 0;
+            const f = i / (SAMPLE_COUNT - 1);
+            const target = dist * f;
+            while (k < points.length - 2 && along[k + 1] < target) k++;
+            const a = points[k], b = points[k + 1];
+            const t = along[k + 1] > along[k] ? (target - along[k]) / (along[k + 1] - along[k]) : 0;
+            const h = Math.min(last - 1, Math.floor(f * last));
+            // Between two heights the ground is drawn as a slope, except across a
+            // pause: that slope was never walked, so each side keeps its own height.
+            const pause = pauses.find(d => d / dist * last > h && d / dist * last < h + 1);
+            const share = pause === undefined ? f * last - h : (target <= pause ? 0 : 1);
             samples.push({
-                mi: target,
-                ele: a.ele + (b.ele - a.ele) * t,
-                lat: a.lat + (b.lat - a.lat) * t,
-                lon: a.lon + (b.lon - a.lon) * t
-            });
-        }
-
-        // Recorded tracks carry per-point clocks; AllTrails route downloads
-        // don't. Capture the day's window when it exists (feeds the almanac).
-        const times = [...xml.querySelectorAll('trkpt > time')];
-        let startTime = null, endTime = null;
-        if (times.length >= 2) {
-            const first = new Date(times[0].textContent);
-            const last = new Date(times[times.length - 1].textContent);
-            if (!isNaN(first) && !isNaN(last) && last > first) {
-                startTime = first;
-                endTime = last;
-            }
-        }
-
-        // ---- Is this clock a record of somebody WALKING? --------------------
-        // A GPX carries two independent things: where you went, and when. The
-        // route is reliable. The clock is not always, because some apps THIN the
-        // recording on export and then re-stamp the survivors on a made-up
-        // cadence — the shape of the walk survives, the timing does not.
-        //
-        // Measured across every track in this Atlas (31 July 2026): AllTrails
-        // exports put their points 3.5-3.7 m apart and peak around 4 mph; the
-        // six onX web exports put them 5.3-7.8 m apart and peak between 8 and
-        // 20 mph. Twenty miles an hour is not a person on a trail, and it was
-        // printing "1h 08m on the trail" on a 7.2-mile day.
-        //
-        // TWO tests, because either alone misses a real case. The whole-track
-        // average catches the badly wrong ones; the 95th-percentile step catches
-        // a track whose total happens to look reasonable anyway (tta_120
-        // averages an innocent 1.6 mph and still steps at 8.3).
-        // `tools/check-track-clock.py` is the same arithmetic, run offline over
-        // the whole logbook — keep the two thresholds in step.
-        //
-        // NO CLOCK IS BETTER THAN A WRONG CLOCK. A track that fails is still
-        // drawn in full, and its profile, its miles and its climb are untouched;
-        // only the hours are withheld. `recorded_times` on the record is never
-        // tested against this, because a hand-verified window is the truth by
-        // definition and must always win.
-        let clockWalked = startTime !== null;
-        if (clockWalked) {
-            const hours = (endTime - startTime) / 3600000;
-            const avgMph = hours > 0 ? dist / hours : Infinity;
-            const steps = [];
-            for (let i = 1; i < trkpts.length; i++) {
-                const ta = trkpts[i - 1].querySelector('time');
-                const tb = trkpts[i].querySelector('time');
-                if (!ta || !tb) continue;
-                const dt = (new Date(tb.textContent) - new Date(ta.textContent)) / 1000;
-                if (!(dt > 0 && dt < 120)) continue;   // skip pauses and backwards strays
-                const la = parseFloat(trkpts[i - 1].getAttribute('lat'));
-                const lo = parseFloat(trkpts[i - 1].getAttribute('lon'));
-                const lb = parseFloat(trkpts[i].getAttribute('lat'));
-                const lp = parseFloat(trkpts[i].getAttribute('lon'));
-                if ([la, lo, lb, lp].some(isNaN)) continue;
-                const dLat = (lb - la) * Math.PI / 180, dLon = (lp - lo) * Math.PI / 180;
-                const s = Math.sin(dLat / 2) ** 2 +
-                    Math.cos(la * Math.PI / 180) * Math.cos(lb * Math.PI / 180) * Math.sin(dLon / 2) ** 2;
-                steps.push((2 * R * Math.asin(Math.sqrt(s))) / (dt / 3600));
-            }
-            steps.sort((a, b) => a - b);
-            const p95 = steps.length ? steps[Math.floor(steps.length * 0.95)] : 0;
-            clockWalked = avgMph <= MAX_AVG_MPH && p95 <= MAX_P95_MPH;
-        }
-
-        // Ground truth wins. The corrected profile is sampled evenly along the
-        // same distance axis as `samples`, so position maps straight across —
-        // only the heights change, never the route or the mile axis.
-        const prof = corrected && corrected.profile;
-        if (prof && prof.length > 1) {
-            const last = prof.length - 1;
-            samples.forEach((s, i) => {
-                const f = (i / (SAMPLE_COUNT - 1)) * last;
-                const a = Math.floor(f), b = Math.min(last, a + 1);
-                s.ele = prof[a] + (prof[b] - prof[a]) * (f - a);
+                mi: miles * f,
+                ele: heights[h] + (heights[h + 1] - heights[h]) * share,
+                lat: a[0] + (b[0] - a[0]) * t,
+                lon: a[1] + (b[1] - a[1]) * t
             });
         }
 
         return {
             samples,
-            totalMiles: dist,
-            corrected: !!prof,
-            // The authoritative high/low come from the corrected profile itself,
-            // not from the resampled curve — resampling can shave a foot or two
-            // off a sharp peak, and this number must equal the Summit vital.
-            minEle: prof ? corrected.low_ft : Math.min(...samples.map(s => s.ele)),
-            maxEle: prof ? corrected.high_ft : Math.max(...samples.map(s => s.ele)),
-            startTime,
-            endTime,
-            // false when the file's timestamps describe a pace nobody walks.
-            // The almanac shows no clock rather than a wrong one.
-            clockWalked
+            totalMiles: miles,
+            pauses: pauses.map(d => d / dist * miles),   // the miles it paused at
+            // From the heights themselves, not the resampled curve, which can
+            // shave a foot or two off a sharp peak: this must equal the Summit vital.
+            minEle: Math.min(...heights),
+            maxEle: Math.max(...heights)
         };
     }
 
@@ -274,26 +171,54 @@ const AtlasShape = (() => {
             grid += `<line x1="${x(m)}" y1="${H - padB}" x2="${x(m)}" y2="${H - padB + 5}" stroke="${tickColor}" stroke-width="1"/>`;
         }
 
-        // The terrain: a filled area under an evergreen line
-        const linePts = samples.map(s => `${x(s.mi).toFixed(1)},${y(s.ele).toFixed(1)}`).join(' ');
-        const areaPath = `M ${x(0)},${y(samples[0].ele)} ` +
-            samples.slice(1).map(s => `L ${x(s.mi).toFixed(1)},${y(s.ele).toFixed(1)}`).join(' ') +
-            ` L ${x(totalMiles)},${H - padB} L ${x(0)},${H - padB} Z`;
+        // The terrain: a filled area under an evergreen line, in one stretch
+        // unless the recording was paused. There the paper shows through and a
+        // faint dashed line joins the two sides: ground crossed, not recorded.
+        const stretches = [[]];
+        // Two pauses a few steps apart are one break: Mist Falls has a pair, and
+        // the sliver between them is narrower than the mark itself.
+        const cuts = [];
+        track.pauses.map(x).forEach(c => {
+            if (!cuts.length || c - cuts[cuts.length - 1] > PAUSE_PX * 2) cuts.push(c);
+        });
+        samples.forEach(s => {
+            const at = x(s.mi);
+            while (stretches.length <= cuts.filter(c => at > c).length) stretches.push([]);
+            stretches[stretches.length - 1].push([at, y(s.ele)]);
+        });
+        stretches.forEach((run, i) => {       // trim each side back from its break
+            const from = i ? cuts[i - 1] + PAUSE_PX / 2 : -Infinity;
+            const to = i < cuts.length ? cuts[i] - PAUSE_PX / 2 : Infinity;
+            if (i) run[0] = [from, run[0][1]];
+            if (i < cuts.length) run[run.length - 1] = [to, run[run.length - 1][1]];
+            stretches[i] = run.filter(p => p[0] >= from && p[0] <= to);
+        });
+        const at = p => `${p[0].toFixed(1)},${p[1].toFixed(1)}`;
+        const linePath = stretches.map(run => 'M ' + run.map(at).join(' L ')).join(' ');
+        const areaPath = stretches.map(run =>
+            `M ${run[0][0].toFixed(1)},${H - padB} L ${run.map(at).join(' L ')} L ${run[run.length - 1][0].toFixed(1)},${H - padB} Z`).join(' ');
+        const breaks = stretches.slice(1).map((run, i) =>
+            `M ${at(stretches[i][stretches[i].length - 1])} L ${at(run[0])}`).join(' ');
 
         // Summit flag at the day's high point — but a near-flat stroll has no
         // summit worth flagging, so it only appears when the day really climbed
         let summit = '';
         if (range >= 120) {
             const peak = samples.reduce((a, b) => (b.ele > a.ele ? b : a));
+            // on the last recorded ground if the top is right where it paused
+            let peakX = x(peak.mi);
+            cuts.forEach(c => {
+                if (Math.abs(peakX - c) < PAUSE_PX / 2) peakX = c + (peakX <= c ? -1 : 1) * PAUSE_PX / 2;
+            });
             // The flag SITS at the drawn high point but READS the authoritative
             // figure, so it always states the same number as the Summit vital.
             const peakFt = Math.round(track.maxEle);
             // Flag text flips to the left when the peak sits near the right edge
-            const flagLeft = x(peak.mi) > W - 130;
+            const flagLeft = peakX > W - 130;
             summit = `
-              <line x1="${x(peak.mi)}" y1="${y(peak.ele)}" x2="${x(peak.mi)}" y2="${y(peak.ele) - 16}" stroke="${evergreen}" stroke-width="1.5"/>
-              <path d="M ${x(peak.mi)},${y(peak.ele) - 16} l ${flagLeft ? -12 : 12},4 l ${flagLeft ? 12 : -12},4 Z" fill="${trailGreen}"/>
-              <text x="${x(peak.mi) + (flagLeft ? -16 : 16)}" y="${y(peak.ele) - 8}" text-anchor="${flagLeft ? 'end' : 'start'}" font-size="13" font-weight="700" fill="${evergreen}">${peakFt.toLocaleString()} ft</text>`;
+              <line x1="${peakX}" y1="${y(peak.ele)}" x2="${peakX}" y2="${y(peak.ele) - 16}" stroke="${evergreen}" stroke-width="1.5"/>
+              <path d="M ${peakX},${y(peak.ele) - 16} l ${flagLeft ? -12 : 12},4 l ${flagLeft ? 12 : -12},4 Z" fill="${trailGreen}"/>
+              <text x="${peakX + (flagLeft ? -16 : 16)}" y="${y(peak.ele) - 8}" text-anchor="${flagLeft ? 'end' : 'start'}" font-size="13" font-weight="700" fill="${evergreen}">${peakFt.toLocaleString()} ft</text>`;
         }
 
         el.innerHTML = `
@@ -306,7 +231,8 @@ const AtlasShape = (() => {
             </defs>
             ${grid}
             <path d="${areaPath}" fill="url(#shape-terrain-fill)"/>
-            <polyline points="${linePts}" fill="none" stroke="${evergreen}" stroke-width="2.5" stroke-linejoin="round"/>
+            <path d="${linePath}" fill="none" stroke="${evergreen}" stroke-width="2.5" stroke-linejoin="round"/>
+            ${breaks ? `<path class="shape-pause" d="${breaks}" fill="none" stroke="${evergreen}" stroke-width="1.2" stroke-dasharray="2 3" opacity="0.6"/>` : ''}
             ${summit}
             ${labels}
             <line class="shape-crosshair" x1="0" y1="${padT}" x2="0" y2="${H - padB}" stroke="${evergreen}" stroke-width="1" stroke-dasharray="3 3" opacity="0"/>
@@ -350,5 +276,5 @@ const AtlasShape = (() => {
         el.__atlasShapeClear = clear;   // so the page can force it on layout changes
     }
 
-    return { parseGpx, render };
+    return { fromTrack, render };
 })();

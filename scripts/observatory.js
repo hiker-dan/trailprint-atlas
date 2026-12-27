@@ -973,15 +973,15 @@
        degrees: a degree of longitude shrinks with latitude, so a Denali trace
        and a Joshua Tree trace would be drawn on two different rulers. */
     function spMetres(segments) {
-        const pts = [];
-        segments.forEach(seg => seg.forEach(c => pts.push(c)));   // [lat, lng]
+        const pts = [], starts = new Set();   // where each unbroken recording begins
+        segments.forEach(seg => { starts.add(pts.length); seg.forEach(c => pts.push(c)); });   // [lat, lng]
         if (pts.length < 2) return null;
         const lat0 = pts.reduce((s, c) => s + c[0], 0) / pts.length;
         const kx = 111320 * Math.cos(lat0 * Math.PI / 180), ky = 110540;
         const xy = pts.map(c => [c[1] * kx, -c[0] * ky]);
         const xs = xy.map(p => p[0]), ys = xy.map(p => p[1]);
         const x0 = Math.min(...xs), y0 = Math.min(...ys);
-        return { pts: xy.map(p => [p[0] - x0, p[1] - y0]),
+        return { pts: xy.map(p => [p[0] - x0, p[1] - y0]), starts,
                  w: Math.max(...xs) - x0, mh: Math.max(...ys) - y0 };
     }
 
@@ -1002,6 +1002,7 @@
             }
         };
         for (let i = 1; i < it.pts.length; i++) {
+            if (it.starts.has(i)) continue;   // the recorder was paused: nothing was walked here
             const a = it.pts[i - 1], b = it.pts[i];
             const ax = a[0] * scale, ay = a[1] * scale, bx = b[0] * scale, by = b[1] * scale;
             const n = Math.max(1, Math.ceil(Math.hypot(bx - ax, by - ay) / (SP_CELL * 0.6)));
@@ -1177,7 +1178,7 @@
             const svg = svgEl('svg', { viewBox: `0 0 ${W} ${H}`, width: W, height: H });
             svg.appendChild(svgEl('rect', { x: 0.5, y: 0.5, width: W - 1, height: H - 1, class: 'sp-paper' }));
             (fit ? fit.place : []).forEach(({ it: sp, x, y }) => {
-                const d = 'M' + sp.pts.map(p => `${(x + p[0] * fit.scale).toFixed(1)},${(y + p[1] * fit.scale).toFixed(1)}`).join('L');
+                const d = sp.pts.map((p, i) => `${sp.starts.has(i) ? 'M' : 'L'}${(x + p[0] * fit.scale).toFixed(1)},${(y + p[1] * fit.scale).toFixed(1)}`).join('');
                 const g = svgEl('g', {});
                 const line = svgEl('path', { d, class: 'sp-trace', stroke: yearColor(hikeYear(sp.h)), 'stroke-width': 1.6 });
                 g.appendChild(line);

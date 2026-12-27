@@ -25,7 +25,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     let walkers = [];         // the scrub marker, one per glass
     let mediaItems = [];      // photos + videos for the lightbox
     let currentMediaIndex = 0;
-    let currentTrack = null;  // the parsed GPX; the acetate redraws from it on resize
+    let currentTrack = null;  // the day's samples; the acetate redraws from it on resize
     let currentInk = null;
 
     // The acetate is a fixed height on this page. The map is the point, so the
@@ -216,7 +216,7 @@ document.addEventListener('DOMContentLoaded', async () => {
      * It used to be `display:none` until the network answered, and it sits
      * ABOVE the trail notes, the flora and fauna slips and the logbook — so its
      * arrival shoved four cards down the sheet. It did that TWICE, because the
-     * "On the trail" row waited on the GPX and landed separately.
+     * "On the trail" row waited on the track and landed separately.
      *
      * Now the ledger is ruled and present from first paint, holding its own
      * space, and both sources are settled before a single value is written. The
@@ -234,13 +234,9 @@ document.addEventListener('DOMContentLoaded', async () => {
         if (section.style.display === 'none') return;
 
         try {
-            // THE CARD OWES NOTHING TO THE GPX. The track is the biggest file
-            // this page loads — several are over 400 KB — and an early version
-            // of this awaited it so the clock row could settle before anything
-            // was drawn. That was zero layout shift bought at the price of the
-            // whole card waiting on a quarter-megabyte of coordinates, which on
-            // a slow connection is worse than the fault it replaced. The window
-            // is two timestamps, and they are baked (see build-almanac.py).
+            // The card waits on nothing but its own small file. The hours are baked
+            // beside the weather (see build-almanac.py), so the trail line can take
+            // as long as it likes without holding this back.
             const wx = await bakedAlmanac(hike.trail_id) || await liveAlmanac(hike);
             if (!wx) return;
             // Only a hike the bake has never seen falls back to the track.
@@ -261,21 +257,17 @@ document.addEventListener('DOMContentLoaded', async () => {
             $('peak-weather-temp').textContent = `${wx.apex_f}°F`;
             $('peak-weather-desc').textContent = weatherText(wx.apex_code);
 
-            // The clock usually rides on the GPX, but a track can be replaced
-            // (a recording that glitched, swapped for a clean route download)
+            // The clock usually comes from the recording, but a track can be
+            // replaced (one that glitched, swapped for a clean route download)
             // and lose its timestamps while the day's real hours are still
-            // known. `recorded_times` carries them; it wins when present.
-            // ...and a track whose timestamps describe a pace nobody walks
-            // carries no clock at all. Some apps thin the recording on export
-            // and re-stamp the survivors on a made-up cadence, which printed
-            // "1h 08m" on a 7.2-mile day. `clockWalked` is decided in
-            // AtlasShape.parseGpx, where the clock is read; the note there has
-            // the measurements. `recorded_times` is deliberately NOT tested —
-            // a hand-verified window is the truth by definition.
-            const window_ = hike.recorded_times || wx.on_trail;
+            // known. `recorded_times` carries them; it wins when present, and is
+            // never tested, because a hand-verified window is the truth. A
+            // recording whose clock describes a pace nobody walks was already
+            // turned away when the files were baked (tools/check-track-clock.py).
+            const window_ = hike.recorded_times || wx.on_trail || (track && track.clock);
             const clock = window_
                 ? { startTime: new Date(window_.start), endTime: new Date(window_.end) }
-                : (track && track.clockWalked ? track : null);
+                : null;
             renderOnTrailCard(clock, wx.utc_offset,
                               minutesOfDay(wx.sunrise), minutesOfDay(wx.sunset));
 
@@ -772,23 +764,17 @@ document.addEventListener('DOMContentLoaded', async () => {
         if (hike.gpx_file) {
             acetate.style.display = '';
             const mapsForThisRender = mapTopo;
-            trackPromise = Promise.all([
-                fetch(`data/trails/${hike.gpx_file}`).then(res => {
-                    if (!res.ok) throw new Error(`GPX fetch failed: ${res.status}`);
-                    return res.text();
-                }),
-                groundProfile(hike.trail_id)
-            ])
-                .then(([gpxText, ground]) => {
+            trackPromise = fetchRecord(`data/tracks/${hike.trail_id}.json`)
+                .then(file => {
                     // The visitor may have jumped to another hike mid-fetch;
                     // that map is gone, so quietly stand down.
-                    if (mapsForThisRender !== mapTopo) return null;
-                    return drawRoute(gpxText, hike, ink, ground);
+                    if (mapsForThisRender === mapTopo) drawRoute(file, hike, ink);
+                    return file;
                 })
                 .catch(err => {
-                    console.error('Could not load the GPX track:', err);
+                    console.error('Could not load the track:', err);
                     acetate.style.display = 'none';
-                    if (hike.latitude && hike.longitude) markTrailhead(hike, ink);
+                    if (mapsForThisRender === mapTopo && hike.latitude && hike.longitude) markTrailhead(hike, ink);
                     return null;
                 });
         } else {
@@ -842,67 +828,53 @@ document.addEventListener('DOMContentLoaded', async () => {
     }
 
     /**
-     * Draws the GPX on both glasses and wires the acetate to it. One fetch,
-     * one parse for the line and waypoints; AtlasShape re-reads the same text
-     * for the elevation profile.
+     * Lets one stroke draw itself in, the way ink does on the map page: hidden
+     * behind its own dash, then released `after` seconds in, over `seconds`.
      */
-    /**
-     * This trail's USGS-corrected ground profile from elevations.json, as
-     * AtlasShape wants it. One fetch serves the whole session (and the file is
-     * usually already cached from the homepage's True Ascents). Returns null
-     * when the trail hasn't been corrected yet, so the GPX's own readings stand.
-     */
-    let elevationsPromise = null;
-    function groundProfile(trailId) {
-        if (!elevationsPromise) {
-            elevationsPromise = fetch('data/elevations.json')
-                .then(r => (r.ok ? r.json() : {}));
-        }
-        return orElse(elevationsPromise, {}).then(all => {
-            const profile = all[trailId];
-            if (!Array.isArray(profile) || profile.length < 2) return null;
-            return { profile, high_ft: Math.max(...profile), low_ft: Math.min(...profile) };
-        });
+    function inkIn(path, length, after, seconds, easing) {
+        path.style.strokeDasharray = length;
+        path.style.strokeDashoffset = length;
+        path.getBoundingClientRect();   // force layout so the transition runs
+        path.style.transition = `stroke-dashoffset ${seconds}s ${easing} ${after}s`;
+        path.style.strokeDashoffset = 0;
+        setTimeout(() => {
+            path.style.transition = 'none';
+            path.style.strokeDasharray = 'none';
+        }, (after + seconds) * 1000 + 300);
     }
 
-    function drawRoute(gpxText, hike, ink, ground) {
-        const xml = new DOMParser().parseFromString(gpxText, 'application/xml');
-        const latlngs = [...xml.querySelectorAll('trkpt')]
-            .map(pt => [parseFloat(pt.getAttribute('lat')), parseFloat(pt.getAttribute('lon'))])
-            .filter(p => !isNaN(p[0]) && !isNaN(p[1]));
-        if (latlngs.length < 2) {
-            $('acetate').style.display = 'none';
-            markTrailhead(hike, ink);
-            return null;
-        }
+    /**
+     * Draws the hike's baked track file (tools/build-trails.py) on both glasses
+     * and wires the acetate to it. The line comes in PIECES, one per unbroken
+     * recording: joined up, a pause drew a ruler-straight stroke across ground
+     * nobody walked.
+     */
+    function drawRoute(file, hike, ink) {
+        const start = file.line[0][0];
 
-        routeBounds = L.latLngBounds(latlngs);
+        routeBounds = L.latLngBounds(file.line.flat());
         frameMaps();   // the extent is known now — frame it before the ink draws
 
         [mapTopo, mapSat].forEach(m => {
-            const line = L.polyline(latlngs, { color: ink, weight: 4, opacity: 0.96, interactive: false }).addTo(m);
-
-            // the ink draws itself in, the way it does on the map page, unless
-            // the visitor has asked their computer for less motion
-            const path = line.getElement();
-            if (path && path.getTotalLength && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
-                const len = path.getTotalLength();
-                path.style.strokeDasharray = len;
-                path.style.strokeDashoffset = len;
-                path.getBoundingClientRect();   // force layout so the transition runs
-                path.style.transition = 'stroke-dashoffset 2.4s ease';
-                path.style.strokeDashoffset = 0;
-                setTimeout(() => {
-                    path.style.transition = 'none';
-                    path.style.strokeDasharray = 'none';
-                }, 2700);
+            // the ink draws itself in, one piece after another in the order they
+            // were walked, unless the visitor has asked for less motion
+            const strokes = file.line.map(piece =>
+                L.polyline(piece, { color: ink, weight: 4, opacity: 0.96, interactive: false }).addTo(m).getElement());
+            if (strokes.every(p => p && p.getTotalLength) && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+                const lengths = strokes.map(p => p.getTotalLength());
+                const perPx = 2.4 / (lengths.reduce((a, b) => a + b, 0) || 1);
+                let drawn = 0;
+                strokes.forEach((p, i) => {
+                    inkIn(p, lengths[i], drawn * perPx, lengths[i] * perPx, strokes.length > 1 ? 'linear' : 'ease');
+                    drawn += lengths[i];
+                });
             }
 
             // trailhead: a year-ink dot at the exact point, the type's stamp beside it
-            L.circleMarker(latlngs[0], {
+            L.circleMarker(start, {
                 radius: 5, color: '#fffdf6', weight: 1.5, fillColor: ink, fillOpacity: 1, interactive: false
             }).addTo(m);
-            L.marker(latlngs[0], {
+            L.marker(start, {
                 interactive: false, keyboard: false,   // decoration, not a stop for the Tab key
                 icon: L.divIcon({
                     className: '', iconSize: [24, 24], iconAnchor: [-8, 30],
@@ -912,11 +884,7 @@ document.addEventListener('DOMContentLoaded', async () => {
 
             // waypoints (18 of the tracks carry them). Native titles, not popups:
             // the stage clips its overflow, and a popup would be cut off.
-            xml.querySelectorAll('wpt').forEach(wpt => {
-                const lat = parseFloat(wpt.getAttribute('lat'));
-                const lon = parseFloat(wpt.getAttribute('lon'));
-                if (isNaN(lat) || isNaN(lon)) return;
-                const name = wpt.querySelector('name')?.textContent || '';
+            file.waypoints.forEach(([lat, lon, name]) => {
                 L.circleMarker([lat, lon], {
                     radius: 3.5, color: '#fffdf6', weight: 1.2,
                     fillColor: '#3d3a30', fillOpacity: 0.85
@@ -924,7 +892,7 @@ document.addEventListener('DOMContentLoaded', async () => {
             });
 
             // the scrub marker the acetate walks along the trail
-            const walker = L.circleMarker(latlngs[0], {
+            const walker = L.circleMarker(start, {
                 radius: 6.5, color: '#fff', weight: 2, fillColor: '#c0392b',
                 fillOpacity: 0, opacity: 0, interactive: false, className: 'trail-walker'
             }).addTo(m);
@@ -932,15 +900,14 @@ document.addEventListener('DOMContentLoaded', async () => {
         });
 
         /* ----- the acetate ----- */
-        const track = AtlasShape.parseGpx(gpxText, ground);
+        const track = AtlasShape.fromTrack(file);
         if (!track) {
             $('acetate').style.display = 'none';
-            return null;
+            return;
         }
         currentTrack = track;
         currentInk = ink;
         drawAcetate();
-        return track;
     }
 
     /** A viewpoint, or a hike whose track we never had: just the stamp on the spot. */

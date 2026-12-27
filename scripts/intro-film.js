@@ -10,7 +10,7 @@
  * terrain and 30 zoom levels of tiles — measured at ~30 MB and 2,200 requests to
  * fly live, which is not something to ask of a visitor. Baked, it is one ~9 MB
  * video. But a video can never show a hike added tomorrow, so everything from
- * the cloud onward stays live and is rebuilt from trails.geojson on every load.
+ * the cloud onward stays live and is rebuilt from the trail lines on every load.
  *
  * WHAT MAKES THAT SAFE is `data/intro-film.json` — the film record, written by
  * tools/render-intro.py at the moment the video is baked. See the long note
@@ -384,9 +384,27 @@ function liftCover() {
 // GitHub project through a public mirror, which could change or vanish any day,
 // and which cost every opening three seconds whenever it was slow.
 const optional = url => fetch(url).then(r => r.ok ? r.json() : null).catch(() => null);
+//
+// The trails come through the home page's shared loader when it is there, so the
+// page downloads and unpacks them once. It hands back [lat, lng] pieces by trail
+// id; the map library wants GeoJSON, which is [lng, lat], so they are turned round
+// here. The cutting room has no shared loader and reads the spelled-out file.
+const trailFeatures = () => typeof fetchTrailGeometries !== 'function'
+    ? fetch(DATA + 'trails.geojson').then(r => r.json())
+    : fetchTrailGeometries().then(byTrail => ({
+        type: 'FeatureCollection',
+        features: Object.entries(byTrail).map(([trail_id, pieces]) => {
+            const lines = pieces.map(piece => piece.map(([lat, lng]) => [lng, lat]));
+            return {
+                type: 'Feature', properties: { trail_id },
+                geometry: lines.length === 1 ? { type: 'LineString', coordinates: lines[0] }
+                                             : { type: 'MultiLineString', coordinates: lines }
+            };
+        })
+    }));
 const [hikes, geo, statesGeo, filmRecord] = await Promise.all([
     fetch(DATA + 'hikes.json').then(r => r.json()),
-    fetch(DATA + 'trails.geojson').then(r => r.json()),
+    trailFeatures(),
     optional(ROOT + 'assets/us-states.json'),
     LIVE_FLIGHT ? null : optional(DATA + 'intro-film.json')
 ]);
@@ -972,7 +990,7 @@ if (!FAST_FORWARD && !skipped()) loadFilm();
 // This is what lets the second half of the film stay LIVE while the first half
 // is a finished picture. Add a hike tomorrow and it appears on the sheet, drawn
 // in its year's ink, with no re-render — because the sheet is built from
-// trails.geojson every time the page loads.
+// the trail lines every time the page loads.
 //
 // Without the record it would go wrong in two ways, and both are silent:
 //

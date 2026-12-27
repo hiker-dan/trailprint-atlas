@@ -34,7 +34,7 @@ The mechanical work, exactly to the Atlas's conventions:
   - writes the new record at the TOP of data/hikes.json in the exact field
     order and formatting of the existing records (description/flora/fauna
     are left empty — Claude drafts those in-session for your review)
-  - rebuilds data/trails.geojson via tools/build-trails.py
+  - rebuilds data/trails.geojson and data/tracks via tools/build-trails.py
   - verifies everything (valid JSON, unique id, GPX parses, every image
     live on Cloudinary) and prints a checklist
 
@@ -946,7 +946,7 @@ def execute(record, plan, creds):
         print(result.stdout.strip())
         if result.returncode != 0:
             print(result.stderr.strip())
-        checklist.append(("trails.geojson rebuilt", result.returncode == 0))
+        checklist.append(("trail lines rebuilt (trails.geojson and data/tracks)", result.returncode == 0))
 
     # 5. Tuck the processed intake files away (nothing is deleted).
     done_dir = os.path.join(INTAKE_DIR, f"processed-{record['trail_id']}")

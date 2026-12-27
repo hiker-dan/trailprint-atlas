@@ -1285,7 +1285,7 @@ document.addEventListener('DOMContentLoaded', async () => {
  * geometry normalised into a small square, drawn in the hike's year ink with
  * no basemap beneath it. Trackless outings (viewpoints) print as a single
  * mark. Equirectangular with a latitude correction, so shapes aren't stretched.
- * @param {Array|undefined} segments - [lat, lng] segment arrays from trails.geojson
+ * @param {Array|undefined} segments - [lat, lng] segment arrays from fetchTrailGeometries()
  * @param {string} color - the hike's year ink
  */
 function trailprintSVG(segments, color) {

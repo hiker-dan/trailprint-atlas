@@ -56,7 +56,7 @@ under the trail's id, as `high_ft`.
 hike. Take `high_ft` for the new `trail_id` and write it into the record's `summit_elevation`.
 
 The Atlas records **the boots, not the peak** — the height of the highest ground actually walked.
-A loop that tops out 17 ft below Mount Waterman's true summit says 8,020, not 8,038. The
+A loop that tops out 17 ft below Mount Waterman's true summit says 8,026, not 8,038. The
 mountain's own height is context and lives in `peak_name`.
 
 A summit with no named peak is still a summit: `peak_name` stays `null`, `summit_trail` stays

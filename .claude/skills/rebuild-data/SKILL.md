@@ -5,13 +5,14 @@ description: Rebuild the Atlas's generated data files (elevations, trails.geojso
 
 # Rebuilding the Atlas's derived data
 
-Six files in this repo are **generated**. None may be hand-edited; all are committed.
+These files are **generated**. None may be hand-edited; all are committed.
 
 | File | Written by | Rebuild when |
 |---|---|---|
-| `data/ground-elevations.json` | `correct-elevations.py` | a GPX **or a viewpoint** is added, or **replaced (needs flags, see below)** |
-| `data/trails.geojson` | `build-trails.py` | a GPX is added or replaced |
+| `data/ground-elevations.json` | `correct-elevations.py` | a GPX **or a viewpoint** is added or replaced, or a hike gains a `gpx_skip` |
+| `data/trails.json` and `data/trails.geojson` | `build-trails.py` | a GPX is added or replaced |
 | `data/elevations.json` | `build-trails.py` | (same run) |
+| `data/tracks/<trail_id>.json` | `build-trails.py` | (same run) what each hike page draws from |
 | `data/almanac.json` | `build-almanac.py` | a hike is added, its GPX is replaced, or its date changes (**moved coordinates need flags, see below**) |
 | `assets/countries.json` | `build-countries.py` | a hike lands in a **new country** |
 | `assets/atlas-frame.json` | `build-countries.py` | (same run) |
@@ -19,19 +20,15 @@ Six files in this repo are **generated**. None may be hand-edited; all are commi
 `data/intro-film.json` is also generated, but by the film pipeline — see "The film" below. It is
 not part of a routine rebuild.
 
-## A replaced GPX needs one extra step
+## A replaced GPX is noticed on its own
 
-`correct-elevations.py` skips any trail it already holds, and it cannot tell that the recording
-underneath has changed. After swapping a GPX, name the hike, then carry on with the normal order:
+Each row in `ground-elevations.json` keeps a short fingerprint of the recording it was measured from.
+Swap a GPX, or add a `gpx_skip` to a hike, and the plain command asks for that trail's heights again.
+`build-almanac.py` re-reads every hike's walking hours on every run, and asks for the weather again
+when a hike's date has changed. The one thing neither can see is a moved position on the record:
+`--only tta_NN --force`, on both tools for a viewpoint, on the almanac for a trailhead.
 
-```
-python3 tools/correct-elevations.py --only tta_NN --force
-```
-
-Without that, the map line changes while the elevation graph and summit height stay those of the
-old recording, and nothing says so. `build-almanac.py` needs no flags for this: it re-reads every
-hike's walking hours on every run, and asks for the weather again when a hike's date has changed.
-The one thing it cannot see is a moved trailhead: `build-almanac.py --only tta_NN --force`.
+If the hike is a summit, copy the new `high_ft` into `summit_elevation` afterwards. No tool does.
 
 ## The order is load-bearing
 
@@ -39,7 +36,7 @@ Run these **in this order**. All are stdlib-only Python and run from the repo ro
 
 ```
 python3 tools/correct-elevations.py     # 1. ask USGS what the ground truly is
-python3 tools/build-trails.py           # 2. GPX -> trails.geojson + elevations.json
+python3 tools/build-trails.py           # 2. GPX -> trails.json/.geojson + elevations.json + tracks/
 python3 tools/build-almanac.py          # 3. one Open-Meteo call per new hike
 python3 tools/build-countries.py        # 4. no-op unless a new country appeared
 ```
@@ -53,14 +50,14 @@ page's acetate both read. `build-trails.py` names any trail still riding on raw 
 its output; read that list, don't skip past it.
 
 **Step 3 is independent** of 1 and 2. It reads the GPX files themselves for the walking hours,
-never the elevations. (The *page* owes the GPX nothing: the hours are baked because the track is
-the largest file a hike page loads and a small weather card must not wait on it.) Order it last
+never the elevations. (No page reads a GPX: the hours are baked here, and again in each track file
+for a hike this step has not seen yet.) Order it last
 only for tidiness.
 
 **Run `build-countries.py` every time — it guards itself.** It is tempting to run it only when
 you know a hike landed somewhere new, but that puts a judgement call in a human's hands that the
 script already makes correctly and for free. It reads `hikes.json`, works out the set of
-countries actually walked, compares that against `assets/countries.json`, and **only touches the
+countries actually walked, compares that against `assets/countries.json` and the shared map, and **only touches the
 network if something is genuinely missing**. When nothing is, it prints "Every country already
 has a silhouette" and exits. Cost of a needless run: reading two small local files.
 
@@ -78,14 +75,17 @@ has to land on something.
 
 ## Flags
 
-- `correct-elevations.py` — incremental by default (only queries trails it hasn't seen).
+- `correct-elevations.py` — incremental by default (only queries trails it hasn't seen, or whose recording changed).
   `--force` re-queries everything; `--only tta_34` (comma-separated) targets specific trails.
   Falls back to the global `mapzen` model outside US 3DEP coverage.
 - `build-almanac.py` — same shape: incremental, `--force`, `--only tta_123`. Every run ends by
   checking each hike's clock against its own date and names any that are wrong. Open-Meteo applies
   the offset of the day you *ask*, so never store its `utc_offset_seconds` as it comes.
-- `build-trails.py` — takes no arguments; always rebuilds both outputs.
-- `build-countries.py` — `--force` only, read from raw argv.
+- `build-trails.py` — takes no arguments; always rebuilds all its outputs, and leaves a track file alone when nothing in it changed.
+- `build-countries.py` — `--force`, and `--wide`. The first hike in a new country redraws the home
+  page's small shared map too, re-centred and smaller, so **look at the home page after one**. It stops
+  and says so when the walked countries span more than half the globe: how that should look is Danny's
+  choice, and `--wide` draws it anyway.
 
 No flag can lose a row: the old file is always loaded first, a failed request keeps what was there,
 and `--force` means "ask again". Any failure exits 1. A file that exists but cannot be read stops

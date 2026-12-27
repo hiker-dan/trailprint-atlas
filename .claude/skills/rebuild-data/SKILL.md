@@ -9,7 +9,7 @@ Six files in this repo are **generated**. None may be hand-edited; all are commi
 
 | File | Written by | Rebuild when |
 |---|---|---|
-| `data/ground-elevations.json` | `correct-elevations.py` | a GPX is added, or **replaced (needs flags, see below)** |
+| `data/ground-elevations.json` | `correct-elevations.py` | a GPX **or a viewpoint** is added, or **replaced (needs flags, see below)** |
 | `data/trails.geojson` | `build-trails.py` | a GPX is added or replaced |
 | `data/elevations.json` | `build-trails.py` | (same run) |
 | `data/almanac.json` | `build-almanac.py` | a hike is added, its GPX is replaced, or its date changes (**moved coordinates need flags, see below**) |

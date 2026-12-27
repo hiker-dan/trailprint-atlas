@@ -18,6 +18,11 @@ per trail, plus the true high point. build-trails.py and the hike page's
 acetate both read it, so the graph's flag and the summit vitals can never
 disagree again.
 
+A viewpoint has no track, so it gets one number instead of a profile
+({"ground_ft": 28}): the height of the ground at its own coordinates. The trip
+page draws it standing there, where it used to borrow the height of whichever
+hikes were beside it and put a seaside stop at 2,677 ft.
+
 Runs locally, never ships. Network is only touched for trails not already in
 the file, so a normal rebuild is offline and instant. Re-run after adding a
 hike; pass --force to re-query everything.
@@ -163,9 +168,14 @@ def main():
 
     only = set(args.only.split(",")) if args.only else None
     queue = []
+    spots = []                  # no track, only somewhere to stand
     for h in hikes:
         tid, gpx = h["trail_id"], h.get("gpx_file")
         if not gpx:
+            if (only and tid not in only) or (tid in store and not args.force):
+                continue
+            if h.get("latitude") is not None and h.get("longitude") is not None:
+                spots.append((tid, (h["latitude"], h["longitude"]), h["trail_name"]))
             continue
         if only and tid not in only:
             continue
@@ -177,16 +187,29 @@ def main():
             continue
         queue.append((tid, path, h["trail_name"]))
 
-    if not queue:
+    failures = []
+    corrected = 0
+    if spots:
+        print(f"Asking the height of {len(spots)} places without a track...")
+        metres = query_dem([at for _, at, _ in spots])
+        for i, (tid, _, name) in enumerate(spots):
+            if metres is None or metres[i] is None:
+                print(f"  {tid:8} DEM lookup failed")
+                failures.append(tid)
+                continue
+            store[tid] = {"ground_ft": round(metres[i] * M2FT)}
+            corrected += 1
+            print(f"  {tid:8} {store[tid]['ground_ft']:>6,} ft   {name}")
+
+    if not queue and not spots:
         print(f"Nothing to do — {len(store)} trails already corrected.")
         return 0
 
     est = sum(math.ceil(PROFILE_POINTS / BATCH) for _ in queue) * THROTTLE_S
-    print(f"Correcting {len(queue)} trails against USGS 3DEP "
-          f"(~{est / 60:.1f} min)...\n")
+    if queue:
+        print(f"Correcting {len(queue)} trails against USGS 3DEP "
+              f"(~{est / 60:.1f} min)...\n")
 
-    failures = []
-    corrected = 0
     for n, (tid, path, name) in enumerate(queue, 1):
         pts = track_points(path)
         if not pts:
@@ -228,7 +251,7 @@ def main():
     if corrected:
         save(store)
         size = os.path.getsize(OUTPUT_PATH) / 1e3
-        print(f"\nground-elevations.json: {len(store)} trails ({size:.0f} KB)")
+        print(f"\nground-elevations.json: {len(store)} places ({size:.0f} KB)")
     else:
         print(f"\nground-elevations.json: left exactly as it was ({len(store)} trails)")
     if failures:

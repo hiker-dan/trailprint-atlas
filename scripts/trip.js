@@ -368,11 +368,32 @@ document.addEventListener('DOMContentLoaded', () => {
             }
             home[h.trail_id] = heads[heads.length - 1];
         });
-        if (heads.length > 1) {
-            L.polyline(heads, {
-                color: '#2f5c40', weight: 2, opacity: 0.5, dashArray: '7 7', interactive: false
+        /* THE GROUND TRAVELLED BETWEEN STOPS, worked out once for the map and the
+           traverse both. It runs from where one stop ENDED to where the next
+           began: measured start to start, six backpacking trips showed a drive
+           between days that were walked, because day two sets off miles from where
+           day one did and exactly where it stopped.
+
+           Both distances have to pass a mile. A one-way walk ends away from its own
+           trailhead, so a next stop back at that trailhead is not a journey, only
+           the walk to the car. */
+        const startOf = i => heads[i];
+        const endOf = i => {
+            const t = geometries[trip[i].trail_id];
+            return t && t.length ? t[t.length - 1][t[t.length - 1].length - 1] : heads[i];
+        };
+        const travelled = trip.map((h, i) => {
+            if (!i || !bounds[h.trail_id] || !bounds[trip[i - 1].trail_id]) return null;
+            const from = endOf(i - 1), to = startOf(i);
+            const km = havKm(from, to);
+            return Math.min(km, havKm(startOf(i - 1), to)) > 1.6 ? { from, to, km } : null;
+        });
+        travelled.forEach(leg => {
+            if (leg) L.polyline([leg.from, leg.to], {
+                color: '#2f5c40', weight: 2, opacity: 0.5, dashArray: '7 7',
+                interactive: false, className: 'travelled'
             }).addTo(map);
-        }
+        });
         const whole = L.latLngBounds(allPts.length ? allPts : heads);
 
         trip.forEach(h => {
@@ -597,13 +618,13 @@ document.addEventListener('DOMContentLoaded', () => {
             /* A gap belongs wherever ground was COVERED, not wherever the date
                changed: one trip's five stops all fall on a single day and still
                sit miles and 2,000 vertical feet apart. Past a mile gets a run. */
-            if (i > 0 && typeof h.latitude === 'number' && typeof trip[i - 1].latitude === 'number') {
-                const km = havKm([trip[i - 1].latitude, trip[i - 1].longitude], [h.latitude, h.longitude]);
-                if (km > 1.6) segs.push({ travel: true, mi: Math.round(km * 0.621), w: km > 40 ? 46 : 34 });
-            }
+            const leg = travelled[i];
+            if (leg) segs.push({ travel: true, mi: Math.round(leg.km * 0.621), w: leg.km > 40 ? 46 : 34 });
             const prof = elevations[h.trail_id];
+            const ft = (elevations.viewpoints || {})[h.trail_id];   // the one height it stands at
             segs.push({
                 h, prof, ix: i, vp: isViewpoint(h),
+                ft: prof || ft === undefined ? null : ft,
                 w: prof ? Math.max(74, Math.min(280, (h.miles || 1) * 26)) : (isViewpoint(h) ? 38 : 52)
             });
         });
@@ -620,8 +641,9 @@ document.addEventListener('DOMContentLoaded', () => {
             const raw = segs.reduce((s, g) => s + g.w, 0);
             const gutter = LEVEL ? 0 : AXIS_W;
             const k = (W - gutter) / raw;
-            const base = H - 42, top = 14;
-            const vals = segs.filter(g => g.prof).flatMap(g => g.prof);
+            const base = H - 42;
+            const spots = segs.filter(g => g.ft != null).map(g => g.ft);
+            const vals = segs.filter(g => g.prof).flatMap(g => g.prof).concat(spots);
             /* the floor is the trip's OWN lowest ground, not sea level — seeding
                the minimum at 0 put a 4,100 ft plateau at the top of the plot and
                filled everything beneath it */
@@ -631,6 +653,9 @@ document.addEventListener('DOMContentLoaded', () => {
                climbs 394 ft across five desert loops drew like an alpine range —
                the shape was honest, the impression was a lie */
             const spanFt = Math.max(hi - lo, 900);
+            // a viewpoint's diamond floats above its ground, so one standing at the
+            // top of the plot needs the headroom or it runs into the heading
+            const top = !LEVEL && spots.some(ft => (hi - ft) / spanFt < 0.12) ? 30 : 14;
             const y = LEVEL ? (() => base) : (ft => base - (ft - lo) / spanFt * (base - top));
             rangeEl.textContent = LEVEL
                 ? `Level ground · ${gain.toLocaleString()} ft climbed all trip`
@@ -700,7 +725,8 @@ document.addEventListener('DOMContentLoaded', () => {
                the last trail left off to where the next begins — driving from
                sea level to 2,700 ft is elevation gained, and drawing it flat
                left a vertical wall at every trailhead. A viewpoint has no track
-               of its own, so it rides that ramp, which is what it did in life. */
+               of its own, so the ramp passes through it at the height it really
+               stands at. One nobody has measured yet just rides the ramp. */
             const endY = g => y(g.prof[g.prof.length - 1]);
             const startY = g => y(g.prof[0]);
             segs.forEach(g => {
@@ -717,10 +743,22 @@ document.addEventListener('DOMContentLoaded', () => {
                 for (let q = j; q < segs.length; q++) if (segs[q].prof) { b = startY(segs[q]); break; }
                 const yA = a !== null ? a : (b !== null ? b : base);
                 const yB = b !== null ? b : (a !== null ? a : base);
-                const at = xx => yA + (yB - yA) * ((xx - rx0) / Math.max(1, rx1 - rx0));
+                // the measured viewpoints on this ramp, each a point it must pass
+                const via = segs.slice(i, j).filter(g => g.ft != null).map(g => [g.x0 + g.px / 2, y(g.ft)]);
+                // a trip that opens or closes on a viewpoint starts or ends level with it
+                const knots = [[rx0, a === null && via.length ? via[0][1] : yA], ...via,
+                               [rx1, b === null && via.length ? via[via.length - 1][1] : yB]];
+                const at = xx => {
+                    const past = knots.findIndex((p, m) => m && p[0] >= xx);
+                    const n = past < 0 ? knots.length - 1 : past;
+                    const [p, q] = [knots[n - 1], knots[n]];
+                    return p[1] + (q[1] - p[1]) * ((xx - p[0]) / Math.max(1, q[0] - p[0]));
+                };
                 for (let q = i; q < j; q++) {
-                    segs[q].pts = [[segs[q].x0, at(segs[q].x0)],
-                                   [segs[q].x0 + segs[q].px, at(segs[q].x0 + segs[q].px)]];
+                    const g = segs[q], xs = [g.x0, g.x0 + g.px];
+                    if (g.ft != null) xs.splice(1, 0, g.x0 + g.px / 2);
+                    g.pts = xs.map(xx => [xx, at(xx)]);
+                    g.midY = at(g.x0 + g.px / 2);
                 }
                 i = j;
             }
@@ -829,7 +867,7 @@ document.addEventListener('DOMContentLoaded', () => {
                 const s = { g, id: g.h.trail_id, vp: g.vp, cx };
 
                 if (g.vp) {
-                    const cy = (g.pts[0][1] + g.pts[1][1]) / 2 - 13;
+                    const cy = g.midY - 13;
                     s.cy = cy;
                     s.shape = el('path', {
                         d: diamond(cx, cy, 8.5), fill: '#f0e7cf', stroke: '#7a6846',
@@ -842,7 +880,7 @@ document.addEventListener('DOMContentLoaded', () => {
                     grp.appendChild(s.shape);
                 } else {
                     const cy = g.prof ? y(g.prof[Math.floor(g.prof.length / 2)])
-                                     : (g.pts[0][1] + g.pts[1][1]) / 2;
+                                     : g.midY;
                     s.leader = el('line', {
                         x1: cx, y1: cy, x2: cx, y2: base,
                         stroke: '#7a6846', 'stroke-opacity': 0.3, 'stroke-dasharray': '3 3'

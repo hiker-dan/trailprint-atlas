@@ -131,13 +131,23 @@ def main():
     warnings = []
     elevations = {}
     uncorrected = []
+    spots = {}
+    unmeasured = []
     points_before = points_after = 0
 
     referenced = set()
     for hike in hikes:
         gpx_name = hike.get("gpx_file")
         if not gpx_name:
-            continue  # viewpoints / missing tracks render as dots, not lines
+            # viewpoints / missing tracks render as dots, not lines. The height of
+            # the ground there is ONE number, not a profile, so it is filed apart
+            # from the climbs, where nothing that draws a climb can pick it up.
+            spot = ground.get(hike["trail_id"], {}).get("ground_ft")
+            if spot is not None:
+                spots[hike["trail_id"]] = spot
+            elif hike.get("latitude") is not None:
+                unmeasured.append(hike["trail_id"])
+            continue
         referenced.add(gpx_name)
         gpx_path = os.path.join(TRAILS_DIR, gpx_name)
         if not os.path.exists(gpx_path):
@@ -184,7 +194,7 @@ def main():
 
     collection = {"type": "FeatureCollection", "features": features}
     write_json(OUTPUT_PATH, collection, separators=(",", ":"))
-    write_json(ELEV_OUTPUT_PATH, elevations, separators=(",", ":"))
+    write_json(ELEV_OUTPUT_PATH, {**elevations, "viewpoints": spots}, separators=(",", ":"))
 
     raw_bytes = sum(
         os.path.getsize(os.path.join(TRAILS_DIR, n))
@@ -194,7 +204,11 @@ def main():
     print(f"trails.geojson: {len(features)} trails")
     print(f"elevations.json: {len(elevations)} profiles "
           f"({os.path.getsize(ELEV_OUTPUT_PATH) / 1e3:.0f} KB), "
-          f"{len(elevations) - len(uncorrected)} USGS-corrected")
+          f"{len(elevations) - len(uncorrected)} USGS-corrected, "
+          f"and the height of {len(spots)} viewpoints")
+    if unmeasured:
+        print(f"  viewpoints with no height yet: {', '.join(unmeasured)}\n"
+              f"  -> run: python3 tools/correct-elevations.py")
     if uncorrected:
         print(f"  still on raw GPS altitude: {', '.join(uncorrected)}\n"
               f"  -> run: python3 tools/correct-elevations.py")

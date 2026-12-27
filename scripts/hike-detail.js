@@ -99,10 +99,13 @@ document.addEventListener('DOMContentLoaded', async () => {
         filmStrip.style.display = showNav ? 'flex' : 'none';
     }
 
-    const openLightbox = (i) => { lightbox.classList.add('visible'); showMedia(i); };
+    const modal = atlasModal(lightbox);   // config.js: focus, the page behind, double-clicks
+    const openLightbox = (i) => { lightbox.classList.add('visible'); showMedia(i); modal.open(); };
     const closeLightbox = () => {
         lightbox.classList.remove('visible');
         modalVideoContainer.innerHTML = '';
+        blurUpClear(modalImage);
+        modal.close();
     };
 
     $('modal-prev-btn').addEventListener('click', e => { e.stopPropagation(); showMedia(currentMediaIndex - 1); });

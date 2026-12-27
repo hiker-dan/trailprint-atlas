@@ -765,6 +765,7 @@ a.log-entry:hover { background: #f7f0dc; }
     background: radial-gradient(ellipse at 50% 45%, #2a2115 0%, #100c07 100%);
 }
 .lightbox.visible { display: flex; }
+.lightbox:focus { outline: none; }
 .lb-frame {
     position: relative;
     max-width: 88vw;

@@ -39,23 +39,32 @@
     }
 
     // ---- The page's photo lightbox (same conventions as the hike page) ----
-    let lb = null, lbIds = [], lbIdx = 0;
+    let lb = null, modal = null, lbIds = [], lbIdx = 0;
     function openLightbox(ids, i) {
         if (!lb) {
             lb = document.createElement('div');
             lb.className = 'echo-lightbox';
-            lb.innerHTML = `<span class="lb-close">&times;</span>
-                <button class="lb-nav lb-prev" type="button">&#8249;</button>
+            lb.setAttribute('role', 'dialog');
+            lb.setAttribute('aria-modal', 'true');
+            lb.setAttribute('aria-label', 'Photo viewer');
+            lb.innerHTML = `<button class="lb-close" type="button" aria-label="Close">&times;</button>
+                <button class="lb-nav lb-prev" type="button" aria-label="Previous">&#8249;</button>
                 <img class="lb-main" alt="Trail photograph">
-                <button class="lb-nav lb-next" type="button">&#8250;</button>`;
+                <button class="lb-nav lb-next" type="button" aria-label="Next">&#8250;</button>`;
             document.body.appendChild(lb);
-            lb.querySelector('.lb-close').addEventListener('click', () => lb.classList.remove('visible'));
-            lb.addEventListener('click', e => { if (e.target === lb) lb.classList.remove('visible'); });
+            modal = atlasModal(lb);   // config.js: focus, the page behind, double-clicks
+            const shut = () => {
+                lb.classList.remove('visible');
+                blurUpClear(lb.querySelector('.lb-main'));
+                modal.close();
+            };
+            lb.querySelector('.lb-close').addEventListener('click', shut);
+            lb.addEventListener('click', e => { if (e.target === lb) shut(); });
             lb.querySelector('.lb-prev').addEventListener('click', () => showLb(lbIdx - 1));
             lb.querySelector('.lb-next').addEventListener('click', () => showLb(lbIdx + 1));
             document.addEventListener('keydown', e => {
                 if (!lb.classList.contains('visible')) return;
-                if (e.key === 'Escape') lb.classList.remove('visible');
+                if (e.key === 'Escape') shut();
                 if (e.key === 'ArrowLeft') showLb(lbIdx - 1);
                 if (e.key === 'ArrowRight') showLb(lbIdx + 1);
             });
@@ -63,6 +72,7 @@
         lbIds = ids;
         showLb(i);
         lb.classList.add('visible');
+        modal.open();
     }
     function showLb(i) {
         lbIdx = (i + lbIds.length) % lbIds.length;

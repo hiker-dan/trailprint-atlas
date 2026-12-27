@@ -269,11 +269,27 @@ function cloudinaryUrl(publicId, transform = 'q_auto,f_auto') {
  * can take a couple of seconds; the answer is preloading, not placeholders
  * (a holding card was tried July 2026 and retired — every variant flickered).
  * Loaded Image objects are cached so "is it warm?" survives across flips.
+ * One that FAILED is forgotten, so the next click asks again: kept, it was never
+ * asked for again, and that click showed some other photo until a reload.
  */
 const _photoCache = {};
 function blurUpPreload(url) {
-    if (!_photoCache[url]) { const im = new Image(); im.src = url; _photoCache[url] = im; }
+    if (!_photoCache[url]) {
+        const im = new Image();
+        im.addEventListener('error', () => { delete _photoCache[url]; }, { once: true });
+        im.src = url;
+        _photoCache[url] = im;
+    }
     return _photoCache[url];
+}
+/**
+ * Empty a viewer as it CLOSES, or the next photo opened starts on the last one.
+ * The token goes too, so a photo still travelling cannot land in a shut viewer.
+ * Never call this between flips: there the current frame holds, by decision.
+ */
+function blurUpClear(img) {
+    delete img.dataset.blurToken;
+    img.removeAttribute('src');
 }
 /**
  * Show a photo as fast as possible:
@@ -302,4 +318,49 @@ function blurUpShow(img, publicId, transform, neighborIds = []) {
         img.src = fullUrl;
         warmNeighbors();
     }, { once: true });
+}
+
+/**
+ * What a photo viewer owes the page around it, for both of the Atlas's viewers
+ * (hike page and Echoes). Every way of closing one must go through close(), or
+ * the page behind stays switched off.
+ *  - The page behind is switched off (inert) and held still, or the Tab key
+ *    walks through thumbnails nobody can see. inert does not stop the wheel.
+ *  - The viewer itself takes the focus, not its X, so somebody using a mouse is
+ *    not shown a ring around a button. Closing hands focus back.
+ *  - The second click of a double-click is dropped. It lands on whatever the
+ *    first one brought up: the backdrop, which closes, or an arrow, which flips.
+ */
+function atlasModal(box) {
+    const DOUBLE_CLICK_MS = 600;
+    const page = document.documentElement;
+    let back = null, off = [], openedAt = 0;
+    box.tabIndex = -1;
+    box.addEventListener('click', e => {
+        if (e.detail > 1 && performance.now() - openedAt < DOUBLE_CLICK_MS) {
+            e.stopPropagation();
+            e.preventDefault();
+        }
+    }, true);
+    return {
+        open() {
+            if (off.length) return;
+            openedAt = performance.now();
+            back = document.activeElement;
+            off = [...document.body.children].filter(el => el !== box && !el.inert);
+            off.forEach(el => { el.inert = true; });
+            // the scroll bar's width is kept, or the page behind would shift
+            page.style.paddingRight = `${window.innerWidth - page.clientWidth}px`;
+            page.style.overflow = 'hidden';
+            box.focus({ preventScroll: true });
+        },
+        close() {
+            off.forEach(el => { el.inert = false; });
+            off = [];
+            page.style.overflow = '';
+            page.style.paddingRight = '';
+            if (back) back.focus({ preventScroll: true });
+            back = null;
+        }
+    };
 }

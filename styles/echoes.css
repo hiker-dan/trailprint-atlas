@@ -183,7 +183,13 @@ body {
 }
 .echo-lightbox.visible { display: flex; }
 .echo-lightbox img { max-width: 90%; max-height: 80%; border-radius: 8px; }
-.lb-close { position: absolute; top: 20px; right: 35px; color: #fff; font-size: 40px; font-weight: bold; cursor: pointer; }
+/* no photo yet: without this the browser draws its broken-picture mark */
+.echo-lightbox img:not([src]) { visibility: hidden; }
+.echo-lightbox:focus { outline: none; }
+.lb-close {
+    position: absolute; top: 20px; right: 35px; padding: 0; background: none; border: none;
+    color: #fff; font-family: inherit; font-size: 40px; font-weight: bold; line-height: inherit; cursor: pointer;
+}
 .lb-nav {
     position: absolute; top: 50%; transform: translateY(-50%);
     background: rgba(0, 0, 0, 0.35); color: #fff; border: none;

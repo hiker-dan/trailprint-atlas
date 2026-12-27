@@ -805,7 +805,14 @@ document.addEventListener('DOMContentLoaded', async () => {
         renderAlmanac(hike, trackPromise);
 
         // First framing happens once the containers have their real size
-        requestAnimationFrame(() => { fitCollar(); frameMaps(); });
+        requestAnimationFrame(() => {
+            fitCollar();
+            frameMaps();
+            // On a slow line the title block is first measured in the browser's
+            // stand-in letters, which are wider, and a line that fits could be
+            // left on two rows. Measure once more when the real ones are here.
+            document.fonts.ready.then(fitCollar);
+        });
     }
 
     /**

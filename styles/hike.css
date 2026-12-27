@@ -35,6 +35,8 @@
 
 /* ===== the room: dark walnut around the glowing table ===== */
 body {
+    margin: 0;
+    font-family: var(--font-body);
     background: #3b2d1d linear-gradient(15deg, rgba(0,0,0,0.35), rgba(255,220,160,0.06) 55%, rgba(0,0,0,0.3));
     background-attachment: fixed;
 }

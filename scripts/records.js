@@ -94,11 +94,13 @@
        milestone ledger, the Effort Field and the Territories index all make. */
     function crossLight(root) {
         root.querySelectorAll('.rb-mount').forEach(m => {
-            m.addEventListener('mouseenter', () => {
+            const point = () => {
                 if (!window.AtlasKeyMap) return;
                 const ids = (m.dataset.ids || '').split(',').filter(Boolean);
                 if (ids.length) AtlasKeyMap.light(ids, m.dataset.name, m.dataset.place);
-            });
+            };
+            m.addEventListener('mouseenter', point);
+            m.addEventListener('focus', point);      // the keyboard's way of pointing
         });
     }
 

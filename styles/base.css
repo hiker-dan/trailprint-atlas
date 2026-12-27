@@ -185,6 +185,11 @@ nav#top-bar-container a {
 nav#top-bar-container a:hover {
     text-decoration: underline;
 }
+/* the page you are on (set by nav-updater.js) */
+nav#top-bar-container a[aria-current="page"] {
+    text-decoration: underline;
+    font-weight: bolder;
+}
 #main-nav {
     display: flex;
     justify-content: center;

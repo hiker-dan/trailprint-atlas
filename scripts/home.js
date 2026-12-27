@@ -87,7 +87,12 @@ const STRIP_DIGITS = 20;
         const built = [];
         odoDefs.forEach(d => {
             const stat = document.createElement('div'); stat.className = 'odo-stat';
+            // Read aloud, a reel is every numeral on its strip and never the
+            // figure, so the stat speaks as one picture with its own name.
+            stat.setAttribute('role', 'img');
+            stat.setAttribute('aria-label', `${d.value.toLocaleString()} ${d.label}`);
             const plate = document.createElement('div'); plate.className = 'odo-plate';
+            plate.setAttribute('aria-hidden', 'true');
             const strips = [];
             for (const ch of d.value.toLocaleString()) {
                 if (ch === ',') { const s = document.createElement('span'); s.className = 'odo-sep'; s.textContent = ','; plate.appendChild(s); continue; }
@@ -100,6 +105,7 @@ const STRIP_DIGITS = 20;
             }
             stat.appendChild(plate);
             const label = document.createElement('div'); label.className = 'odo-label'; label.textContent = d.label;
+            label.setAttribute('aria-hidden', 'true');
             stat.appendChild(label); grid.appendChild(stat);
             built.push(strips);
         });

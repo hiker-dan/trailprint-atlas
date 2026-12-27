@@ -967,7 +967,9 @@ document.addEventListener('DOMContentLoaded', async () => {
     }
 
     /* ----- the slides + their lightbox ----- */
+    let slideWatch = null;   // tells each mount whether it is in sight (hike.css pauses the rest)
     function buildSlides(hike) {
+        slideWatch?.disconnect();
         const strip = $('slide-strip');
         strip.innerHTML = '';
         filmStrip.innerHTML = '';
@@ -1017,9 +1019,12 @@ document.addEventListener('DOMContentLoaded', async () => {
         // Each mount stays "undeveloped" until its own frame arrives, so a
         // cold cache reads as a slide waiting on the light box rather than a
         // blank hole. Cached images are already complete by this point.
+        slideWatch = new IntersectionObserver(seen => seen.forEach(
+            s => s.target.classList.toggle('in-view', s.isIntersecting)));
         strip.querySelectorAll('.slide img').forEach(img => {
             const mount = img.closest('.slide');
-            const develop = () => mount.classList.add('loaded');
+            slideWatch.observe(mount);
+            const develop = () => { mount.classList.add('loaded'); slideWatch.unobserve(mount); };
             if (img.complete && img.naturalWidth) develop();
             else {
                 img.addEventListener('load', develop, { once: true });

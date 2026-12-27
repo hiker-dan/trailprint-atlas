@@ -4,27 +4,29 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Hike Details - The Trailprint Atlas</title>
-    <meta name="description" content="The logbook of the Trailprint Atlas — each hike's route, photos, trail notes, and that day's weather almanac.">
+    <meta name="description" content="One hike from the Trailprint Atlas: the route, photos, trail notes and that day's weather.">
     <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
     <link rel="icon" href="assets/favicon-32.png" type="image/png" sizes="32x32">
     <link rel="apple-touch-icon" href="assets/apple-touch-icon.png">
-    <!-- Link preview cards (Open Graph + Twitter). Per-hike previews arrive in Phase 2. -->
+    <!-- Link preview cards (Open Graph + Twitter). One card for every hike: the
+         services that draw these do not run scripts, so this is all they see. -->
     <meta property="og:type" content="website">
     <meta property="og:site_name" content="The Trailprint Atlas">
-    <meta property="og:title" content="Logbook — The Trailprint Atlas">
-    <meta property="og:description" content="The logbook of the Trailprint Atlas — each hike's route, photos, trail notes, and that day's weather almanac.">
-    <meta property="og:url" content="https://hiker-dan.github.io/trailprint-atlas/hike.html">
+    <meta property="og:title" content="A Hike — The Trailprint Atlas">
+    <meta property="og:description" content="One hike from the Trailprint Atlas: the route, photos, trail notes and that day's weather.">
+    <!-- No og:url here: it names one address for every link of this kind, without
+         the part that says WHICH one, so a shared card could open an empty page. -->
     <meta property="og:image" content="https://res.cloudinary.com/dgdniwosl/image/upload/w_1200,h_630,c_fill,q_auto,f_jpg/tta_68-seal-lion-point-to-hidden-beach-loop-02">
     <meta property="og:image:width" content="1200">
     <meta property="og:image:height" content="630">
     <meta name="twitter:card" content="summary_large_image">
-    <meta name="twitter:title" content="Logbook — The Trailprint Atlas">
-    <meta name="twitter:description" content="The logbook of the Trailprint Atlas — each hike's route, photos, trail notes, and that day's weather almanac.">
+    <meta name="twitter:title" content="A Hike — The Trailprint Atlas">
+    <meta name="twitter:description" content="One hike from the Trailprint Atlas: the route, photos, trail notes and that day's weather.">
     <meta name="twitter:image" content="https://res.cloudinary.com/dgdniwosl/image/upload/w_1200,h_630,c_fill,q_auto,f_jpg/tta_68-seal-lion-point-to-hidden-beach-loop-02">
     <!-- Leaflet CSS -->
     <link rel="stylesheet" href="assets/vendor/leaflet-1.9.4/leaflet.css"/>
     <link rel="stylesheet" href="styles/base.css?v=3c15ee18"/>
-    <link rel="stylesheet" href="styles/hike.css?v=3e072484"/>
+    <link rel="stylesheet" href="styles/hike.css?v=ede71de4"/>
     <!-- Asked for at once, while the scripts are still arriving, instead of after
          the last one has run. Each address must match its fetch exactly or the
          file downloads twice, and these stay BELOW the stylesheets, which must
@@ -211,7 +213,7 @@
     <!-- The Shape of the Day elevation profile -->
     <script src="scripts/shape-of-day.js?v=b84dd78f"></script>
     <!-- The light table -->
-    <script src="scripts/hike-detail.js?v=274aa2b9"></script>
+    <script src="scripts/hike-detail.js?v=3af8411c"></script>
     <!-- Shared script: active-page highlight (+ the credits slideshow) -->
     <script src="scripts/nav-updater.js?v=358df106"></script>
 </body>

@@ -149,6 +149,10 @@ body {
     animation: slide-develop 1.6s ease-in-out infinite;
     transition: opacity 0.55s ease;
 }
+/* A frame out of sight holds still: its photo is not asked for until it is
+   scrolled near, so its sheen ran for as long as the page was open. Paused, not
+   given a number of turns, or it would be spent before anyone saw it. */
+.slide:not(.in-view)::after { animation-play-state: paused; }
 .slide.loaded::after { opacity: 0; animation: none; }
 @keyframes slide-develop {
     from { background-position: 180% 0; }
@@ -369,6 +373,10 @@ body {
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
+    /* room for the tail of a "y", which the clip was cutting off; the margin
+       gives the same back, so nothing below moves */
+    padding-bottom: 0.18em;
+    margin-bottom: -0.18em;
 }
 .vital .l {
     margin-top: 5px;

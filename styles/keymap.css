@@ -39,11 +39,15 @@
     /* The binding gradient must sit where the columns ACTUALLY divide. The
        spread splits 0.88fr / 1.12fr, so the gutter is at 44% — left at 50% it
        runs down the middle of the facing plate and stops reading as a book. */
-    background: linear-gradient(90deg, var(--paper-deep) 0%, #f5eeda 5%, var(--leaf-paper) 40%,
+    background: linear-gradient(90deg, #dfd4b7 0%, #f5eeda 5%, var(--leaf-paper) 40%,
                 #e3d8ba 43.4%, #cfc2a0 44%, #e3d8ba 44.6%, var(--leaf-paper) 49%,
-                #f5eeda 95%, var(--paper-deep) 100%);
+                #f5eeda 95%, #dfd4b7 100%);
     border: 1px solid var(--edge);
-    box-shadow: 0 22px 64px rgba(0, 0, 0, 0.6), inset 0 0 70px rgba(120, 95, 50, 0.12);
+    /* No inset shadow here. The volume is one box some 8,000 px tall, and an
+       opening milestone makes it taller on every frame, so Zen repainted the
+       whole inner shadow each time and the drawer slid in jerks. The two outer
+       stops above are --paper-deep with that shade already mixed in (6%). */
+    box-shadow: 0 22px 64px rgba(0, 0, 0, 0.6);
 }
 
 /* align-items must NOT be `start`. A grid item sized to its own content is only

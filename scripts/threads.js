@@ -345,13 +345,16 @@
         const inner = drawer.querySelector('.ms-drawer-in');
         const foot = entries[ix].getBoundingClientRect().bottom + inner.scrollHeight;
         const over = foot - (innerHeight - 24);
-        if (over > 12) scrollBy({ top: over, behavior: 'smooth' });
+        const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
+        if (over > 12) scrollBy({ top: over, behavior: calm ? 'instant' : 'smooth' });
     }
 
     function wire() {
         entries.forEach((el, i) => {
             const row = el.querySelector('.ms-row');
-            row.addEventListener('click', () => toggle(i));
+            // the second click of a double-click would shut what the first opened;
+            // Enter reports 0, so the keyboard is never ignored
+            row.addEventListener('click', e => { if (e.detail < 2) toggle(i); });
             /* mouseenter, not mouseover: one event per row entered, rather than
                one per child element the cursor happens to pass over inside it */
             row.addEventListener('mouseenter', () => lightLand(el));

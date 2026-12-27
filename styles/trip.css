@@ -21,7 +21,7 @@ body { margin: 0; font-family: var(--font-body); overflow: hidden; }
    otherwise paint the attribution straight over the traverse panel */
 #trip-map { position: absolute; inset: 0; z-index: 0; background: #ece3ce; }
 /* nothing on this page invites a drag — the land is scenery, not a vehicle */
-#trip-map, #trip-map .leaflet-container { cursor: default; }
+#trip-map { cursor: default; }
 .leaflet-container { font-family: var(--font-body); }
 /* tiles lap by a pixel, so no lines show where they meet; hike.css has the why */
 #trip-map img.leaflet-tile {

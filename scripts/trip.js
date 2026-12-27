@@ -25,10 +25,7 @@ document.addEventListener('DOMContentLoaded', () => {
         return e;
     };
 
-    const BIG  = id => cloudinaryUrl(id, 'w_1900,h_1100,c_fill,q_auto,f_auto');
     const MED  = id => cloudinaryUrl(id, 'w_760,h_480,c_fill,q_auto,f_auto');
-    // ~1 kB. Lands in one packet, so the frontispiece is never a black rectangle.
-    const TINY = id => cloudinaryUrl(id, 'w_48,h_28,c_fill,e_blur:900,q_20,f_auto');
 
     const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
     /** great-circle km — how far the ground moved between two stops */
@@ -67,13 +64,16 @@ document.addEventListener('DOMContentLoaded', () => {
         touchZoom: false, boxZoom: false, keyboard: false, tap: false,
         attributionControl: true
     });
-    L.tileLayer(cartoTileUrl('rastertiles/voyager_nolabels'), {
+    /* Neither sheet is laid down here. The map needs a view before the trails can
+       be drawn, and that first view is the whole country: laid now, both sheets
+       would download it, and nobody ever sees it. The first cut lays them. */
+    const paper = L.tileLayer(cartoTileUrl('rastertiles/voyager_nolabels'), {
         maxZoom: 16, keepBuffer: 2,
         attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors &copy; <a href="https://carto.com/attributions">CARTO</a>'
-    }).addTo(map);
-    L.tileLayer(esriTileUrl('Elevation/World_Hillshade'), {
+    });
+    const hill = L.tileLayer(esriTileUrl('Elevation/World_Hillshade'), {
         subdomains: ATLAS_CONFIG.ESRI_HOSTS, maxZoom: 16, opacity: 0.55, keepBuffer: 2, className: 'hillshade-multiply', attribution: 'Esri'
-    }).addTo(map);
+    });
     const wash = document.createElement('div');
     wash.className = 'parchment-wash';
     map.getContainer().appendChild(wash);
@@ -96,7 +96,7 @@ document.addEventListener('DOMContentLoaded', () => {
      * null would silently collapse every pad to the bare margin.
      */
     function chromePads() {
-        const shell = $('trip-shell') || document.querySelector('.trip-shell');
+        const shell = document.querySelector('.trip-shell');
         const host = shell.getBoundingClientRect();
         const box = sel => {
             const e = document.querySelector(sel);
@@ -126,11 +126,55 @@ document.addEventListener('DOMContentLoaded', () => {
         };
     }
 
+    const VEIL_MIN_MS = 230, VEIL_MAX_MS = 1400;
+    let stopWaiting = () => {};
+
+    /**
+     * Lift the veil once BOTH sheets have arrived: never sooner than the floor,
+     * so a cut always reads as a cut, and never later than the ceiling, so a
+     * slow connection cannot hold a reader behind it. The listeners come off on
+     * every way out (keymap.js's waitTiles has the reason), and the wait can be
+     * called off, or an old cut would lift the veil in the middle of a new one
+     * and show the very jump it is there to hide.
+     */
+    function liftWhenLanded() {
+        const t0 = performance.now();
+        let lift = null;
+        const off = () => {
+            clearTimeout(ceiling);
+            paper.off('load', check);
+            hill.off('load', check);
+        };
+        const land = () => {
+            off();
+            lift = setTimeout(() => veil.classList.remove('on'),
+                              Math.max(0, VEIL_MIN_MS - (performance.now() - t0)));
+        };
+        const check = () => { if (!paper.isLoading() && !hill.isLoading()) land(); };
+        const ceiling = setTimeout(land, VEIL_MAX_MS);
+        stopWaiting = () => { off(); clearTimeout(lift); };
+        paper.on('load', check);
+        hill.on('load', check);
+        check();
+    }
+
+    /** The first cut lays the sheets, once the camera is standing somewhere real. */
+    function laySheets(bounds) {
+        if (map.hasLayer(paper)) return;
+        // Esri's hillshade runs out in the far north and answers with a picture of
+        // the words "Map data not yet available"; map.js's tuneNorthernTiles
+        // measured where, and this is the same limit
+        hill.options.maxNativeZoom = bounds.getCenter().lat >= 60 ? 15 : 16;
+        paper.addTo(map);
+        hill.addTo(map);
+    }
+
     /** The camera never flies. It cuts, behind the veil. */
     function cutTo(bounds, maxZoom) {
         lastBounds = bounds;
         lastMax = maxZoom || 16;
         clearTimeout(cutTimer);
+        stopWaiting();
         veil.classList.add('on');
         cutTimer = setTimeout(() => {
             const pad = chromePads();
@@ -138,8 +182,9 @@ document.addEventListener('DOMContentLoaded', () => {
                 paddingTopLeft: pad.topLeft, paddingBottomRight: pad.bottomRight,
                 maxZoom: lastMax, animate: false
             });
+            laySheets(bounds);
             if (afterCut) afterCut();
-            setTimeout(() => veil.classList.remove('on'), 230);
+            liftWhenLanded();
         }, 300);
     }
     /** re-frame in place with no veil — for when the CHROME changed, not the view */
@@ -158,7 +203,7 @@ document.addEventListener('DOMContentLoaded', () => {
                  orElse(fetch('data/elevations.json').then(r => (r.ok ? r.json() : {})), {})])
         .then(([allHikes, geometries, elevations]) => {
 
-        const tag = (new URLSearchParams(window.location.search).get('tag') || '').trim();
+        const tag = tripOpening.tag;
         if (!tag) {
             showLost('No chapter was named. Pick one from the map, or from a hike’s field log.');
             return;
@@ -233,19 +278,16 @@ document.addEventListener('DOMContentLoaded', () => {
         const lift = () => { if (!lifted) { lifted = true; frontis.classList.add('lift'); } };
         const arm = () => { if (!armed) { armed = true; setTimeout(lift, 2200); } };
         if (STAR) {
-            $('f-blur').src = TINY(STAR);
-            const full = blurUpPreload(BIG(STAR));
+            // usually on its way already: trip.html asks for it before this file loads
+            const full = tripOpening.show(STAR);
             const landed = () => {
-                const img = $('f-full');
-                img.src = BIG(STAR);
-                img.classList.add('on');
-                frontis.classList.add('ready');
                 arm();
                 // with the big frame home, warm each stop's own slide so
                 // walking the traverse never waits on the network
                 trip.forEach(h => (h.images || []).slice(0, 1).forEach(id => blurUpPreload(MED(id))));
             };
             if (full.complete && full.naturalWidth) landed();
+            else if (full.complete) { frontis.classList.add('ready'); arm(); }   // already failed
             else {
                 full.addEventListener('load', landed, { once: true });
                 full.addEventListener('error', () => { frontis.classList.add('ready'); arm(); }, { once: true });
@@ -746,7 +788,6 @@ document.addEventListener('DOMContentLoaded', () => {
                 s.txt.textContent = mark[g.h.trail_id];
                 grp.appendChild(s.txt);
 
-                grp.appendChild(el('rect', { x: g.x0, y: 0, width: g.px, height: base + 18, class: 'hit' }));
                 svg.appendChild(grp);
                 stops.push(s);
             });
@@ -859,14 +900,15 @@ document.addEventListener('DOMContentLoaded', () => {
                 if (h) select(h);
             });
         }
-        // the land is what pulls back to the whole chapter
-        map.on('click', () => { if (!SOLO) select(null); });
+        // the land is what pulls back to the whole chapter; with the whole chapter
+        // already showing there is nothing to pull back from, so nothing blinks
+        map.on('click', () => { if (!SOLO && selected) select(null); });
         // and the arrows walk it, exactly as the map's transport does
         document.addEventListener('keydown', e => {
             // one handler for the whole page: Escape raises the frontispiece
             // first, and only afterwards means "pull back to the whole chapter"
             if (!lifted) { if (e.key === 'Escape') lift(); return; }
-            if (e.key === 'Escape') { if (!SOLO) select(null); return; }
+            if (e.key === 'Escape') { if (!SOLO && selected) select(null); return; }
             if (SOLO) return;   // one stop: there is nowhere to walk to
             if (e.key !== 'ArrowRight' && e.key !== 'ArrowLeft') return;
             e.preventDefault();

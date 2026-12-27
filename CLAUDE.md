@@ -71,6 +71,11 @@ there is fine, with his review.
   built by `cartoTileUrl()`** in config.js. Moving to a custom domain means adding it to the live key
   at dashboard.basemaps.carto.com first. Free to 5M tiles a month for non-commercial use; an ordinary
   visit costs about 470, the whole expedition film about 4,400 (measured December 2026).
+- **Esri** draws the satellite, topo, terrain and place-name sheets. **Every Esri tile URL is built by
+  `esriTileUrl()`** in config.js (December 2026), or `esriTileUrls()` for MapLibre. The same tiles answer at
+  two addresses, and a browser takes only six at a time from each, so both are used. Every Leaflet layer
+  given one must also be given `subdomains: ATLAS_CONFIG.ESRI_HOSTS`, or every tile fails. Code that asks for
+  a tile by hand must pick its address by (x + y), as Leaflet and MapLibre do, or it downloads twice.
 - **Open-Meteo archive API** powers the Hike Almanac (historical weather + sunrise/sunset).
 - **What gets published** (December 2026): Pages publishes every file and turns each `.md` into a web
   page unless `_config.yml` leaves it out. The workshop (docs, mockups, tools, these guides) is left

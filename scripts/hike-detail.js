@@ -723,20 +723,21 @@ document.addEventListener('DOMContentLoaded', async () => {
         };
         mapTopo = L.map('map-topo', LOCKED);
         mapSat = L.map('map-sat', LOCKED);
-        L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Topo_Map/MapServer/tile/{z}/{y}/{x}', {
-            maxZoom: 19,
+        L.tileLayer(esriTileUrl('World_Topo_Map'), {
+            subdomains: ATLAS_CONFIG.ESRI_HOSTS, maxZoom: 19,
             attribution: 'Tiles &copy; Esri — Esri, DeLorme, NAVTEQ, TomTom, USGS, NPS'
         }).addTo(mapTopo);
-        L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', {
-            maxZoom: 19,
+        L.tileLayer(esriTileUrl('World_Imagery'), {
+            subdomains: ATLAS_CONFIG.ESRI_HOSTS, maxZoom: 19,
             attribution: 'Tiles &copy; Esri — Source: Esri, i-cubed, USDA, USGS, AEX, GeoEye, Getmapping, Aerogrid, IGN, IGP, UPR-EGP'
         }).addTo(mapSat);
 
-        // A view straight away, before the GPX lands: Leaflet refuses to add
-        // layers (or report bounds) to a map that has never been positioned,
-        // and the track arrives asynchronously. fitBounds refines this the
-        // moment the route's real extent is known.
-        [mapTopo, mapSat].forEach(m => m.setView([hike.latitude, hike.longitude], 14, { animate: false }));
+        // Leaflet refuses to add layers (or report bounds) to a map that has
+        // never been positioned, so a hike with no track gets a view straight
+        // away. A hike WITH one waits: drawRoute frames the maps before it adds
+        // anything, and markTrailhead does if the track fails. Placing them
+        // early downloaded a whole set of tiles only to throw it away.
+        if (!hike.gpx_file) [mapTopo, mapSat].forEach(m => m.setView([hike.latitude, hike.longitude], 14, { animate: false }));
 
         applyRail();
 

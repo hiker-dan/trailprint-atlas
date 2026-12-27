@@ -71,8 +71,8 @@ document.addEventListener('DOMContentLoaded', () => {
         maxZoom: 16, keepBuffer: 2,
         attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors &copy; <a href="https://carto.com/attributions">CARTO</a>'
     }).addTo(map);
-    L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/Elevation/World_Hillshade/MapServer/tile/{z}/{y}/{x}', {
-        maxZoom: 16, opacity: 0.55, keepBuffer: 2, className: 'hillshade-multiply', attribution: 'Esri'
+    L.tileLayer(esriTileUrl('Elevation/World_Hillshade'), {
+        subdomains: ATLAS_CONFIG.ESRI_HOSTS, maxZoom: 16, opacity: 0.55, keepBuffer: 2, className: 'hillshade-multiply', attribution: 'Esri'
     }).addTo(map);
     const wash = document.createElement('div');
     wash.className = 'parchment-wash';

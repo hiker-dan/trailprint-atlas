@@ -25,6 +25,7 @@
          flash) and fetches its terrain from Esri — warm that connection early. -->
     <style>html { background: #ece3ce; }</style>
     <link rel="preconnect" href="https://server.arcgisonline.com">
+    <link rel="preconnect" href="https://services.arcgisonline.com">
     <link rel="preconnect" href="https://res.cloudinary.com">
     <link rel="preconnect" href="https://basemaps.cartocdn.com">
     <!-- The key map on the left leaf is Leaflet, like every other static plate
@@ -465,7 +466,7 @@
          small one loads first, so the plates never queue behind the film. -->
 
    <!-- Shared Atlas config + data layer (must load before other Atlas scripts) -->
-   <script src="scripts/config.js?v=9434ef55"></script>
+   <script src="scripts/config.js?v=939ddbd0"></script>
    <script src="scripts/atlas-data.js?v=07a29999"></script>
 
    <!-- Homepage logic (extracted in Phase 1.4) -->
@@ -475,7 +476,7 @@
         window.AtlasKeyMap — the ONE way the front matter talks to the land.
         No other script on this page may reference Leaflet. -->
    <script src="assets/vendor/leaflet-1.9.4/leaflet.js"></script>
-   <script src="scripts/keymap.js?v=57a6474a"></script>
+   <script src="scripts/keymap.js?v=7c715cbf"></script>
 
    <!-- Threads of the Trail: the milestone quadrangle (home redesign, July 2026) -->
    <script src="scripts/threads.js?v=d65eaa16"></script>
@@ -494,7 +495,7 @@
         version needs a new one or the browser will refuse the file. -->
    <script src="https://unpkg.com/maplibre-gl@5.6.1/dist/maplibre-gl.js"
            integrity="sha384-/L1njH4bbgNt9Uk3HwJ272N9fxJzRBQCxhtwGkZiqgl+Nxpq2ETUNZhNMNV1RgyW" crossorigin=""></script>
-   <script src="scripts/intro-film.js?v=088effaa"></script>
+   <script src="scripts/intro-film.js?v=c007f6b0"></script>
 
    <!-- Shared script to update the 'Latest Hike' nav link -->
    <script src="scripts/nav-updater.js?v=358df106"></script>

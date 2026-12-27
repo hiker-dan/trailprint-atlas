@@ -743,7 +743,7 @@ document.addEventListener('DOMContentLoaded', async () => {
             Esri hillshade multiplied over it, quiet labels under the
             parchment wash) so a plate has the Atlas's own complexion ---- */
     const VOYAGER_URL = cartoTileUrl('rastertiles/voyager_nolabels');
-    const HILLSHADE_URL = 'https://server.arcgisonline.com/ArcGIS/rest/services/Elevation/World_Hillshade/MapServer/tile/{z}/{y}/{x}';
+    const HILLSHADE_URL = esriTileUrl('Elevation/World_Hillshade');
     const LABELS_URL = cartoTileUrl('light_only_labels');
 
     const inkLayers = {};       // trail_id -> [leaflet layers], for the cross-light
@@ -764,7 +764,7 @@ document.addEventListener('DOMContentLoaded', async () => {
             touchZoom: false, boxZoom: false, keyboard: false
         });
         L.tileLayer(VOYAGER_URL, { subdomains: 'abcd', maxZoom: 18, attribution: '&copy; OpenStreetMap contributors &copy; CARTO' }).addTo(plateMap);
-        L.tileLayer(HILLSHADE_URL, { maxNativeZoom: 16, maxZoom: 18, className: 'hillshade-multiply', attribution: 'Esri' }).addTo(plateMap);
+        L.tileLayer(HILLSHADE_URL, { subdomains: ATLAS_CONFIG.ESRI_HOSTS, maxNativeZoom: 16, maxZoom: 18, className: 'hillshade-multiply', attribution: 'Esri' }).addTo(plateMap);
         L.tileLayer(LABELS_URL, { subdomains: 'abcd', maxZoom: 18, className: 'atlas-labels' }).addTo(plateMap);
         const wash = document.createElement('div');
         wash.className = 'parchment-wash';

@@ -88,11 +88,11 @@ const TILE = (url, opts = {}) => L.tileLayer(url, {
     updateWhenIdle: false, updateWhenZooming: false, keepBuffer: 2, ...opts
 });
 const VOYAGER_URL = cartoTileUrl('rastertiles/voyager_nolabels');
-const HILLSHADE_URL = 'https://server.arcgisonline.com/ArcGIS/rest/services/Elevation/World_Hillshade/MapServer/tile/{z}/{y}/{x}';
+const HILLSHADE_URL = esriTileUrl('Elevation/World_Hillshade');
 const LABELS_URL = cartoTileUrl('light_only_labels');
-const PLACES_URL = 'https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}';
-const TOPO_URL = 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Topo_Map/MapServer/tile/{z}/{y}/{x}';
-const IMAGERY_URL = 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}';
+const PLACES_URL = esriTileUrl('Reference/World_Boundaries_and_Places');
+const TOPO_URL = esriTileUrl('World_Topo_Map');
+const IMAGERY_URL = esriTileUrl('World_Imagery');
 
 // The Atlas outfit is a stack, not a single sheet: CARTO's Voyager base
 // (crisp to street level, @2x on retina; warm cream land, blue water, soft
@@ -100,16 +100,16 @@ const IMAGERY_URL = 'https://server.arcgisonline.com/ArcGIS/rest/services/World_
 // detail to z16, vs the old shaded relief's z13 — multiply-blended over it
 // for the terrain. The parchment wash then warms the whole sandwich.
 const atlasBaseLayer = TILE(VOYAGER_URL, { subdomains: 'abcd', maxZoom: 18, zIndex: 200 });
-const hillshadeLayer = TILE(HILLSHADE_URL, { maxNativeZoom: 16, maxZoom: 18, zIndex: 210, className: 'fadeable-tile-layer hillshade-multiply' });
+const hillshadeLayer = TILE(HILLSHADE_URL, { subdomains: ATLAS_CONFIG.ESRI_HOSTS, maxNativeZoom: 16, maxZoom: 18, zIndex: 210, className: 'fadeable-tile-layer hillshade-multiply' });
 // Atlas-mode labels: CARTO's quiet gray label sheet, slid UNDER the parchment
 // wash (z-index 240 vs the wash's 250) so the multiply blend inks the names
 // into the paper instead of floating haloed text on top of it.
 const atlasLabelsLayer = TILE(LABELS_URL, { subdomains: 'abcd', maxZoom: 18, className: 'fadeable-tile-layer atlas-labels' });
 // Satellite keeps Esri's stronger reference labels — they're built to stay
 // readable over imagery, where CARTO's grays would drown.
-const placesLayer = TILE(PLACES_URL, { maxZoom: 17, className: 'fadeable-tile-layer places-layer' });
-const topoLayer = TILE(TOPO_URL, { maxZoom: 17, maxNativeZoom: 17, zIndex: 220, className: 'fadeable-tile-layer basemap-soften' });
-const imageryLayer = TILE(IMAGERY_URL, { maxZoom: 18, zIndex: 220 });
+const placesLayer = TILE(PLACES_URL, { subdomains: ATLAS_CONFIG.ESRI_HOSTS, maxZoom: 17, className: 'fadeable-tile-layer places-layer' });
+const topoLayer = TILE(TOPO_URL, { subdomains: ATLAS_CONFIG.ESRI_HOSTS, maxZoom: 17, maxNativeZoom: 17, zIndex: 220, className: 'fadeable-tile-layer basemap-soften' });
+const imageryLayer = TILE(IMAGERY_URL, { subdomains: ATLAS_CONFIG.ESRI_HOSTS, maxZoom: 18, zIndex: 220 });
 
 // The high-altitude backdrop: each basemap has an "underlay" twin pinned to
 // z6 tiles (maxNativeZoom), scaled up beneath the crisp sheets. Its handful
@@ -123,8 +123,8 @@ const UNDER = (url, opts = {}) => L.tileLayer(url, {
     maxNativeZoom: 6, maxZoom: 18, updateWhenIdle: false, keepBuffer: 2, ...opts
 });
 const atlasBaseUnder = UNDER(VOYAGER_URL, { subdomains: 'abcd', zIndex: 190 });
-const topoUnder = UNDER(TOPO_URL, { zIndex: 191, className: 'fadeable-tile-layer basemap-soften' });
-const imageryUnder = UNDER(IMAGERY_URL, { zIndex: 191 });
+const topoUnder = UNDER(TOPO_URL, { subdomains: ATLAS_CONFIG.ESRI_HOSTS, zIndex: 191, className: 'fadeable-tile-layer basemap-soften' });
+const imageryUnder = UNDER(IMAGERY_URL, { subdomains: ATLAS_CONFIG.ESRI_HOSTS, zIndex: 191 });
 
 const ALL_TILE_LAYERS = [atlasBaseUnder, topoUnder, imageryUnder, atlasBaseLayer, hillshadeLayer, topoLayer, imageryLayer, placesLayer, atlasLabelsLayer];
 
@@ -226,7 +226,9 @@ function setBasemap(key) {
 document.getElementById('pane-basemap').addEventListener('click', e => {
     if (e.target.dataset.base) setBasemap(e.target.dataset.base);
 });
-setBasemap('atlas');
+// Nothing is mounted yet, on purpose: the first setBasemap() runs at the end of
+// the boot below, once the camera stands where it will stay. Mounted here, the
+// Atlas downloaded 96 tiles of the middle of the country and threw them away.
 
 // ===========================================================================
 // Data + shared state
@@ -272,9 +274,8 @@ let pendingFocusState = FOCUS_STATE || FOCUS_COUNTRY;
 const ATLAS_FRAME = { paddingTopLeft: L.point(60, 84), paddingBottomRight: L.point(60, 240) };
 
 // A sheet arrival (?sheet= / ?restore=land) or a chapter arrival (?trip=)
-// frames its own camera; the boot's whole-Atlas fit must stand down or its
-// animation can land after the trail frame and shove the camera back out to
-// the wide view.
+// frames its own camera; the boot's whole-Atlas fit must stand down or it
+// would shove the camera back out to the wide view.
 let pendingSheetBoot = (() => {
     const p = new URLSearchParams(window.location.search);
     return Boolean(p.get('sheet') || p.get('restore') === 'land' || p.get('trip'));
@@ -427,7 +428,10 @@ Promise.all([fetchHikes(), fetchTrailGeometries().catch(() => ({}))])
     .catch(error => {
         console.error('Error loading map data:', error);
         showMapLost();
-    });
+    })
+    // `finally`, not a last line above: the restore paths return early, and the
+    // land should still appear when the records do not.
+    .finally(() => setBasemap(currentBasemap));
 
 /** The records never came: say so, and put away the controls that would
  *  otherwise offer an expedition of 0 chapters. */
@@ -863,7 +867,7 @@ function renderMapLayers(trailGroupsToRender) {
     }
     // no geographic pad(): ATLAS_FRAME's pixel padding IS the breathing room,
     // and stacking the two pushed the fit over the edge into a zoom level out
-    if (!pendingFocusState && !pendingSheetBoot && fullBounds) map.fitBounds(fullBounds, ATLAS_FRAME);
+    if (!pendingFocusState && !pendingSheetBoot && fullBounds) map.fitBounds(fullBounds, { ...ATLAS_FRAME, animate: false });
 }
 
 /** Which trails exist yet, at the moment the map is showing? */
@@ -1347,8 +1351,11 @@ function raiseSheet(ref, hike, { instant = false, pushUrl = true, cold = false }
         frameLayer(ref, { instant: true, padding: pad });
         commit();
     };
-    if (!instant && cameraWillMove(ref, pad)) blinkTo(land);
-    else land();
+    if (!instant && cameraWillMove(ref, pad)) {
+        // the paper takes 300 ms to close: long enough to fetch the land it hides
+        prefetchTiles(refTargetBounds(ref), { ...pad, maxZoom: FRAME_MAX_ZOOM });
+        blinkTo(land);
+    } else land();
 }
 
 /**
@@ -1442,9 +1449,9 @@ function restoreLandState() {
             : null;
         history.replaceState({ sheet: h.trail_id }, '',
             location.pathname + '?sheet=' + h.trail_id);
-        // Belt and braces: the boot also runs an ANIMATED whole-Atlas fit
-        // (renderMapLayers' tail), and depending on browser timing its
-        // completion can land AFTER this instant frame and shove the camera
+        // Belt and braces: the boot used to run an ANIMATED whole-Atlas fit
+        // (renderMapLayers' tail; it cuts now), and depending on browser timing
+        // its completion could land AFTER this instant frame and shove the camera
         // back to the wide view — the sheet up, the land fully zoomed out.
         // Once the boot settles, verify and re-assert; frameLayer no-ops
         // when the camera is already right.
@@ -1544,7 +1551,8 @@ function refTargetBounds(ref) {
 /**
  * Frames a target. Flight durations are distance-aware (Leaflet's own flyTo
  * pacing): neighboring trails are a quick hop, cross-country legs take a
- * longer, statelier arc — and the tiles get a head start via prefetchTiles.
+ * longer, statelier arc. It does NOT warm the tiles: asking in the same instant
+ * the camera moves gains nothing, so a caller with time to spare warms first.
  * Returns 'noop' when the camera is already there, so callers can skip
  * waiting for a moveend that will never come.
  */
@@ -1557,7 +1565,6 @@ function frameLayer(ref, { instant = false, padding = null } = {}) {
         const cz = map._getBoundsCenterZoom(b, opts);
         if (map.getZoom() === cz.zoom && map.getCenter().distanceTo(cz.center) < 2) return 'noop';
     }
-    prefetchTiles(b, opts);
     if (instant) map.fitBounds(b, { ...opts, animate: false });
     else map.flyToBounds(b, opts);
     return true;
@@ -1592,10 +1599,11 @@ function endInkFlight() {
 //     on screen, so an arrival resolves all at once instead of patchworking in.
 //     `new Image().src` fires the request; the CDN answer sits in cache, and
 //     Leaflet's real request moments later is a cache hit.
-//     ONE caller only, and deliberately so: the expedition's blink, which knows
-//     exactly which viewport it is about to cut to. Warming a KNOWN destination
-//     pays for itself; speculatively warming both neighbouring zoom levels on
-//     every rest did not, and was removed (see the note further down). ---
+//     TWO callers only, and deliberately so: the expedition's next shot, and a
+//     trail opened behind the veil. Both know exactly which viewport they are
+//     about to cut to. Warming a KNOWN destination pays for itself;
+//     speculatively warming both neighbouring zoom levels on every rest did
+//     not, and was removed (see the note further down). ---
 function warmTilesAt(center, zoom, spread = 1) {
     if (zoom < 0 || !map._getBoundsCenterZoom) return;
     const half = map.getSize().multiplyBy(spread / 2);
@@ -1615,13 +1623,14 @@ function warmTilesAt(center, zoom, spread = 1) {
         const x1 = tx(nw.lng), x2 = tx(se.lng), y1 = ty(nw.lat), y2 = ty(se.lat);
         if ((x2 - x1 + 1) * (y2 - y1 + 1) > 64) return;   // a huge area isn't worth warming
         const subs = layer.options.subdomains || 'abc';
-        let i = 0;
         for (let x = x1; x <= x2; x++) {
             for (let y = y1; y <= y2; y++) {
                 if (y < 0 || y >= n) continue;             // above the pole / off-world: no such tile (a 400)
                 const wx = ((x % n) + n) % n;              // longitude wraps the globe; keep x in range
+                // the server name must be Leaflet's own pick (its _getSubdomain), or
+                // the browser sees a different file and downloads the tile twice
                 new Image().src = L.Util.template(layer._url, {
-                    s: subs[(i++) % subs.length], z, x: wx, y,
+                    s: subs[Math.abs(wx + y) % subs.length], z, x: wx, y,
                     r: L.Browser.retina ? '@2x' : ''
                 });
             }

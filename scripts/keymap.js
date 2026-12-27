@@ -44,8 +44,8 @@
 (function () {
     'use strict';
 
-    const IMAGERY_URL = 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}';
-    const PLACES_URL  = 'https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}';
+    const IMAGERY_URL = esriTileUrl('World_Imagery');
+    const PLACES_URL  = esriTileUrl('Reference/World_Boundaries_and_Places');
 
     /* Zoom 17 is about 1.2 m per pixel over the San Gabriels — the point at
        which you are looking at individual trees rather than green mush. It only
@@ -248,9 +248,9 @@
         plateMap.attributionControl.setPrefix('');
         plateMap.attributionControl.addAttribution('Imagery &copy; Esri');
 
-        imageryLayer = L.tileLayer(IMAGERY_URL, { maxZoom: 19, attribution: '' }).addTo(plateMap);
+        imageryLayer = L.tileLayer(IMAGERY_URL, { subdomains: ATLAS_CONFIG.ESRI_HOSTS, maxZoom: 19, attribution: '' }).addTo(plateMap);
         // Esri's own reference labels, not CARTO's grays, which drown on imagery
-        L.tileLayer(PLACES_URL, { maxZoom: 17, attribution: '' }).addTo(plateMap);
+        L.tileLayer(PLACES_URL, { subdomains: ATLAS_CONFIG.ESRI_HOSTS, maxZoom: 17, attribution: '' }).addTo(plateMap);
 
         // at rest it stands on the home ground, where 97 of 123 outings are
         const home = allHikes.filter(h => territoryKey(h) === 'CA').map(h => h.trail_id);

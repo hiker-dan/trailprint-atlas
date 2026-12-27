@@ -624,7 +624,7 @@ const collectHook = (url, kind) => {
 // The view below is never seen, and nothing is ever fetched for it: the boot
 // waits only for the STYLE and then runs without a pause to wherever the sheet
 // first stands, so the map's first frame is already the right one.
-const RELIEF_TILE = 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Shaded_Relief/MapServer/tile/{z}/{y}/{x}';
+const RELIEF_TILES = esriTileUrls('World_Shaded_Relief');
 const RELIEF_MAX = 13;
 const atlasMap = new maplibregl.Map({
     container: atlasEl, interactive: false, attributionControl: false,
@@ -634,7 +634,7 @@ const atlasMap = new maplibregl.Map({
         sources: {
             relief: {
                 type: 'raster',
-                tiles: [RELIEF_TILE],
+                tiles: RELIEF_TILES,
                 tileSize: 256, maxzoom: RELIEF_MAX, bounds: US_BOUNDS
             },
             states: { type: 'geojson', data: statesFC },
@@ -1001,9 +1001,9 @@ if (!LIVE_FLIGHT && !FILM) console.warn(
 const BAKED_ATLAS_START = (FILM && FILM.atlasStart)
     || { center: [-118.02487460437197, 34.3224050054189], zoom: 9.879187785017095 };
 const SAT_MAX = +(new URLSearchParams(location.search).get('satmax') || 18);
-const SAT_URL = (new URLSearchParams(location.search).get('sat') === 'clarity')
-    ? 'https://clarity.maptiles.arcgis.com/arcgis/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}'
-    : 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}';
+const SAT_TILES = (new URLSearchParams(location.search).get('sat') === 'clarity')
+    ? ['https://clarity.maptiles.arcgis.com/arcgis/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}']
+    : esriTileUrls('World_Imagery');
 
 // The DEM's zoom band — 13 at the fine end, not 14.
 //
@@ -1060,7 +1060,7 @@ const globe = !LIVE_FLIGHT ? null : new maplibregl.Map({
         sources: {
             ...(LIVE_FLIGHT ? { sat: {
                 type: 'raster',
-                tiles: [SAT_URL],
+                tiles: SAT_TILES,
                 // 16, NOT 18 — even though Esri publishes to 23. Terrain plus a
                 // 70 degree pitch puts the near-field ground much closer to the
                 // camera than the nominal zoom, so MapLibre was requesting tiles
@@ -2778,7 +2778,10 @@ function listSheetTiles() {
         const row = v => between(Math.floor(v * n), Y0, Y1);
         for (let y = row(c.y - h / 2 / px); y <= row(c.y + h / 2 / px); y++)
             for (let x = col(c.x - w / 2 / px); x <= col(c.x + w / 2 / px); x++) {
-                const url = RELIEF_TILE.replace('{z}', z).replace('{y}', y).replace('{x}', x);
+                // MapLibre's own rule for sharing tiles between addresses; pick
+                // differently here and the sheet downloads twice
+                const home = RELIEF_TILES[(x + y) % RELIEF_TILES.length];
+                const url = home.replace('{z}', z).replace('{y}', y).replace('{x}', x);
                 if (!seenUrl.has(url)) { seenUrl.add(url); flightUrls.push(url); }
             }
         if (zoom <= atlasEnd.zoom) return;

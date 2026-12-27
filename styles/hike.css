@@ -397,6 +397,16 @@ body {
 #topo-wrap { z-index: 2; }
 #map-topo, #map-sat { position: absolute; inset: 0; background: #ece3ce; }
 .leaflet-container { font-family: var(--font-body); background: #ece3ce; }
+/* No thin lines where the map's tiles meet. The page zooms by fractions, so a
+   tile's edge lands between two pixels, blurs, and lets the paper show through.
+   Each tile is drawn a pixel large so it laps its neighbour. Leaflet writes the
+   size inline, hence !important, and its own answer to this (plus-lighter) has
+   to go, or every overlap would glow. trip.css carries the same rule. */
+.stage img.leaflet-tile {
+    mix-blend-mode: normal !important;
+    width: 257px !important;
+    height: 257px !important;
+}
 
 .split {
     position: absolute;
@@ -549,9 +559,10 @@ body.sheet-full .vitals,
 body.sheet-full .acetate,
 body.sheet-full .collar-bottom { flex: 0 0 auto; }
 body.sheet-full .stage { flex: 1 1 auto; height: auto; min-height: 180px; }
-/* the sheet's top edge is off-screen in full mode, so the pulls tuck into
-   the collar's empty middle instead of hanging off an edge that isn't there */
-body.sheet-full .tabs { top: 26px; right: 172px; transform: none; }
+/* the sheet's top edge is off-screen in full mode, so toggleFullSheet() moves
+   the pulls into the collar's row, beside the doors. In the row, not pinned
+   over it: pinned, they covered the ways out. */
+body.sheet-full .ct-right .tabs { position: static; transform: none; margin-right: 6px; }
 body.sheet-full .tab { border-bottom: 1px solid var(--lt-paper-edge); border-radius: 6px; transform: none; }
 
 /* ============================================================

@@ -620,11 +620,30 @@ document.addEventListener('DOMContentLoaded', async () => {
         split.addEventListener('pointerup', up);
     });
 
+    let behindSheet = [];   // what the full sheet has switched off
     function toggleFullSheet() {
         // the pointer may never fire a leave across the layout change, so the
         // readout and the trail walker are cleared by hand
         $('shape-chart').__atlasShapeClear?.();
-        document.body.classList.toggle('sheet-full');
+        const full = document.body.classList.toggle('sheet-full');
+
+        // the tab-pulls join the collar's row, and go back to the sheet's edge
+        // after. Moving an element drops its focus, so hand that back.
+        const tabs = $('tabs');
+        const held = tabs.contains(document.activeElement) ? document.activeElement : null;
+        (full ? document.querySelector('.ct-right') : $('sheet')).prepend(tabs);
+        held?.focus({ preventScroll: true });
+
+        // Everything the sheet covers is switched off, or the Tab key wanders
+        // through links nobody can see. Exactly those are switched on again.
+        behindSheet.forEach(el => { el.inert = false; });
+        behindSheet = [];
+        if (full) {
+            for (let el = $('sheet'); el !== document.body; el = el.parentElement) {
+                behindSheet.push(...[...el.parentElement.children].filter(s => s !== el && !s.inert));
+            }
+            behindSheet.forEach(el => { el.inert = true; });
+        }
         setTimeout(relayout, 60);
     }
     $('full-btn').addEventListener('click', toggleFullSheet);
@@ -860,9 +879,10 @@ document.addEventListener('DOMContentLoaded', async () => {
         [mapTopo, mapSat].forEach(m => {
             const line = L.polyline(latlngs, { color: ink, weight: 4, opacity: 0.96, interactive: false }).addTo(m);
 
-            // the ink draws itself in, the way it does on the map page
+            // the ink draws itself in, the way it does on the map page, unless
+            // the visitor has asked their computer for less motion
             const path = line.getElement();
-            if (path && path.getTotalLength) {
+            if (path && path.getTotalLength && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
                 const len = path.getTotalLength();
                 path.style.strokeDasharray = len;
                 path.style.strokeDashoffset = len;
@@ -880,7 +900,7 @@ document.addEventListener('DOMContentLoaded', async () => {
                 radius: 5, color: '#fffdf6', weight: 1.5, fillColor: ink, fillOpacity: 1, interactive: false
             }).addTo(m);
             L.marker(latlngs[0], {
-                interactive: false,
+                interactive: false, keyboard: false,   // decoration, not a stop for the Tab key
                 icon: L.divIcon({
                     className: '', iconSize: [24, 24], iconAnchor: [-8, 30],
                     html: `<span style="color:${ink};display:block;width:24px;height:24px">${atlasStampSvg(hike.hike_type)}</span>`
@@ -931,7 +951,7 @@ document.addEventListener('DOMContentLoaded', async () => {
                 radius: 5, color: '#fffdf6', weight: 1.5, fillColor: ink, fillOpacity: 1, interactive: false
             }).addTo(m);
             L.marker(at, {
-                interactive: false,
+                interactive: false, keyboard: false,
                 icon: L.divIcon({
                     className: '', iconSize: [26, 26], iconAnchor: [-9, 32],
                     html: `<span style="color:${ink};display:block;width:26px;height:26px">${atlasStampSvg(hike.hike_type)}</span>`

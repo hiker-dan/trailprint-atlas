@@ -23,6 +23,12 @@ body { margin: 0; font-family: var(--font-body); overflow: hidden; }
 /* nothing on this page invites a drag — the land is scenery, not a vehicle */
 #trip-map, #trip-map .leaflet-container { cursor: default; }
 .leaflet-container { font-family: var(--font-body); }
+/* tiles lap by a pixel, so no lines show where they meet; hike.css has the why */
+#trip-map img.leaflet-tile {
+    mix-blend-mode: normal !important;
+    width: 257px !important;
+    height: 257px !important;
+}
 
 /* the hillshade sheet multiplies onto the paper base, as on the map page */
 .hillshade-multiply { mix-blend-mode: multiply; }

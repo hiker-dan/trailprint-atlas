@@ -369,6 +369,10 @@ left, an optional count or note at the top right, a hairline rule beneath, then 
 A photograph is never a scrim with type over it. It sits in a paper mount: a window with
 an engraved inset edge above, and the caption printed on the paper below.
 
+The slides on a hike page and on the map's sheet are never grey. They rest in softened
+colour (`saturate(0.72) contrast(0.93) brightness(1.02)`), so they sit on the paper without
+shouting, and come to full colour, a touch brighter, when pointed at.
+
 ### Marks
 A hike is a filled circle in its year's ink (11px), a chapter is a larger ringed circle
 carrying its count (16px). Lit marks scale 1.5× and take a green halo; unlit marks in a

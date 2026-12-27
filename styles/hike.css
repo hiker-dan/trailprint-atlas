@@ -66,7 +66,8 @@ body {
 
 /* ============================================================
    THE SLIDES — photos, rethought for a light table
-   35mm mounts that sit dim until you bring one onto the light.
+   35mm mounts, in colour from the start, that brighten as you
+   bring one onto the light.
    ============================================================ */
 .slides { position: sticky; top: 14px; }
 
@@ -113,7 +114,11 @@ body {
     object-fit: cover;
     background: #e6dcc0;
     opacity: 0;
-    filter: grayscale(1) brightness(0.86) contrast(1.05);
+    /* softened, so a blue sky sits on the paper instead of shouting off it
+       (Danny, December 2026; it was grey until hovered). The hover lists the
+       same three functions, or the browser jumps instead of gliding. The map
+       sheet's .ms-print wears the same values: change the two together. */
+    filter: saturate(0.72) contrast(0.93) brightness(1.02);
     transition: opacity 0.55s ease, filter 0.65s ease;
 }
 .slide.loaded img { opacity: 1; }
@@ -155,14 +160,14 @@ body {
     background: linear-gradient(112deg, rgba(255,255,255,0.5) 0%, rgba(255,255,255,0) 42%);
     transition: opacity 0.5s ease;
 }
-/* lit: the slide comes onto the light box, and the colour floods in */
+/* lit: the slide comes onto the light box, and takes its full colour */
 .slide:hover, .slide:focus-visible {
     transform: translateX(-4px) scale(1.05);
     z-index: 6;
     box-shadow: 0 0 0 1px var(--brass), 0 6px 20px rgba(60,45,20,0.4), 0 0 34px rgba(255,236,180,0.85);
     outline: none;
 }
-.slide:hover img, .slide:focus-visible img { filter: none; }
+.slide:hover img, .slide:focus-visible img { filter: saturate(1) contrast(1) brightness(1.05); }
 .slide:hover .glass, .slide:focus-visible .glass { opacity: 1; }
 
 /* a video frame wears a play mark instead of a frame number */

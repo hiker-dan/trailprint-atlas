@@ -606,10 +606,11 @@ body.sheet-open .atlas-chain { z-index: 2100; height: 13px; }
 }
 .ms-print img {
     display: block; width: 100%; aspect-ratio: 3 / 2; object-fit: cover; background: #e6dcc0;
-    filter: grayscale(1) brightness(0.86) contrast(1.05); transition: filter 0.6s ease;
+    /* the hike page's slides, same values (hike.css says why): change the two together */
+    filter: saturate(0.72) contrast(0.93) brightness(1.02); transition: filter 0.6s ease;
 }
 .ms-print:hover { transform: scale(1.06); z-index: 4; }
-.ms-print:hover img { filter: none; }
+.ms-print:hover img { filter: saturate(1) contrast(1) brightness(1.05); }
 .ms-print .no { position: absolute; bottom: 2px; left: 7px; font-family: var(--font-display); font-size: 7px; letter-spacing: 0.2em; color: #9a927c; }
 
 .ms-notes { margin: 0 0 10px; font-size: 13px; line-height: 1.6; color: #3d3a30; }

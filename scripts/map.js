@@ -302,7 +302,9 @@ function zoomToTerritory(key) {
     const b = L.latLngBounds(pts);
     const span = Math.max(b.getNorth() - b.getSouth(), b.getEast() - b.getWest());
     if (span < 0.05) map.setView(b.getCenter(), 11, { animate: false });
-    else map.fitBounds(b.pad(0.2), { maxZoom: 12, animate: false });
+    // ATLAS_FRAME, like the other two arrivals: a percentage margin ignored the
+    // console, and three of Alaska's eight stops opened underneath it
+    else map.fitBounds(b, { ...ATLAS_FRAME, maxZoom: 12, animate: false });
 }
 
 /**

@@ -34,6 +34,12 @@ body { margin: 0; font-family: var(--font-body); overflow: hidden; }
     background: #d9c8a0; mix-blend-mode: multiply; opacity: 0.42;
 }
 .leaflet-control-attribution { background: rgba(255, 253, 246, 0.75) !important; font-size: 9.5px !important; }
+/* The credits stand on top of the traverse, not behind it: the map services are
+   free to us in return for being credited where a visitor can read it. These two
+   numbers are .trav's own heights, below, plus its 1px top rule (there is no
+   border-box here); change them together. */
+#trip-map .leaflet-bottom { bottom: 205px; }
+.trip-shell:has(.trav.is-level) #trip-map .leaflet-bottom { bottom: 127px; }
 
 /* the camera cuts, it never flies — the Atlas rule, kept */
 .trip-veil {

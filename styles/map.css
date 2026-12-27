@@ -457,6 +457,12 @@ a.fc-open-log:hover { background-color: #3d684a; text-decoration: none; }
 
 /* Attribution stays subtle on parchment */
 .leaflet-control-attribution { background: rgba(255, 253, 246, 0.75) !important; font-size: 9.5px !important; }
+/* The credits (and the zoom buttons above them) stand clear of the chain, which
+   covered the whole line. Esri, CARTO and OpenStreetMap are free to us in return
+   for being credited where a visitor can read it. The chain rises over them while
+   it is hovered, and that is fine: lifting them with it would pull the zoom
+   buttons out from under the pointer. */
+.map-shell .leaflet-bottom { bottom: 14px; }
 
 /* ===========================================================================
    THE SHEET — the light table's quick glance, risen over the land

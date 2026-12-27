@@ -108,6 +108,8 @@ body { margin: 0; font-family: var(--font-body); overflow: hidden; }
 .ms-vital:first-child { border-left: none; }
 .ms-vital .v { font-family: var(--font-display); font-weight: 700; font-size: 18px; line-height: 1.04; color: #24401f; white-space: nowrap; }
 .ms-vital .l { margin-top: 4px; font-family: var(--font-display); font-size: 7px; letter-spacing: 0.2em; text-transform: uppercase; color: #9a927c; }
+/* the band is held at the trip's tallest (reserveCard), so its one line is centred */
+.ms-vital.wide { display: grid; align-content: center; }
 .ms-vital.wide .v { font-size: 11px; letter-spacing: 0.2em; }
 
 .ms-print {
@@ -122,6 +124,10 @@ body { margin: 0; font-family: var(--font-body); overflow: hidden; }
 .ms-frame .fb.on { opacity: 1; }
 .ms-frame .fb .stamp-glyph { width: 46px; height: 46px; color: #fffdf6; }
 .ms-frame .fb .stamp-halo { display: none; }
+/* the stamp's own line recipe, as on the map and hike pages; without it a browser
+   fills the drawing in and it prints as a black blot */
+.ms-frame .fb .stamp-ink { fill: none; stroke: currentColor; stroke-width: 1.7px; stroke-linecap: round; stroke-linejoin: round; }
+.ms-frame .fb .stamp-ink .d { stroke-width: 1.25px; }
 .ms-print .no, .ms-print .ct {
     position: absolute; bottom: 2px; font-family: var(--font-display);
     font-size: 7px; letter-spacing: 0.2em; color: #9a927c;
@@ -271,6 +277,14 @@ body { margin: 0; font-family: var(--font-body); overflow: hidden; }
     .ms-print { margin-bottom: 10px; }
     .sheet-card { padding-bottom: 14px; }
 }
+/* SHORTER STILL (a browser with its bars showing, or zoomed to 125%). The door is
+   the only way out of the card, so the slide gives up its height, and then its
+   place, before the traverse is allowed to cover it. Both must stay BELOW the
+   block above, or its 16 / 9 wins. */
+@media (max-height: 820px) {
+    .ms-frame { aspect-ratio: auto; height: clamp(56px, calc(100vh - 660px), 156px); }
+}
+@media (max-height: 715px) { .ms-print { display: none; } }
 
 @media (prefers-reduced-motion: reduce) {
     .ms-print::after, .frontis .f-sheen, .f-go { animation: none; }

@@ -314,7 +314,10 @@ document.addEventListener('DOMContentLoaded', () => {
                     className: `ink ink-${h.trail_id}`,
                     // on a one-stop chapter the ink IS scenery again: there is
                     // nothing to select, so it takes no cursor and no clicks
-                    interactive: !SOLO
+                    interactive: !SOLO,
+                    // or the same click carries on to the land underneath, which
+                    // pulls straight back to the whole chapter
+                    bubblingMouseEvents: false
                 }).addTo(map));
                 // with the map fixed, the ink is a control, not scenery
                 if (!SOLO) lines[h.trail_id].forEach(pl => {
@@ -392,6 +395,11 @@ document.addEventListener('DOMContentLoaded', () => {
         const printEl = $('ts-print');
         let flip = true;
         function showPic(src, fallbackType) {
+            /* Whatever was still travelling is no longer wanted. A handler left on
+               a frame fires again for its NEXT photograph too, which took the turn
+               twice, handed it back, and left one frame doing all the work with
+               nothing to fade against. */
+            [picA, picB].forEach(im => { im.onload = im.onerror = null; });
             if (!src) {                                  // no photograph: the type's own stamp
                 picA.classList.add('off');
                 picB.classList.add('off');
@@ -406,6 +414,7 @@ document.addEventListener('DOMContentLoaded', () => {
             if (show.src === src && !show.classList.contains('off')) return;
             const warm = blurUpPreload(src);
             const done = () => {
+                show.onload = show.onerror = null;
                 show.classList.remove('off');
                 hide.classList.add('off');
                 flip = !flip;
@@ -414,6 +423,9 @@ document.addEventListener('DOMContentLoaded', () => {
             if (warm.complete && warm.naturalWidth) { show.src = src; done(); return; }
             printEl.classList.remove('loaded');
             show.onload = done;
+            // a photograph that never comes is a stop without one: wear the stamp,
+            // rather than shimmer for ever over the last stop's picture
+            show.onerror = () => showPic(null, fallbackType);
             show.src = src;
         }
 
@@ -460,12 +472,24 @@ document.addEventListener('DOMContentLoaded', () => {
         const locs = Object.keys(locCount).sort((a, b) => locCount[b] - locCount[a]);
         const terr = [...new Set(trip.map(h => territoryName(territoryKey(h))))].filter(Boolean).join(' · ');
 
+        /** The card for one stop, or for the whole chapter when given none. */
         function readout(h) {
+            if (h) {
+                const imgs = h.images || [];
+                showPic(imgs.length ? MED(imgs[0]) : null, h.hike_type);
+            } else {
+                showPic(STAR ? MED(STAR) : null, trip[0].hike_type);
+            }
+            writeCard(h);
+        }
+
+        /** Its words alone, so reserveCard can try every stop without sending for
+            every photograph. */
+        function writeCard(h) {
             /* AT REST — the sheet describes the whole chapter, and its vitals
                band carries the trip's numbers. That is why the traverse header
                doesn't repeat them: one home for a figure, and it is this one. */
             if (!h) {
-                showPic(STAR ? MED(STAR) : null, trip[0].hike_type);
                 kickEl.textContent = `THE TRAILPRINT ATLAS · CHAPTER · ${year}`;
                 titleEl.innerHTML = `<span>${locs[0] || name}</span>`;
                 subEl.textContent = (locs.length > 1
@@ -488,7 +512,6 @@ document.addEventListener('DOMContentLoaded', () => {
                sheet carries: this card is narrower, and the chapter mark is
                engraved a few inches above it already. */
             const imgs = h.images || [];
-            showPic(imgs.length ? MED(imgs[0]) : null, h.hike_type);
             const vp = isViewpoint(h);
             kickEl.textContent = `SHEET NO. ${h.trail_id.replace('tta_', '')} · ${h.hike_type.toUpperCase()}`;
             titleEl.innerHTML = `<span>${h.trail_name}</span>`;
@@ -514,6 +537,29 @@ document.addEventListener('DOMContentLoaded', () => {
             doorSub.textContent = 'the whole day — the map, every slide & the almanac';
             doorEl.href = `hike.html?id=${h.trail_id}`;
             doorDirection(false);
+        }
+
+        /* THE CARD HOLDS ITS HEIGHT. A long place name takes a second line, a
+           viewpoint has no figures and a long summit name wraps under its own, so
+           the photograph and the door used to hop as the line was walked. The words
+           and the figures are measured at every stop of THIS trip and held at the
+           tallest, as crew-member.js's reservePanel does: a fixed height would leave
+           empty paper on the trips that never need it. */
+        const collarEl = document.querySelector('#trip-card .ms-collar');
+        function reserveCard() {
+            if (SOLO) return;
+            const parts = [collarEl, vitalsEl];
+            const tallest = [0, 0];
+            parts.forEach(e => (e.style.minHeight = ''));
+            [null, ...trip].forEach(h => {
+                writeCard(h);
+                // the computed height leaves the padding out, and so does min-height
+                parts.forEach((e, i) => {
+                    tallest[i] = Math.max(tallest[i], parseFloat(getComputedStyle(e).height) || 0);
+                });
+            });
+            parts.forEach((e, i) => (e.style.minHeight = `${tallest[i]}px`));
+            writeCard(byTrail[hovered || selected] || null);
         }
 
         /* =================================================================
@@ -931,7 +977,9 @@ document.addEventListener('DOMContentLoaded', () => {
         } else {
             readout(null);
         }
+        document.fonts.ready.then(reserveCard);   // measured in the Atlas's own lettering
         window.addEventListener('resize', () => {
+            reserveCard();
             map.invalidateSize();
             drawTraverse();
             reframe();

@@ -1273,7 +1273,8 @@ function raiseSheet(ref, hike, { instant = false, pushUrl = true, cold = false }
     const rep = hike
         || sorted.find(h => (legIndexById[h.trail_id] ?? Infinity) <= inkIx)
         || sorted[sorted.length - 1];
-    if (playing) haltPlayback();
+    // not just while playing: a step still landing would move the land under the sheet
+    if (mode === 'expedition') haltPlayback();
     closeFieldCard();
 
     // Opening a hike is "go to this hike": the map's moment moves to it, in
@@ -1343,8 +1344,10 @@ function raiseSheet(ref, hike, { instant = false, pushUrl = true, cold = false }
     // the open (nothing to hide, so no blink).
     const pad = sheetFramePadding();
     const land = () => {
+        if (sheetHikeId !== rep.trail_id) return;   // lowered, or another trail opened, while the paper fell
         const legIxOf = legIndexById[rep.trail_id];
-        if (legIxOf !== undefined && legIxOf !== inkIx) {
+        // legIx as well: a step cancelled before it landed leaves the deck a hike ahead of the ink
+        if (legIxOf !== undefined && (legIxOf !== inkIx || legIxOf !== legIx)) {
             inkIx = legIxOf;
             nowT = legs[inkIx].t;
             legIx = inkIx;
@@ -1374,6 +1377,8 @@ function raiseSheet(ref, hike, { instant = false, pushUrl = true, cold = false }
 function lowerSheet({ pushUrl = true } = {}) {
     if (!sheetHikeId) return;
     sheetHikeId = null;
+    blinkGen++;                                // a sheet lowered mid-blink must not move the land
+    veilEl.classList.remove('on', 'fast');
     if (typeof AtlasChain !== 'undefined') AtlasChain.setLocked(false);   // the timeline is live again
     sheetRiseEl.classList.remove('up');
     document.body.classList.remove('sheet-open');
@@ -1698,7 +1703,18 @@ let holdLegId = null;           // suppresses one visit's ink until its draw lan
 // flag just marks that a paused tour is waiting to be picked up.
 let tourPaused = false;
 let expToken = 0;
-const cancelRun = () => { expToken++; };
+/** The one place that stops everything: the film, a free-roam blink, a step still
+ *  waiting to land, and the curtain any of them left down. A cancelled run never
+ *  lifts the curtain on its own way out, because by then it may belong to the run
+ *  that replaced it, so every path that cancels has to come through here. */
+const cancelRun = () => {
+    expToken++;
+    blinkGen++;
+    clearTimeout(stepTimer);
+    stepTarget = null;
+    stepLanding = false;
+    veilEl.classList.remove('on', 'fast');
+};
 const DWELL_MS = 3000;
 const DWELL_VIEWPOINT_MS = 1700;
 const SORTIE_KM = 73;           // past Mugu Peak (71 km), inside Black Star (76 km)
@@ -1771,13 +1787,13 @@ async function softCut(applyView, tk) {
     veilTextEl.innerHTML = '';
     veilEl.classList.add('on');
     await sleep(320);
-    if (tk !== expToken) { veilEl.classList.remove('on', 'fast'); return; }
+    if (tk !== expToken) return;            // whoever cancelled us owns the curtain now
     applyView();
     await waitTiles(2000);
-    if (tk !== expToken) { veilEl.classList.remove('on', 'fast'); return; }
+    if (tk !== expToken) return;
     veilEl.classList.remove('on');
     await sleep(320);
-    veilEl.classList.remove('fast');
+    if (tk === expToken) veilEl.classList.remove('fast');
 }
 
 // --- The free-roam blink: navigation without a flight ------------------------
@@ -2124,6 +2140,7 @@ async function ceremony(prevIx, ix, tk) {
             <div class="veil-title">${chNew.name}</div>
             <div class="veil-sub">${chNew.sub}${outings}</div>`, 1800);
         if (tk !== expToken) return;
+        applyReveal();                     // the slide must lift onto the land as it stood then
         setShotView(ix);
         await waitTiles(); if (tk !== expToken) return;
         await veilOut();
@@ -2176,6 +2193,7 @@ async function legSequence(prevIx, ix, tk, skipCeremony = false) {
     its own veil, so the opening ceremony would only re-cut ground we're
     standing on. startExpedition uses this to open on ONE slide instead of two. */
 async function playFrom(ix, alreadyFramed = false) {
+    lowerSheet();                // the hidden play button can still be reached by Tab
     cancelRun(); const tk = expToken;
     tourPaused = false;          // the tour is rolling again — no paused point waits
     dismissResumeHint();
@@ -2303,7 +2321,6 @@ function endExpedition() {
     setThreads(false);
     mode = 'free';
     holdLegId = null;
-    veilEl.classList.remove('on', 'fast');     // if we bailed mid-cut, lift it now
     if (inkIx < 0) {
         // bailed before a single trail was drawn — nothing to pause on, so just
         // lay the whole Atlas out to explore
@@ -2311,6 +2328,7 @@ function endExpedition() {
         settleWholeAtlas();
     } else {
         tourPaused = true;                     // a paused tour waits at inkIx
+        legIx = inkIx;                         // a step that never landed is forgotten
         applyReveal();                         // hold the ink at the paused moment
         showResumeHint();                      // "open any trail to resume"
     }
@@ -2325,7 +2343,6 @@ function endExpedition() {
 function playFromHike(trailId) {
     const ix = legIndexById[trailId];
     if (ix === undefined) return;
-    lowerSheet();
     playFrom(ix);
 }
 
@@ -2343,7 +2360,7 @@ function haltPlayback() {
     setThreads(false);
     setCinema(false);
     holdLegId = null;            // never leave a mid-draw leg suppressed after a halt
-    veilEl.classList.remove('on', 'fast');
+    applyReveal();               // ...and put its real ink where the pen was; must follow the line above
     updateDeck();
 }
 
@@ -2355,7 +2372,6 @@ function resetExpedition() {
     setThreads(false);
     legIx = -1;
     setCinema(false);
-    veilEl.classList.remove('on', 'fast');
     endInkFlight();               // a fresh render always lands with the ink at full
     closeFieldCard();
     restPlaque();
@@ -2364,30 +2380,24 @@ function resetExpedition() {
 // --- stepping, with a breath: rapid presses just flip the console; after
 //     ~1.2s of quiet the map settles on the chosen hike with one blink ---
 let stepTarget = null, stepTimer = null, resumeAfterStep = false;
+let stepLanding = false;         // the step has left the console and is cutting to its hike
 function step(dir) {
-    if (mode !== 'expedition' || !legs.length) return;
-    if (stepTarget === null) {
-        resumeAfterStep = playing;
-        stepTarget = legIx < 0 ? 0 : legIx;
-    }
+    if (mode !== 'expedition' || sheetHikeId || !legs.length) return;
+    if (stepTarget === null) resumeAfterStep = playing;
+    const from = stepTarget !== null ? stepTarget : Math.max(0, legIx);   // read before cancelRun clears it
     cancelRun();
     playing = false;
     setCinema(false);
-    veilEl.classList.remove('on', 'fast');
-    stepTarget = Math.max(0, Math.min(legs.length - 1, stepTarget + dir));
+    stepTarget = Math.max(0, Math.min(legs.length - 1, from + dir));
     legIx = stepTarget;
     setPlaque(legs[stepTarget].h);
     syncScrub();
     updateDeck();
-    clearTimeout(stepTimer);
-    stepTimer = setTimeout(() => {
-        const target = stepTarget, resume = resumeAfterStep;
-        stepTarget = null;
-        settleStep(target, resume);
-    }, 1200);
+    stepTimer = setTimeout(() => settleStep(stepTarget, resumeAfterStep), 1200);
 }
 async function settleStep(ix, resume) {
     cancelRun(); const tk = expToken;
+    stepLanding = true;
     setThreads(true);   // a step replays its leg — the line web is in play
     legIx = ix;
     inkIx = ix - 1;
@@ -2402,6 +2412,7 @@ async function settleStep(ix, resume) {
         setShotView(ix);
     }, tk);
     if (tk !== expToken) return;
+    stepLanding = false;
     if (resume) playFrom(ix);
     // skipCeremony: the softCut above already framed this shot. Running the
     // ceremony too would blink a second time and, across a chapter line, raise
@@ -2428,9 +2439,11 @@ async function settleJump(ix) {
     updateDeck();
 }
 
-// The visitor grabbing the map always stops the film (chrome returns).
-map.on('dragstart', () => { if (playing) haltPlayback(); });
-map.getContainer().addEventListener('wheel', () => { if (playing) haltPlayback(); }, { passive: true });
+// The visitor grabbing the map always stops the film (chrome returns), and a step
+// that hasn't landed yet: the land must never jump away under their hand.
+const takeTheWheel = () => { if (playing || stepTarget !== null || stepLanding) haltPlayback(); };
+map.on('dragstart', takeTheWheel);
+map.getContainer().addEventListener('wheel', takeTheWheel, { passive: true });
 // A click on bare land closes the card (a click on a trail is swallowed above).
 map.on('click', () => {
     if (suppressMapClick) { suppressMapClick = false; return; }
@@ -2439,9 +2452,12 @@ map.on('click', () => {
     if (!playing) { lowerSheet(); closeFieldCard(); }
 });
 document.addEventListener('keydown', e => {
+    // a browser shortcut, or someone typing in the finder (which has its own Esc)
+    if (e.metaKey || e.ctrlKey || e.altKey || e.target.closest?.('input')) return;
     if (e.key === 'Escape') {
-        if (mode === 'expedition') endExpedition();
-        else if (sheetHikeId) lowerSheet();
+        // what is on top goes first: a trip arrival has a sheet open over the film
+        if (sheetHikeId) lowerSheet();
+        else if (mode === 'expedition') endExpedition();
         else closeFieldCard();
         return;
     }

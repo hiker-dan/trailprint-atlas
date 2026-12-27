@@ -36,7 +36,7 @@
     <link rel="stylesheet" href="styles/observatory.css?v=04a8c2c0"/>
     <link rel="stylesheet" href="styles/records.css?v=bac72450"/>
     <link rel="stylesheet" href="styles/home.css?v=5b92ab9b"/>
-    <link rel="stylesheet" href="styles/keymap.css?v=9b68c22d"/>
+    <link rel="stylesheet" href="styles/keymap.css?v=a7e97c12"/>
 </head>
 <body>
     <!-- Before anything paints: is this reader coming BACK? (scripts/home-return.js) -->
@@ -124,7 +124,13 @@
                     <!-- the veil: every cut happens behind it, and it lifts only
                          once the imagery reports itself loaded. Same device and
                          same parchment as map.html's expedition cuts. -->
-                    <div class="kf-veil" id="kf-veil"></div>
+                    <div class="kf-veil" id="kf-veil">
+                        <!-- a needle finding its bearing: the plate is on its way -->
+                        <div class="kf-seek" aria-hidden="true">
+                            <svg viewBox="0 0 48 48"><circle cx="24" cy="24" r="22"/><path d="M24 2v5M46 24h-5M24 46v-5M2 24h5"/></svg>
+                            <svg class="kf-needle" viewBox="0 0 48 48"><path class="n-hi" d="M24 9 27.4 24H20.6Z"/><path class="n-lo" d="M24 39 20.6 24H27.4Z"/></svg>
+                        </div>
+                    </div>
                 </div>
                 <!-- THE COLLAR. Everything the plate has to say is here, in one
                      place, below the image: what you are looking at, where in
@@ -476,10 +482,10 @@
         window.AtlasKeyMap — the ONE way the front matter talks to the land.
         No other script on this page may reference Leaflet. -->
    <script src="assets/vendor/leaflet-1.9.4/leaflet.js"></script>
-   <script src="scripts/keymap.js?v=7c715cbf"></script>
+   <script src="scripts/keymap.js?v=2413896f"></script>
 
    <!-- Threads of the Trail: the milestone quadrangle (home redesign, July 2026) -->
-   <script src="scripts/threads.js?v=d65eaa16"></script>
+   <script src="scripts/threads.js?v=f1d98d2e"></script>
 
    <!-- The Observatory: deep-data section (home redesign, July 2026) -->
    <script src="scripts/observatory.js?v=1bf7f51a"></script>

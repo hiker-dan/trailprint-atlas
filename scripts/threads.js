@@ -384,14 +384,17 @@
                a country permanently studded with benchmarks says nothing about
                anything, and sixteen numbered disks on a 126 px silhouette is a
                smudge, not an index. So exactly one shows: the milestone the
-               reader last asked about, and only while this plate is on screen.
+               reader last asked about, and only while this plate is on screen
+               and the leaf is still standing on that milestone's ground.
 
                It deliberately does NOT close the drawer or send the plate home.
                Scrolling away is not a decision, and a drawer that shuts itself
                off-screen is a layout change nobody asked for, lying in wait for
                the reader on the way back up. */
             new IntersectionObserver(rows => rows.forEach(e => {
-                AtlasKeyMap.showBenchmarks(e.isIntersecting && lastLit >= 0, String(lastLit));
+                const mine = lastLit >= 0
+                    && AtlasKeyMap.subject() === stations[lastLit].hike.trail_id;
+                AtlasKeyMap.showBenchmarks(e.isIntersecting && mine, String(lastLit));
             }), { rootMargin: '0px' }).observe(plate);
         });
     }

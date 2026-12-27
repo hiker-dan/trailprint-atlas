@@ -230,6 +230,12 @@
     let cutTimer = null;
     let showing = null;
     let plateBounds = null;
+    /* Whose turn it is. A cut finishes long after it was asked for, and only
+       the holder of the newest turn may draw or lift the veil. `waiting` means
+       the holder is a question still inside its buffer, with no cut begun. */
+    let turn = 0, waiting = false;
+    let scrolledAt = -Infinity;
+    addEventListener('scroll', () => { scrolledAt = performance.now(); }, { passive: true });
 
     function buildPlate() {
         plateMap = L.map('detailplate', {
@@ -277,11 +283,54 @@
         fitTitle();
     }
 
-    /* The cut, buffered. map.js buffers a rapid step for the same reason. */
+    /* The cut, buffered. map.js buffers a rapid step for the same reason.
+
+       The change already waiting is cancelled FIRST, before asking whether the
+       plate is standing here already: returning early on that question left the
+       neighbour's cut armed, so brushing past a row and coming back showed the
+       row you had only brushed.
+
+       And a cut waits for the page to be still. A browser reports the pointer
+       "entering" every row that scrolls beneath it, which is the page moving,
+       not the reader pointing. One cut at the end of a scroll is kept on
+       purpose: the row under the pointer is highlighted by then and will not
+       report itself again, so a leaf that ignored it would look stuck. */
+    const STILL_MS = 200;
+
     function settleCut(ids, label, place, key) {
-        if (key === showing) return;
         clearTimeout(cutTimer);
-        cutTimer = setTimeout(() => cutTo(ids, label, place, key), 220);
+        if (key === showing) { stay(ids, label, place); return; }
+        if (stillFor() >= STILL_MS) { turn++; waiting = true; }
+        else release();
+        const due = () => {
+            const moving = STILL_MS - stillFor();
+            if (moving > 0) { release(); cutTimer = setTimeout(due, moving + 10); return; }
+            if (key === showing) stay(ids, label, place);
+            else cutTo(ids, label, place, key);
+        };
+        cutTimer = setTimeout(due, 220);
+    }
+
+    const stillFor = () => performance.now() - scrolledAt;
+
+    /* Same ground, but perhaps a different question about it: two companions
+       can share exactly the same outings. The veil is not simply taken off,
+       because this ground's own imagery may still be on the way. */
+    function stay(ids, label, place) {
+        waiting = false;
+        caption(ids, label, place);
+        liftWhenReady(++turn);
+    }
+
+    /* The page has begun to move, so the question that was waiting is put off
+       until it stops. If the parchment was being held down for it, uncover the
+       finished picture underneath, or a scroll begun mid-cut leaves the leaf
+       blank for as long as the scroll lasts. For the same reason a row that
+       passes under the pointer mid-scroll never takes a turn until it is due. */
+    function release() {
+        if (!waiting) return;
+        waiting = false;
+        liftWhenReady(turn);
     }
 
     /* ---- THE CUT, BEHIND THE VEIL ------------------------------------------
@@ -300,16 +349,29 @@
 
     function cutTo(ids, label, place, key) {
         if (!plateMap) return;
+        waiting = false;
+        const n = ++turn;
         if (!veilEl) { show(ids, label, place, key); return; }
         veilEl.classList.add('on');
         setTimeout(() => {
+            if (n !== turn) return;      // overtaken: the newer one owns the veil
             show(ids, label, place, key);
-            const t0 = performance.now();
-            waitTiles().then(() => {
-                const held = performance.now() - t0;
-                setTimeout(() => veilEl.classList.remove('on'), Math.max(0, VEIL_MIN_MS - held));
-            });
+            liftWhenReady(n);
         }, 130);
+    }
+
+    /* The only way the veil comes up. An older cut lifting it would uncover the
+       newer one's unfinished work, so it asks whose turn it is at the last
+       moment. */
+    function liftWhenReady(n) {
+        if (!veilEl) return;
+        const t0 = performance.now();
+        waitTiles().then(() => {
+            const held = performance.now() - t0;
+            setTimeout(() => {
+                if (n === turn) veilEl.classList.remove('on');
+            }, Math.max(0, VEIL_MIN_MS - held));
+        });
     }
 
     /* Mirrors map.js's waitTiles, including its lesson: a `once('load')` that
@@ -368,7 +430,10 @@
                     bounds.extend(line.getBounds());
                 });
             }
-            const dot = L.circleMarker([h.latitude, h.longitude], {
+            // where the recording begins, as map.js and trip.js have it: on
+            // older records the typed pin can be half a mile from the track
+            const start = segs && segs.length ? segs[0][0] : [h.latitude, h.longitude];
+            const dot = L.circleMarker(start, {
                 radius: 3.6, color: '#fffdf6', weight: 1.2,
                 fillColor: yearInk(h), fillOpacity: 1,
                 interactive: false            // see the polyline above
@@ -380,14 +445,21 @@
         plateBounds = bounds.isValid() ? bounds : null;
         reframe();
         markIndex(ids);
-        if (titleTextEl && label) { titleTextEl.textContent = label; fitTitle(); }
-        if (placeEl) placeEl.textContent = place || placeOf(ids);
+        caption(ids, label, place);
 
         const shown = ids.map(id => allHikes.find(x => x.trail_id === id)).filter(Boolean);
         if (countEl) {
             countEl.textContent = shown.length === 1 ? 'One trailprint' : `${shown.length} trailprints`;
         }
         if (vitalsEl) vitalsEl.textContent = vitalsOf(shown);
+    }
+
+    function caption(ids, label, place) {
+        if (titleTextEl && label && titleTextEl.textContent !== label) {
+            titleTextEl.textContent = label;
+            fitTitle();
+        }
+        if (placeEl) placeEl.textContent = place || placeOf(ids);
     }
 
     /* The measurements, which used to be a tooltip beside the Effort Field's
@@ -431,6 +503,7 @@
     function light(ids, label, place) {
         if (!ids || !ids.length) return;
         asked = { ids, label, place };
+        showBenchmarks(false);       // the ledger puts its own back straight after
         settleCut(ids, label, place, ids.join(','));
     }
 
@@ -532,7 +605,11 @@
         scaleLabelEl.textContent = `0 — ${pick.label}`;
     }
 
-    window.AtlasKeyMap = { ready, light, clear, plate, benchmarks, showBenchmarks };
+    /* what the leaf was last asked for, so a section can tell whether the land
+       is still answering it */
+    const subject = () => (asked ? asked.ids.join(',') : null);
+
+    window.AtlasKeyMap = { ready, subject, light, clear, plate, benchmarks, showBenchmarks };
 
     boot().catch(error => {
         console.error('The detail plate could not be opened:', error);

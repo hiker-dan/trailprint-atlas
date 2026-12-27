@@ -70,16 +70,17 @@ updateIconVisibility();
 // through every level of a flight" reasoning is retired. Two knobs:
 //   updateWhenIdle:false   — a PAN requests tiles immediately, so dragging the
 //                            map never trails bare paper behind the cursor.
-//   updateWhenZooming:false — but a ZOOM holds its requests until the wheel
-//                            settles. Spinning fast used to fire a whole fresh
-//                            tile set at every level it flew through (z10, 11,
-//                            12, 13…), each arriving half-loaded and pruned
-//                            before the next — that was the patchwork churn.
-//                            Now the current tiles simply scale (a clean, brief
-//                            blur) and one crisp sheet loads at the level you
-//                            land on.
+//   updateWhenZooming:false — skips the extra updates DURING a smooth zoom
+//                            (a pinch). It does NOT hold a wheel zoom's
+//                            requests until the wheel settles, as this comment
+//                            once claimed: Leaflet 1.9.4 skips only when it is
+//                            passed noUpdate, and a wheel zoom never passes
+//                            it, so every level stopped at still loads. A hold
+//                            of our own was considered and refused (December
+//                            2026): the map stays soft longer, the frame rate
+//                            barely moves, and it overrides Leaflet's insides.
 // keepBuffer holds an apron of loaded tiles so small pans don't reveal the
-// paper beneath; the z6 underlays mean a zoom never bottoms out on blank page.
+// paper beneath; the z4 underlays keep a zoom from bottoming out on blank page.
 // keepBuffer was 8 and is now 2 (July 2026): every retained tile is a live
 // <img> the browser must transform on each frame of a zoom, so an oversized
 // apron made zooming HEAVIER, not smoother — the opposite of the intent.
@@ -107,20 +108,25 @@ const hillshadeLayer = TILE(HILLSHADE_URL, { subdomains: ATLAS_CONFIG.ESRI_HOSTS
 const atlasLabelsLayer = TILE(LABELS_URL, { subdomains: 'abcd', maxZoom: 18, className: 'fadeable-tile-layer atlas-labels' });
 // Satellite keeps Esri's stronger reference labels — they're built to stay
 // readable over imagery, where CARTO's grays would drown.
-const placesLayer = TILE(PLACES_URL, { subdomains: ATLAS_CONFIG.ESRI_HOSTS, maxZoom: 17, className: 'fadeable-tile-layer places-layer' });
-const topoLayer = TILE(TOPO_URL, { subdomains: ATLAS_CONFIG.ESRI_HOSTS, maxZoom: 17, maxNativeZoom: 17, zIndex: 220, className: 'fadeable-tile-layer basemap-soften' });
+// Both of these stop at z17 while the map itself goes to 18. maxZoom must still
+// say 18, or Leaflet takes the whole sheet away on the last step in.
+const placesLayer = TILE(PLACES_URL, { subdomains: ATLAS_CONFIG.ESRI_HOSTS, maxZoom: 18, maxNativeZoom: 17, className: 'fadeable-tile-layer places-layer' });
+const topoLayer = TILE(TOPO_URL, { subdomains: ATLAS_CONFIG.ESRI_HOSTS, maxZoom: 18, maxNativeZoom: 17, zIndex: 220, className: 'fadeable-tile-layer basemap-soften' });
 const imageryLayer = TILE(IMAGERY_URL, { subdomains: ATLAS_CONFIG.ESRI_HOSTS, maxZoom: 18, zIndex: 220 });
 
 // The high-altitude backdrop: each basemap has an "underlay" twin pinned to
-// z6 tiles (maxNativeZoom), scaled up beneath the crisp sheets. Its handful
-// of tiles load once and are never pruned, so a camera flight always has
-// land beneath it — the soft mid-flight view reads as altitude, never as
-// blank paper. It keeps loading during flight ('move' updates), while the
-// crisp layers wait for the landing. No hillshade twin: two multiply layers
-// would double-shade the terrain, and Voyager's low-zoom tint is enough.
+// z4 tiles (maxNativeZoom), scaled up beneath the crisp sheets, so a zoom shows
+// land gone soft for a moment instead of blank paper. Leaflet prunes these like
+// any other tile and never loads past the screen's edge, so what they cover when
+// you pull back depends on how BIG each one is. At z6 they left 40-57% of the
+// map bare on a hard pull back from a trail; at z4, 0-20% (measured December
+// 2026). One case is left: a cut to a trail holds only the tile or two beneath
+// it, so hard pulls from there all the way to z4 still show paper for about a
+// third of a second. No hillshade twin: two multiply layers would double-shade
+// the terrain, and Voyager's low-zoom tint is enough.
 const UNDER = (url, opts = {}) => L.tileLayer(url, {
     className: 'fadeable-tile-layer', opacity: 0, attribution: '',
-    maxNativeZoom: 6, maxZoom: 18, updateWhenIdle: false, keepBuffer: 2, ...opts
+    maxNativeZoom: 4, maxZoom: 18, updateWhenIdle: false, keepBuffer: 2, ...opts
 });
 const atlasBaseUnder = UNDER(VOYAGER_URL, { subdomains: 'abcd', zIndex: 190 });
 const topoUnder = UNDER(TOPO_URL, { subdomains: ATLAS_CONFIG.ESRI_HOSTS, zIndex: 191, className: 'fadeable-tile-layer basemap-soften' });

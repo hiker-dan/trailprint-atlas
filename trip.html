@@ -24,7 +24,7 @@
     <!-- Leaflet CSS -->
     <link rel="stylesheet" href="assets/vendor/leaflet-1.9.4/leaflet.css"/>
     <link rel="stylesheet" href="styles/base.css?v=3c15ee18"/>
-    <link rel="stylesheet" href="styles/trip.css?v=2cb1f84e"/>
+    <link rel="stylesheet" href="styles/trip.css?v=a7d86fac"/>
     <!-- Asked for at once, while the scripts are still arriving, instead of after
          the last one has run. Each address must match its fetch exactly or the
          file downloads twice, and these stay BELOW the stylesheets, which must
@@ -144,9 +144,21 @@
         const tripOpening = {
             tag: (new URLSearchParams(window.location.search).get('tag') || '').trim(),
             photo: null,
+            /* A trip already opened in this tab holds its photograph only briefly
+               (Danny, December 2026), so stepping into a hike and back is not made
+               to wait for it twice. Guarded because a browser told to refuse all
+               site storage throws on the read. */
+            get seen() {
+                try { return sessionStorage.getItem('tripOpened:' + this.tag) === '1'; } catch (e) { return false; }
+            },
+            remember() {
+                try { sessionStorage.setItem('tripOpened:' + this.tag, '1'); } catch (e) { /* storage refused */ }
+            },
             show(star) {
                 if (this.photo) return this.photo;
                 const at = id => document.getElementById(id);
+                // a brief hold is shorter than the photo's own fade, so it goes without
+                at('frontis').classList.toggle('again', this.seen);
                 const big = cloudinaryUrl(star, 'w_1900,h_1100,c_fill,q_auto,f_auto');
                 // ~1 kB, lands in one packet, so the screen is never a black rectangle
                 at('f-blur').src = cloudinaryUrl(star, 'w_48,h_28,c_fill,e_blur:900,q_20,f_auto');
@@ -174,7 +186,7 @@
     <!-- Shared data layer -->
     <script src="scripts/atlas-data.js?v=07a29999"></script>
     <!-- This page's script -->
-    <script src="scripts/trip.js?v=f48e2c67"></script>
+    <script src="scripts/trip.js?v=3527d8e8"></script>
     <!-- Shared script: active-page highlight (+ the credits slideshow) -->
     <script src="scripts/nav-updater.js?v=358df106"></script>
 </body>

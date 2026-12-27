@@ -16,6 +16,9 @@
 body { margin: 0; font-family: var(--font-body); overflow: hidden; }
 
 .trip-shell { position: fixed; top: 40px; left: 0; right: 0; bottom: 0; }
+/* the shell covers the whole window, so the shared footer is never seen here and
+   its links were Tab stops nobody could see; crew.css hides it for the same reason */
+.atlas-footer { display: none; }
 /* z-index 0 gives the map its own stacking context, which CONTAINS Leaflet's
    internal layers — its control container sits at z-index 1000 and would
    otherwise paint the attribution straight over the traverse panel */
@@ -235,6 +238,7 @@ body { margin: 0; font-family: var(--font-body); overflow: hidden; }
 .frontis .f-blur { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; filter: blur(28px); transform: scale(1.09); }
 .frontis .f-full { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: 0; transition: opacity 0.8s ease; }
 .frontis .f-full.on { opacity: 1; }
+.frontis.again .f-full { transition: none; }   /* a repeat visit: see trip.html */
 .frontis .f-sheen {
     position: absolute; inset: 0; pointer-events: none; opacity: 1;
     background: linear-gradient(100deg, rgba(255, 250, 235, 0) 34%, rgba(255, 250, 235, 0.17) 50%, rgba(255, 250, 235, 0) 66%);

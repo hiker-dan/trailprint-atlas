@@ -43,9 +43,33 @@ document.addEventListener('DOMContentLoaded', () => {
         '1.4-1.2 3.3-1.8 5.8-1.8h3V5.4h-3c-2.5 0-4.4.6-5.8 1.8Z"/><path d="M12 7.2v12.2"/>';
     const GLYPH_MAP = '<path d="M9 4 3 6v14l6-2 6 2 6-2V4l-6 2-6-2Z"/><path d="M9 4v14M15 6v14"/>';
 
+    /* =================================================================
+       THE OPENING PHOTOGRAPH'S WAY OUT. While it is up, everything behind it is
+       switched off, or the Tab key walks onto pins nobody can see.
+       ================================================================= */
+    const frontis = $('frontis');
+    const behind = [...document.querySelector('.trip-shell').children]
+        .filter(e => e !== frontis && e.id !== 'trip-lost');
+    behind.forEach(e => (e.inert = true));
+    let lifted = false;
+    function lift() {
+        if (lifted) return;
+        lifted = true;
+        behind.forEach(e => (e.inert = false));   // now, not after the fade
+        frontis.classList.add('lift');
+        if (tripOpening.photo && tripOpening.photo.naturalWidth) tripOpening.remember();
+        /* Then off the page altogether: left there unseen, its bobbing caption kept
+           the screen redrawing for as long as the tab was open. A timer and not
+           transitionend, because the photo's own fade and the sheen's bubble up here
+           and would end an early lift halfway, and reduced motion fires none. */
+        setTimeout(() => { frontis.hidden = true; }, 1250);
+    }
+
     function showLost(message, title) {
         if (title) $('tl-title').textContent = title;
-        $('frontis').classList.add('lift');
+        lift();
+        // the dead end covers the whole page, so nothing beneath it should answer
+        behind.forEach(e => (e.hidden = true));
         $('tl-msg').textContent = message;
         $('trip-lost').hidden = false;
     }
@@ -273,10 +297,9 @@ document.addEventListener('DOMContentLoaded', () => {
         $('tm-name').textContent = name;
         $('tm-when').textContent = span;
 
-        const frontis = $('frontis');
-        let lifted = false, armed = false;
-        const lift = () => { if (!lifted) { lifted = true; frontis.classList.add('lift'); } };
-        const arm = () => { if (!armed) { armed = true; setTimeout(lift, 2200); } };
+        const HOLD_MS = tripOpening.seen ? 500 : 2200;
+        let armed = false;
+        const arm = () => { if (!armed) { armed = true; setTimeout(lift, HOLD_MS); } };
         if (STAR) {
             // usually on its way already: trip.html asks for it before this file loads
             const full = tripOpening.show(STAR);
@@ -292,7 +315,9 @@ document.addEventListener('DOMContentLoaded', () => {
                 full.addEventListener('load', landed, { once: true });
                 full.addEventListener('error', () => { frontis.classList.add('ready'); arm(); }, { once: true });
             }
-            setTimeout(arm, 7000);   // never trap the page on a dead or slow frame
+            // never trap the page on a dead or slow frame; one that did arrive, even
+            // late, is already being held and still gets its full time
+            setTimeout(() => { if (!armed) lift(); }, 7000);
         } else {
             frontis.classList.add('ready');
             arm();
@@ -951,9 +976,17 @@ document.addEventListener('DOMContentLoaded', () => {
         map.on('click', () => { if (!SOLO && selected) select(null); });
         // and the arrows walk it, exactly as the map's transport does
         document.addEventListener('keydown', e => {
-            // one handler for the whole page: Escape raises the frontispiece
-            // first, and only afterwards means "pull back to the whole chapter"
-            if (!lifted) { if (e.key === 'Escape') lift(); return; }
+            // the browser's own shortcuts (Back and Forward are arrows too) are its own
+            if (e.metaKey || e.ctrlKey || e.altKey) return;
+            // one handler for the whole page: the first press lifts the opening
+            // photograph, and only afterwards does Escape mean "pull back to the
+            // whole chapter" or an arrow mean "walk on"
+            if (!lifted) {
+                const go = ['Enter', ' ', 'ArrowRight'].includes(e.key) && !e.target.closest('a, button');
+                if (go) e.preventDefault();
+                if (go || e.key === 'Escape') lift();
+                return;
+            }
             if (e.key === 'Escape') { if (!SOLO && selected) select(null); return; }
             if (SOLO) return;   // one stop: there is nowhere to walk to
             if (e.key !== 'ArrowRight' && e.key !== 'ArrowLeft') return;

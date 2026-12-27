@@ -212,6 +212,13 @@ body { margin: 0; font-family: var(--font-body); overflow: hidden; }
 
 /* the trailhead marks: circles for hikes, dashed diamonds for viewpoints */
 .pin-wrap { transition: transform 0.2s ease; }
+/* Crowded pins fan apart, but only the drawn pin moves: its own box stays behind
+   at the true point, over whichever neighbour landed there, and took its clicks.
+   So the drawing answers the pointer and wears the keyboard's ring, not the box. */
+#trip-map .leaflet-marker-icon.leaflet-interactive { pointer-events: none; }
+#trip-map .leaflet-marker-icon.leaflet-interactive .pin { pointer-events: auto; }
+#trip-map .leaflet-marker-icon:focus { outline: none; }
+#trip-map .leaflet-marker-icon:focus-visible .pin { outline: 2.5px solid #24401f; outline-offset: 3px; }
 .pin {
     width: 26px; height: 26px; display: flex; align-items: center; justify-content: center;
     background: #f0e7cf; border: 1.6px solid #24401f; color: #24401f;

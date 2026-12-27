@@ -404,12 +404,29 @@ document.addEventListener('DOMContentLoaded', () => {
                     html: `<div class="pin-wrap" data-id="${h.trail_id}"><div class="pin${vp ? ' vp' : ''}">` +
                           (vp ? `<span>${mark[h.trail_id]}</span>` : mark[h.trail_id]) + '</div></div>'
                 }),
-                interactive: !SOLO      // see SOLO: a lone stop is not a choice
+                interactive: !SOLO,     // see SOLO: a lone stop is not a choice,
+                keyboard: !SOLO,        // for the Tab key either
+                // Leaflet slides the map to a pin the Tab key reaches out of view;
+                // this camera only ever cuts, and the card says which stop it is
+                autoPanOnFocus: false
             }).addTo(map);
-            if (!SOLO) pin
+            if (SOLO) return;
+            pin
                 .on('mouseover', () => preview(h))
                 .on('mouseout', () => preview(null))
-                .on('click', () => select(h));
+                .on('click', () => select(h))
+                .on('keydown', ev => {
+                    const e = ev.originalEvent;
+                    if (e.key !== 'Enter' && e.key !== ' ') return;
+                    e.preventDefault();
+                    select(h);
+                });
+            // the pin itself says only "2" or "A", which is no use read aloud
+            const btn = pin.getElement();
+            btn.setAttribute('aria-label', `${vp ? 'Viewpoint' : 'Stop'} ${mark[h.trail_id]}: ${h.trail_name}`);
+            // reaching a pin by keyboard shows its card, exactly as pointing at it does
+            btn.addEventListener('focus', () => { if (btn.matches(':focus-visible')) preview(h); });
+            btn.addEventListener('blur', () => preview(null));
         });
 
         /**

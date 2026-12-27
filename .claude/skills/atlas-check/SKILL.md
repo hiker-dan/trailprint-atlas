@@ -48,7 +48,7 @@ node .claude/skills/atlas-check/sweep.mjs --zen    # Danny's own browser, a diff
 Nine pages at six widths in about half a minute: console errors and warnings, missing files, and
 anything too wide. It names what failed and exits 1. Nothing to install: it drives the Chrome and
 Zen already on the Mac, each with a throwaway profile, and needs only Node 22+. Pass page names or
-`--widths` to narrow it. It skips the film's video on purpose (Cloudinary's free allowance).
+`--widths` to narrow it. It skips the film's video on purpose (9 MB a load, from a free allowance).
 
 What it cannot tell you: smoothness (headless frame timings are meaningless, never report them),
 how scrolling FEELS, and anything about Safari or a phone. Scrolling, sticky panels and fixed
@@ -61,8 +61,8 @@ its cache: test Back with the freeze ON, and anything about caching with the cac
 **Playwright** is there for what the sweep cannot do: clicking, typing and waiting through a real
 sequence of steps. It lives in the main checkout at `tools/.render-venv/bin/python` (git-ignored, so
 a worktree or a fresh clone does not have it; `tools/render-intro.py` builds it on first run). Launch
-with `channel="chrome"` to drive the Chrome on the Mac, and block `**/video/**` on
-`res.cloudinary.com` when a test opens the home page. The sweep itself does not need it.
+with `channel="chrome"` to drive the Chrome on the Mac, and block both of the film's
+homes (`**/trailprint-film/**`, and `**/video/**` on `res.cloudinary.com`) when a test opens the home page. The sweep itself does not need it.
 
 ## The page inventory
 
@@ -154,7 +154,7 @@ target: a healthy film draws far less to GLOBE. No baseline has been measured si
 ```
 
 `dropped` must stay at 0. A non-zero count means the decoder is behind — check the codec is
-still pinned to h.264 (`f_mp4,vc_h264`) before anything else, because VP9 on Apple Silicon has
+still pinned to h.264 before anything else, because VP9 on Apple Silicon has
 no hardware decoder and that alone reproduces the symptom.
 
 ## The map: tile requests

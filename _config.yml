@@ -9,6 +9,7 @@ exclude:
   - docs
   - mockups
   - tools
+  - AGENTS.md
   - CLAUDE.md
   - DESIGN.md
   - PRODUCT.md

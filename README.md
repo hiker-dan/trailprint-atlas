@@ -27,6 +27,8 @@ Deliberately simple, so it can last for decades:
 - Static HTML/CSS/vanilla JS — no framework, no build step
 - [Leaflet](https://leafletjs.com) for maps, with GPX tracks as the archival source of truth
 - [Cloudinary](https://cloudinary.com) for photo hosting and resizing
+- [trailprint-film](https://github.com/hiker-dan/trailprint-film), a second small project, for the
+  home page's opening film (its README is the guide)
 - [Open-Meteo](https://open-meteo.com) for historical weather
 - [GitHub Pages](https://pages.github.com) for hosting
 
@@ -48,7 +50,7 @@ Then open `http://localhost:8000`.
 
 ## Project documents
 
-- [CLAUDE.md](CLAUDE.md) — the working guide: stack, data schema, conventions
+- [CLAUDE.md](CLAUDE.md) — the working guide: stack, data schema, conventions, where the videos live
 - [docs/STATE_OF_THE_ATLAS.md](docs/STATE_OF_THE_ATLAS.md) — the audit & roadmap current work follows
 - [docs/](docs/) — historical documents, including the original PRD
 

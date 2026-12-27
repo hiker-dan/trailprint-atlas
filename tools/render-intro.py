@@ -17,6 +17,8 @@ the Atlas with no re-render.
 
         python3 tools/render-intro.py                 # draft: 960x540, 15 fps
         python3 tools/render-intro.py --quality final # 1920x1080, 30 fps
+        python3 tools/render-intro.py --quality ship  # the one visitors get: 2880x1620,
+                                                      # 30 fps, motion blur, ~20 min
         python3 tools/render-intro.py --from 0.3 --to 0.42   # one beat only
 
     Nothing about the composition changes between them — the CSS viewport is
@@ -48,7 +50,8 @@ Two clocks, and which one to use was settled by measurement, not by argument:
 Requires nothing installed by hand: it builds its own virtual environment under
 tools/.render-venv on first run and uses the ffmpeg Playwright already ships.
 That ffmpeg can only read JPEG and write VP8/WebM, which is fine — Cloudinary
-transcodes on upload and serves whatever the viewer's browser wants. If a full
+turns the master into the h.264 files visitors get (tools/upload-intro.py asks it
+to, then publishes them in the film's own project, trailprint-film). If a full
 ffmpeg is on PATH (`brew install ffmpeg`) this uses it instead and keeps the
 frames lossless.
 """
@@ -63,6 +66,20 @@ VENV = ROOT / "tools" / ".render-venv"
 NEEDS = ["playwright", "pillow", "numpy"]
 
 
+def _ready(py):
+    """Is the environment FINISHED, and not merely started? The folder existing
+    proves nothing: an install that was interrupted leaves it behind, and this
+    script used to relaunch itself inside it for ever, printing nothing. The
+    ffmpeg is the last thing Playwright downloads, so it is the last thing asked."""
+    if not py.exists():
+        return False
+    if subprocess.run([str(py), "-c", "import playwright, PIL, numpy"],
+                      capture_output=True).returncode != 0:
+        return False
+    cache = Path.home() / "Library" / "Caches" / "ms-playwright"
+    return any(cache.glob("ffmpeg-*"))
+
+
 def _bootstrap():
     """Re-exec inside a venv that has Playwright, building it the first time."""
     try:
@@ -74,12 +91,15 @@ def _bootstrap():
         pass
 
     py = VENV / "bin" / "python"
-    if not py.exists():
-        print("First run: building tools/.render-venv (a minute, once)...")
+    if not _ready(py):
+        print("Building tools/.render-venv (a minute, once)...", flush=True)
         subprocess.check_call([sys.executable, "-m", "venv", str(VENV)])
         subprocess.check_call([str(py), "-m", "pip", "install", "-q", "--upgrade", "pip"])
         subprocess.check_call([str(py), "-m", "pip", "install", "-q", *NEEDS])
         subprocess.check_call([str(py), "-m", "playwright", "install", "chromium"])
+        if not _ready(py):
+            sys.exit("STOPPED: tools/.render-venv was built but still does not work. "
+                     "Delete that folder and run this again.")
     os.execv(str(py), [str(py), str(Path(__file__).resolve()), *sys.argv[1:]])
 
 
@@ -88,6 +108,7 @@ _bootstrap()
 import argparse  # noqa: E402
 import asyncio  # noqa: E402
 import functools  # noqa: E402
+import hashlib  # noqa: E402
 import http.server  # noqa: E402
 import io  # noqa: E402
 import json  # noqa: E402
@@ -111,13 +132,19 @@ RECORD_FILE = ROOT / "data" / "intro-film.json"
 # differently from the film it is meant to preview.
 CSS_W, CSS_H = 1920, 1080
 
+# "ship" is the film visitors get, and the only one tools/upload-intro.py will
+# publish as the opening. "final" is NOT it, whatever its name suggests: it is
+# 1920 wide with no motion blur, and the July film was cut at 2880 with three
+# sub-frames, by hand-typed options that nothing remembered.
 QUALITIES = {
     # name        dsf   fps  jpeg  settle-cap ms
     "draft":    (0.50,  15,   90,  2500),
     "preview":  (1.00,  24,   95,  4000),
     "final":    (1.00,  30,   98,  8000),
     "ultra":    (2.00,  30,   98, 12000),
+    "ship":     (1.50,  30,   98,  8000),
 }
+MBLUR = {"ship": 3}     # sub-frames per frame, unless --mblur says otherwise
 
 # --force-color-profile: without it Chrome composites in the display's own
 # profile (Display P3 on any recent Mac) and the baked film comes out a
@@ -184,7 +211,7 @@ class Encoder:
         # protocol and the JPEG stream will not probe. Both have to be spelled
         # out, and they are harmless on a full build.
         src = ["-f", "image2pipe", "-c:v", "mjpeg", "-framerate", str(fps), "-i", "pipe:0"]
-        fine = quality in ("final", "ultra")
+        fine = quality in ("final", "ultra", "ship")
         if self.is_system:
             # h.264 in an mp4: the widest thing to hand to Cloudinary.
             self.path = path.with_suffix(".mp4")
@@ -247,6 +274,31 @@ RECORD_JS = """() => ({
     atlasStart: { center: __dbg.atlasStart.center, zoom: __dbg.atlasStart.zoom },
     inked: __dbg.INKED_IDS
 })"""
+
+
+def record_drift(live, saved):
+    """What a live boot says that the saved record does not, in plain words.
+
+    The record describes the VIDEO. The live page describes today's hikes, and
+    the two part company the moment a hike is added or the landing frame moves:
+    in December 2026 a live boot worked out a zoom span of 10.7958 against the
+    10.9291 July's film was really cut with. Empty means they still agree."""
+    out = []
+    for key in ("zSpan", "handoffZ", "duration"):
+        a, b = live.get(key), saved.get(key)
+        if a is None or b is None or abs(a - b) > 1e-6:
+            out.append(f"{key}: the film was cut with {b}, today's page says {a}")
+    a, b = live.get("atlasStart") or {}, saved.get("atlasStart") or {}
+    va, vb = [*a.get("center", []), a.get("zoom")], [*b.get("center", []), b.get("zoom")]
+    if len(va) != len(vb) or None in va + vb or any(abs(x - y) > 1e-6 for x, y in zip(va, vb)):
+        out.append("atlasStart: the map would not start where the film ends")
+    a, b = set(live.get("inked", [])), set(saved.get("inked", []))
+    if a - b:
+        out.append("trails the film never drew: " + ", ".join(sorted(a - b)))
+    if b - a:
+        out.append("trails the film draws and today's page does not: " + ", ".join(sorted(b - a)))
+    return out
+
 
 GL_JS = """() => {
     const c = document.createElement('canvas');
@@ -330,6 +382,8 @@ async def main(cfg):
         dsf = cfg.dsf
     if cfg.fps:
         fps = cfg.fps
+    if cfg.mblur is None:
+        cfg.mblur = MBLUR.get(cfg.quality, 0)
 
     srv, port = serve(ROOT)
     # `live=1` is not optional: the page now plays the BAKED film by default, and
@@ -367,11 +421,22 @@ async def main(cfg):
         dbg = await page.evaluate(DBG_JS)
         rec = await page.evaluate(RECORD_JS)
         if cfg.record_only:
-            # Write the record WITHOUT baking. Only correct when the video on
-            # Cloudinary was cut from these exact numbers — i.e. nothing that
-            # touches the flight (the ramp, the hand-off, the hero, the Angeles
-            # cascade) has changed since. If in any doubt, bake instead: a full
-            # render writes the record itself and cannot disagree with itself.
+            # Write the record WITHOUT baking. Only correct when the published
+            # video was cut from these exact numbers, so it is CHECKED and not
+            # taken on trust: any difference means the video and this boot are
+            # not the same flight, and only a bake can bring them together.
+            if RECORD_FILE.exists():
+                saved = json.loads(RECORD_FILE.read_text())
+                drift = record_drift(rec, saved)
+                if drift:
+                    srv.shutdown()
+                    await browser.close()
+                    sys.exit("STOPPED: the film was not cut from today's page, so its record "
+                             "was left alone.\n  " + "\n  ".join(drift) +
+                             "\nTo change the film, bake it: "
+                             "python3 tools/render-intro.py --quality ship")
+                if "master" in saved:
+                    rec["master"] = saved["master"]     # still the same video
             rec["renderedAt"] = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
             RECORD_FILE.write_text(json.dumps(rec, indent=2) + "\n")
             print(f"Wrote {RECORD_FILE.relative_to(ROOT)} from a LIVE BOOT, no bake.")
@@ -470,6 +535,14 @@ async def main(cfg):
             # used to look at a single beat) is not the film the live page will play.
             rec["renderedAt"] = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
             rec["frames"] = n
+            # Which file this record belongs to. tools/upload-intro.py refuses
+            # to publish any other, so an old film left in renders/ can never be
+            # sent out beside a new record.
+            rec["master"] = {
+                "file": out.name,
+                "size": [int(CSS_W * dsf), int(CSS_H * dsf)],
+                "sha256": hashlib.sha256(out.read_bytes()).hexdigest(),
+            }
             RECORD_FILE.write_text(json.dumps(rec, indent=2) + "\n")
             print(f"Wrote {RECORD_FILE.relative_to(ROOT)}  "
                   f"({len(rec['inked'])} trails inked, zSpan {rec['zSpan']:.4f})")
@@ -495,8 +568,8 @@ if __name__ == "__main__":
                    help="name under renders/ (default overwrites intro-<quality>; "
                         "give one to keep a cut for comparison)")
     p.add_argument("--clock", choices=["settle", "virtual"], default="settle")
-    p.add_argument("--mblur", type=int, default=0,
-                   help="sub-frames averaged per frame (final polish; 3 is plenty)")
+    p.add_argument("--mblur", type=int, default=None,
+                   help="sub-frames averaged per frame (default: 3 for ship, else none)")
     p.add_argument("--no-credit", dest="credit", action="store_false",
                    help="drop the Esri imagery credit (it is a licence condition)")
     p.add_argument("--hero", default=None, help="hero trail id, e.g. tta_47")
@@ -505,5 +578,5 @@ if __name__ == "__main__":
     p.add_argument("--dry-run", action="store_true", help="walk the film, write no video")
     p.add_argument("--record-only", action="store_true",
                    help="write data/intro-film.json from a live boot and stop — "
-                        "only valid when the flight is unchanged since the last bake")
+                        "refuses if the flight has changed since the last bake")
     asyncio.run(main(p.parse_args()))

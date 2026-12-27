@@ -837,13 +837,37 @@ const WASH = (v => v === null ? 0.7 : +v)(new URLSearchParams(location.search).g
 // video replaces a PICTURE, not a piece of the choreography.
 // (LIVE_FLIGHT itself is read at the top of the file: the boot needs it early.)
 // ---- Where the baked film comes from ---------------------------------------
-// Cloudinary, not the repository. renders/ is git-ignored on purpose — a ~50 MB
-// binary re-cut every time the choreography is retuned is the thing git is worst
-// at — but the real reason is delivery: ONE master is uploaded, and Cloudinary
-// derives the format, codec and width each visitor actually needs from it.
-// w_ picks the size from the screen rather than sending a laptop the 2880-wide
-// master, and c_limit never upscales.
+// Its own small GitHub project, hiker-dan/trailprint-film, served by GitHub Pages
+// from the same hiker-dan.github.io address as the Atlas (December 2026). It is
+// not in THIS project because git keeps every old cut for ever, about 30 MB each
+// time the film is retuned. It came off Cloudinary because every first visit
+// sends 9 MB, and that allowance is shared with all the photographs.
 //
+// Cloudinary is still the BACKUP: loadFilm() asks FILM_HOME first and turns to
+// Cloudinary if that fails. Both hold byte-for-byte the same three files.
+//
+// Each cut lives in its own dated folder and is never replaced in place, so a
+// page and its film cannot come from different cuts. To publish a new one run
+// tools/upload-intro.py, which READS the lines below and rewrites INTRO_CUT and
+// INTRO_BACKUP itself. Keep each of the four on one line in this form. The guide
+// to the film project is its README: github.com/hiker-dan/trailprint-film
+const FILM_HOME = 'https://hiker-dan.github.io/trailprint-film/';
+const INTRO_CUT = '2026-07-28';
+const INTRO_BACKUP = 'atlas-intro-film';
+const INTRO_WIDTHS = [1280, 1920, 2560];
+// The home, then the backup, in the order they are tried.
+const introUrls = w => [
+    `${FILM_HOME}intro/${INTRO_CUT}/${w}.mp4`,
+    `https://res.cloudinary.com/${ATLAS_CONFIG.CLOUDINARY_CLOUD || 'dgdniwosl'}` +
+    `/video/upload/f_mp4,vc_h264,q_auto,w_${w},c_limit/${INTRO_BACKUP}.mp4`
+];
+// The home gets this long to start answering, and this long between one piece
+// and the next, before the backup is asked instead. It is silence that is timed
+// and never the whole download, so a slow connection that is still delivering is
+// left alone. (It lives up here because loadFilm is CALLED just below, long
+// before the line that defines it.)
+const HOME_SILENCE_MS = 6000;
+
 // ---- THE CODEC IS PINNED TO H.264, ON PURPOSE ------------------------------
 // This asked for `f_auto:video`, which sounds like the right answer and is not.
 // f_auto sends VP9 to Chrome and Firefox and keeps h.264 for Safari, and APPLE
@@ -869,14 +893,9 @@ const WASH = (v => v === null ? 0.7 : +v)(new URLSearchParams(location.search).g
 // what the codecs' ages suggest, and no rule derived from a codec's reputation
 // would have got that right. Ask the hardware, or pick the boring codec.
 //
-// The widths are a short ladder, not a continuum: every distinct width is a
-// separate derived file Cloudinary has to build and cache, and the first visitor
-// to ask for an uncached one waits for the transcode. Three covers every screen.
-// Kept in step with WIDTHS in tools/upload-intro.py.
-const INTRO_WIDTHS = [1280, 1920, 2560];
-const introUrl = w =>
-    `https://res.cloudinary.com/${ATLAS_CONFIG.CLOUDINARY_CLOUD || 'dgdniwosl'}` +
-    `/video/upload/f_mp4,vc_h264,q_auto,w_${w},c_limit/atlas-intro-film.mp4`;
+// The widths (INTRO_WIDTHS, above) are a short ladder, not a continuum: every
+// width is a finished file that has to exist in both homes. Three covers every
+// screen.
 
 // ---- A machine that struggled once starts lower next time -------------------
 // There is no way to ASK a browser what it can decode. mediaCapabilities
@@ -897,7 +916,7 @@ function noteStruggle() {
     catch (e) { /* private mode: this visit simply is not remembered */ }
 }
 
-const VIDEO_SRC = (() => {
+const VIDEO_SRCS = (() => {
     // ?vid= is for testing: one of the three widths, or a copy of the film kept
     // beside the site. A full web address works on this computer only, or a link
     // to the real site could be made to play somebody else's film. Anything else
@@ -905,8 +924,8 @@ const VIDEO_SRC = (() => {
     const q = new URLSearchParams(location.search).get('vid');
     if (q) {
         const local = ['localhost', '127.0.0.1'].includes(location.hostname);
-        if (INTRO_WIDTHS.includes(+q)) return introUrl(+q);
-        if (q.startsWith('.') || (local && /^https?:\/\//.test(q))) return q;
+        if (INTRO_WIDTHS.includes(+q)) return introUrls(+q);
+        if (q.startsWith('.') || (local && /^https?:\/\//.test(q))) return [q];
     }
     // NEVER send fewer pixels than the layout lays out: below its CSS width the
     // film is being enlarged, and that is visible.
@@ -927,12 +946,12 @@ const VIDEO_SRC = (() => {
     // decode was slowest. saveData stays, because it is a stated preference
     // rather than an estimate.
     const net = navigator.connection || {};
-    if (net.saveData) return introUrl(INTRO_WIDTHS[0]);
+    if (net.saveData) return introUrls(INTRO_WIDTHS[0]);
     const css = window.innerWidth;
     const want = Math.max(css, Math.min(1920, css * (window.devicePixelRatio || 1)));
     let ix = INTRO_WIDTHS.findIndex(w => w >= want);
     if (ix < 0) ix = INTRO_WIDTHS.length - 1;
-    return introUrl(INTRO_WIDTHS[Math.max(0, ix - introDemotion())]);
+    return introUrls(INTRO_WIDTHS[Math.max(0, ix - introDemotion())]);
 })();
 // ASKED FOR THE MOMENT ITS ADDRESS IS KNOWN. The film is by far the longest wait
 // in the boot, so everything else happens while it travels. It used to be asked
@@ -1943,7 +1962,7 @@ const flightEl = LIVE_FLIGHT ? globeEl : filmEl;
 // they land on the finished sheet, so those megabytes are not spent. That is most
 // visits, and it is the single biggest saving in the whole design.
 // It is called ONCE, whenever it is first needed — at boot for a first visit
-// (see VIDEO_SRC), or the moment someone presses Replay after a repeat visit,
+// (see VIDEO_SRCS), or the moment someone presses Replay after a repeat visit,
 // where the film was deliberately never fetched. Memoised, so pressing Replay
 // twice does not pull it twice — but only a SUCCESS is remembered. A film that was
 // skipped or refused is forgotten, so that Replay can ask for it again.
@@ -1952,37 +1971,72 @@ const flightEl = LIVE_FLIGHT ? globeEl : filmEl;
 // has finished sits at 2 in Firefox and Zen, and asking for 3 made every Replay
 // there fetch it afresh.
 function hasPicture() { return LIVE_FLIGHT || (!filmEl.error && filmEl.readyState >= 2); }
+//
+// One home's copy, whole, as a Blob. Throws if it is refused, is not a video, or
+// (with `patience`) goes quiet. The last home is given no patience limit: there
+// is nobody left to ask, and loadFilm's callers have a limit of their own.
+async function fetchFilm(url, stop, patience) {
+    const quit = new AbortController();
+    const onStop = () => quit.abort();
+    stop.addEventListener('abort', onStop);
+    if (stop.aborted) quit.abort();
+    let timer = 0;
+    const heard = () => {
+        clearTimeout(timer);
+        if (patience) timer = setTimeout(() => quit.abort(), patience);
+    };
+    try {
+        heard();
+        const res = await fetch(url, { signal: quit.signal });
+        if (!res.ok) throw new Error('HTTP ' + res.status);
+        // A hotel sign-in page answers 200 too.
+        const type = res.headers.get('content-type') || 'video/mp4';
+        if (/^text\//.test(type)) throw new Error('not a video: ' + type);
+        // Both homes send a length; if a proxy ever strips it, fall back to the
+        // size we expect so the plate still has something honest to show rather
+        // than sitting at zero until the last byte.
+        const total = +res.headers.get('content-length') || 9.4e6;
+        const chunks = [];
+        let got = 0;
+        const reader = res.body.getReader();
+        for (;;) {
+            const { done, value } = await reader.read();
+            if (done) break;
+            heard();
+            chunks.push(value); got += value.length;
+            aim(0.22 + 0.68 * Math.min(1, got / total));
+        }
+        return new Blob(chunks, { type });
+    } finally {
+        clearTimeout(timer);
+        stop.removeEventListener('abort', onStop);
+    }
+}
 function loadFilm() {
     if (LIVE_FLIGHT) return Promise.resolve();
     if (filmPromise) return filmPromise;
     const stop = filmStop = new AbortController();
     filmPromise = (async () => {
-        try {
-            const res = await fetch(VIDEO_SRC, { signal: stop.signal });
-            if (!res.ok) throw new Error('HTTP ' + res.status);
-            // Cloudinary sends a length; if a proxy ever strips it, fall back to
-            // the size we expect so the plate still has something honest to
-            // show rather than sitting at zero until the last byte.
-            const total = +res.headers.get('content-length') || 9.4e6;
-            const chunks = [];
-            let got = 0;
-            const reader = res.body.getReader();
-            for (;;) {
-                const { done, value } = await reader.read();
-                if (done) break;
-                chunks.push(value); got += value.length;
-                aim(0.22 + 0.68 * Math.min(1, got / total));
+        const last = VIDEO_SRCS.length - 1;
+        filmEl.currentTime = 0;        // open at the start (see syncFilm)
+        for (let i = 0; i <= last; i++) {
+            try {
+                const film = await fetchFilm(VIDEO_SRCS[i], stop.signal, i < last ? HOME_SILENCE_MS : 0);
+                filmEl.src = URL.createObjectURL(film);
+                break;
+            } catch (e) {
+                // Skipped, not failed: the visitor does not want it.
+                if (stop.signal.aborted) { filmPromise = null; return; }
+                if (i < last) {
+                    console.warn('The intro film\'s home did not deliver, asking the backup:', e);
+                    continue;
+                }
+                // Fall back to letting the element stream it. A film that stutters
+                // is a poorer opening than one that does not; a film that never
+                // appears is not an opening at all.
+                console.warn('Could not preload the intro film, streaming instead:', e);
+                filmEl.src = VIDEO_SRCS[last];
             }
-            filmEl.src = URL.createObjectURL(
-                new Blob(chunks, { type: res.headers.get('content-type') || 'video/mp4' }));
-        } catch (e) {
-            // Skipped, not failed: the visitor does not want it.
-            if (stop.signal.aborted) { filmPromise = null; return; }
-            // Fall back to letting the element stream it. A film that stutters
-            // is a poorer opening than one that does not; a film that never
-            // appears is not an opening at all.
-            console.warn('Could not preload the intro film, streaming instead:', e);
-            filmEl.src = VIDEO_SRC;
         }
         // Having the bytes is not having a first frame.
         await new Promise(res2 => {
@@ -2011,6 +2065,12 @@ function loadFilm() {
 // room's ?q= parking, all of which happen with the film stopped.
 function syncFilm(q) {
     if (LIVE_FLIGHT || running) return;
+    // An EMPTY player is left alone. It remembers a time it is given and jumps
+    // there once a film arrives, so the landing on a repeat visit (q = 1) told it
+    // to open at the very end. Zen was still making that jump when Replay asked
+    // whether there was a picture, the answer was no, and the first click on
+    // Replay did nothing. loadFilm() clears any such memory as well.
+    if (filmEl.readyState === 0) return;
     const want = q * D / 1000;
     if (Math.abs(filmEl.currentTime - want) > 0.005) filmEl.currentTime = want;
 }
@@ -3142,7 +3202,7 @@ window.__anfFeats = anfFC.features; window.__flightUrls = flightUrls;
 
 })().catch(err => {
     // The film is decoration laid over the data. If anything in it fails —
-    // WebGL refused, a fetch died, Cloudinary unreachable — the page must still
+    // WebGL refused, a fetch died, both of the film's homes unreachable — the page must still
     // be a homepage: parchment, the title, and everything below it working.
     console.error('The intro film failed to start:', err);
     const host = document.getElementById('hero-film');

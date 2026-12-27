@@ -10,7 +10,7 @@
    profile, and closes only what it opened. Exit code 1 if anything was wrong.
 
    The film's video is never fetched: a fresh profile would pull 9 MB from
-   Cloudinary's free allowance on every home page load. Headless frame timings mean
+   one of its two homes (GitHub, then Cloudinary) on every home page load. Headless frame timings mean
    nothing; judge smoothness in the app's browser pane or ask Danny. */
 import { spawn } from 'node:child_process';
 import fs from 'node:fs';
@@ -83,7 +83,7 @@ async function connect() {
     throw new Error('the browser did not open its test door');
 }
 
-const VIDEO = '*res.cloudinary.com/*/video/*';
+const VIDEOS = ['*/trailprint-film/*', '*res.cloudinary.com/*/video/*'];
 
 async function chromePage(b, page, bad) {
     const { targetId } = await b.send('Target.createTarget', { url: 'about:blank' });
@@ -96,7 +96,7 @@ async function chromePage(b, page, bad) {
         if (d.method === 'Network.responseReceived' && p.response.status >= 400) bad.add(`${p.response.status} ${p.response.url}`);
     });
     for (const m of ['Runtime.enable', 'Page.enable', 'Network.enable']) await b.send(m, {}, s);
-    await b.send('Network.setBlockedURLs', { urls: [VIDEO] }, s);
+    await b.send('Network.setBlockedURLs', { urls: VIDEOS }, s);
     await b.send('Page.addScriptToEvaluateOnNewDocument', { source: RETURNING }, s);
     return {
         size: width => b.send('Emulation.setDeviceMetricsOverride', { width, height: 1000, deviceScaleFactor: 1, mobile: false }, s),
@@ -128,12 +128,12 @@ try {
         await b.send('session.new', { capabilities: {} });
         await b.send('session.subscribe', { events: ['log.entryAdded', 'network.responseCompleted'] });
         await b.send('script.addPreloadScript', { functionDeclaration: `() => { ${RETURNING} }` });
-        await b.send('network.addIntercept', { phases: ['beforeRequestSent'], urlPatterns: [{ type: 'pattern', hostname: 'res.cloudinary.com' }] });
+        await b.send('network.addIntercept', { phases: ['beforeRequestSent'], urlPatterns: ['res.cloudinary.com', 'hiker-dan.github.io'].map(hostname => ({ type: 'pattern', hostname })) });
         await b.send('session.subscribe', { events: ['network.beforeRequestSent'] });
         b.on(d => {
             if (d.method !== 'network.beforeRequestSent' || !d.params.isBlocked) return;
             const { request, url = d.params.request.url } = d.params.request;
-            b.send(/\/video\//.test(url) ? 'network.failRequest' : 'network.continueRequest', { request });
+            b.send(/\/video\/|\/trailprint-film\//.test(url) ? 'network.failRequest' : 'network.continueRequest', { request });
         });
     }
     const queue = [...PAGES];

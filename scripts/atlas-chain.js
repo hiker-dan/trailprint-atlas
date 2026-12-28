@@ -359,21 +359,30 @@ const AtlasChain = (() => {
         suppressScrub = true;
         viewport.scrollLeft = scrollForTime(tLast);
         onScroll();
-        requestAnimationFrame(() => { ready = true; suppressScrub = false; });
+        // an arrival may already have a glide running: that one releases itself
+        requestAnimationFrame(() => { ready = true; if (!scrollAnim) releaseScrub(60); });
     }
 
     // Own the scroll animation (native `behavior:'smooth'` is unreliable when
     // driven programmatically — it can silently no-op, so the chain would never
     // follow the expedition). A short rAF tween glides it there dependably.
     let scrollAnim = null, scrollEndT = null;
+    // Hand the timeline back to the visitor once the page has finished moving it.
+    // Always through this one timer: the browser reports a scroll a frame or two
+    // late, so letting go at once makes our own last move look like a hand on it.
+    const releaseScrub = ms => {
+        clearTimeout(scrollEndT);
+        scrollEndT = setTimeout(() => { suppressScrub = false; }, ms);
+    };
     function scrollToX(centerX, behavior) {
         if (!H) return;
         const target = centerX - viewport.clientWidth / 2;
         if (scrollAnim) { cancelAnimationFrame(scrollAnim); scrollAnim = null; }
         suppressScrub = true;
+        clearTimeout(scrollEndT);              // an older release must not fire mid-glide
         if (behavior !== 'smooth') {
             viewport.scrollLeft = target;
-            clearTimeout(scrollEndT); scrollEndT = setTimeout(() => { suppressScrub = false; }, 60);
+            releaseScrub(60);
             return;
         }
         const from = viewport.scrollLeft, dist = target - from, dur = 480, start = performance.now();
@@ -381,7 +390,7 @@ const AtlasChain = (() => {
             const k = Math.min(1, (now - start) / dur), e = k * k * (3 - 2 * k);
             viewport.scrollLeft = from + dist * e;
             if (k < 1) scrollAnim = requestAnimationFrame(step);
-            else { scrollAnim = null; suppressScrub = false; }
+            else { scrollAnim = null; releaseScrub(60); }
         };
         scrollAnim = requestAnimationFrame(step);
     }
@@ -400,6 +409,7 @@ const AtlasChain = (() => {
         const a = byId[fromId], b = byId[toId]; if (!a || !b) return;
         if (scrollAnim) { cancelAnimationFrame(scrollAnim); scrollAnim = null; }
         suppressScrub = true;
+        releaseScrub(120);                     // renewed every frame; a pause simply lets it lapse
         viewport.scrollLeft = (a.x + (b.x - a.x) * k) - viewport.clientWidth / 2;
         focusTrip(tripOfHike[toId] || tripOfHike[fromId] || null);
     }

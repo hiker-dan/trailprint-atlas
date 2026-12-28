@@ -332,7 +332,7 @@ function focusTripChapter(tag) {
     applyReveal();
     syncThreads(landOn);
     setPlaque(legs[landOn].h);
-    syncScrub();
+    syncScrub('auto');           // already standing there: gliding in riffled past every hike between
     updateDeck();
     const pts = [];
     ixs.forEach(i => {
@@ -2513,7 +2513,7 @@ function updateDeck() {
 }
 
 // --- The timeline: one equal slice per leg, banded by year ---
-function syncScrub() {
+function syncScrub(behavior = mode === 'expedition' ? 'smooth' : 'auto') {
     const scrub = document.getElementById('timeline-scrub');
     if (scrub) scrub.value = Math.max(0, legIx);
     // Keep the chain's centre playhead on the current hike in BOTH modes, so the
@@ -2523,7 +2523,7 @@ function syncScrub() {
     // invisible until you reopen it ('auto', no need to animate). onScrub is
     // suppressed during a programmatic scroll, so this can't feed back.
     if (legIx >= 0 && legs[legIx] && typeof AtlasChain !== 'undefined') {
-        AtlasChain.scrollToHike(legs[legIx].h.trail_id, mode === 'expedition' ? 'smooth' : 'auto');
+        AtlasChain.scrollToHike(legs[legIx].h.trail_id, behavior);
     }
 }
 

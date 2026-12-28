@@ -286,7 +286,7 @@ const AtlasChain = (() => {
             // the trip name and the year/month text may never overlap: hide any
             // axis label whose position falls under the name's engraved extent
             const cx = (tr.hikes[0].x + tr.hikes[tr.hikes.length - 1].x) / 2;
-            const half = tr.name.length * 2.9 + 8;
+            const half = tr.nameEl.offsetWidth / 2 + 8;      // measured, so the lettering can change size
             monthEls.forEach(m => {
                 if (!m.lbl) return;
                 if (Math.abs(timeToX(m.t) - cx) < half + (m.isYear ? 16 : 12)) m.lbl.classList.add('ac-hidden');

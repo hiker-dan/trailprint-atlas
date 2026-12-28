@@ -278,14 +278,14 @@ or tracking.
 
 **The Ten Pixel Floor** (Danny, December 2026). He compared three sizes of the crew record and
 chose the largest: many labels were 7 or 8px, and more than half its words were under 11.
-**No word is set under 10px, and what is read rather than glanced at is about 14px.** The pages
-move over one at a time, each on his approval, so until its turn a page keeps its old sizes and
-the 7 to 9.5px steps stay in the ramp for it. Never set anything new under 10px.
+**No word is set under 10px, and what is read rather than glanced at is about 14px.** The six
+pages moved over one at a time, each on his approval, finishing in December 2026. Echoes and The
+Overlook were not part of it and have not been measured. Never set anything new under 10px.
 
 Moved so far: **the crew record** (`crew-member.html`), **the trip page** (`trip.html`), **the home
-page** (`index.html`), **the crew roll** (`crew.html`) and **the hike page** (`hike.html`). Lettering inside a scaled drawing (the Cadence wheel, the index diagram) multiplies
-by `--drawn`, which its script measures, so 10px there is 10px on screen. Still to come: the
-map. What the record uses, for the next page to match:
+page** (`index.html`), **the crew roll** (`crew.html`), **the hike page** (`hike.html`) and **the map** (`map.html`). Lettering inside a scaled drawing (the Cadence wheel, the index diagram) multiplies
+by `--drawn`, which its script measures, so 10px there is 10px on screen. That is all
+six he asked for. What the record uses, for anything new to match:
 
 | Voice | Size |
 |---|---|

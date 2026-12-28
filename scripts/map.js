@@ -907,7 +907,10 @@ function applyReveal() {
         // only. The recreation area used to ride here too, but the plaque a few
         // inches left already names it; a trip name is the one thing this line
         // knows that the plaque doesn't.
-        const ch = chapters[chapterOfLeg[legIx]];
+        // It reads from the INK, as its date does: between chapters legIx is already
+        // the next hike, and the line would give one chapter's name beside another's month.
+        const at = Math.max(0, inkIx);
+        const ch = chapters[chapterOfLeg[at]];
         /* The trip's name is also its door — every tagged trip has a page of
            its own, and without this the only way to reach it is to open a
            hike's sheet first.
@@ -916,7 +919,7 @@ function applyReveal() {
            South Fork) is filed under the home stretch even though it is a real
            trip. Naming it "Chapter XIV · Mount Lowe" would misreport the
            chapter, so a trip inside a home stretch reads "part of" instead. */
-        const legTag = legs[legIx].h.trip_tag;
+        const legTag = legs[at].h.trip_tag;
         const chapterLink = (tag, label) =>
             `<a class="deck-chapter" href="trip.html?tag=${encodeURIComponent(tag)}"` +
             ` title="Open this chapter — the whole trip, end to end">${label}</a>`;
@@ -924,7 +927,7 @@ function applyReveal() {
             : legTag ? ` · part of ${chapterLink(legTag, tripName(legTag))}`
             : '';
         readout.innerHTML = `<b>${MONTH_NAMES[d.getUTCMonth()]} ${d.getUTCFullYear()}</b>
-            <span class="deck-stats">Chapter ${ROMAN(chapterOfLeg[legIx] + 1)}${where}</span>`;
+            <span class="deck-stats">Chapter ${ROMAN(chapterOfLeg[at] + 1)}${where}</span>`;
         return;
     }
     const atEnd = nowT >= t1;
@@ -2153,6 +2156,7 @@ async function ceremony(prevIx, ix, tk) {
         <div class="veil-title">${chNew.name}</div>
         <div class="veil-sub">${chNew.sub}${outings}</div>`, 2100);
     if (tk !== expToken) return;
+    applyReveal();                         // a step hands over here with the old ink still showing
     map.fitBounds(L.latLngBounds([a, b]).pad(0.4), { maxZoom: 9, animate: false });
     await waitTiles(); if (tk !== expToken) return;
     await veilOut(); if (tk !== expToken) return;
@@ -2206,8 +2210,14 @@ async function playFrom(ix, alreadyFramed = false) {
     // looking at)? Wipe back to just-before this leg AND frame its shot behind a
     // single blink, so the veil lifts onto blank land and the trail draws in —
     // never the old "back from the blink already drawn → cut to blank → redraw".
-    let skipFirstCeremony = alreadyFramed;
-    if (inkIx >= ix) {
+    // The same blink lays any ink still owed, when you chose a hike further on.
+    const mustRewind = inkIx !== ix - 1;
+    const skipFirstCeremony = alreadyFramed || mustRewind;
+    // Only the journey lines walked by now: the last run, or the finale, may have
+    // left every later one up. The line INTO this hike belongs here too, unless
+    // the opening ceremony is about to draw it.
+    syncThreads(skipFirstCeremony ? ix : ix - 1);
+    if (mustRewind) {
         await softCut(() => {
             inkIx = ix - 1;
             nowT = ix > 0 ? legs[ix - 1].t : t0 - 1;
@@ -2216,7 +2226,6 @@ async function playFrom(ix, alreadyFramed = false) {
             setShotView(ix);
         }, tk);
         if (tk !== expToken) return;
-        skipFirstCeremony = true;
     }
     let prev = ix - 1;
     for (let k = ix; k < legs.length; k++) {
@@ -2403,20 +2412,23 @@ async function settleStep(ix, resume) {
     inkIx = ix - 1;
     nowT = ix > 0 ? legs[ix - 1].t : t0 - 1;
     holdLegId = null;
+    // Into another chapter with the film running: the chapter's own slide covers
+    // the move, so a cut of our own first would only be a second curtain.
+    if (resume && ix > 0 && chapterOfLeg[ix] !== chapterOfLeg[ix - 1]) { playFrom(ix); return; }
     await softCut(() => {
         applyReveal();
         // Stepping while PAUSED is a shortcut, not a scene in the film: no
         // chapter slide, no travelling Expedition Line. Land the connecting
         // line instantly so the ground stays honest, and let only the pen move.
-        syncThreads(resume ? ix - 1 : ix);
+        syncThreads(ix);
         setShotView(ix);
     }, tk);
     if (tk !== expToken) return;
     stepLanding = false;
-    if (resume) playFrom(ix);
-    // skipCeremony: the softCut above already framed this shot. Running the
+    // Either way the softCut above already framed this shot. Running the
     // ceremony too would blink a second time and, across a chapter line, raise
     // an interstitial the visitor was skipping ahead precisely to avoid.
+    if (resume) playFrom(ix, true);
     else await legSequence(ix - 1, ix, tk, true);
 }
 

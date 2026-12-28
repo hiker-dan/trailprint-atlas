@@ -13,6 +13,10 @@
       so scrubbing the day's shape can never happen off-screen
       from the trail it describes.
 
+   Nothing here is set under 10px (Danny, December 2026). The three lines
+   of the title block also step down to fit one row, and those sizes live
+   in fitCollar() in hike-detail.js: change the two together.
+
    Mockup / spec: mockups/hike-light-table-v2.html
    The timeline strip at the top is gone (July 2026 — time-navigation
    lives only on the map);
@@ -89,8 +93,8 @@ body {
     justify-content: space-between;
     align-items: baseline;
     font-family: var(--font-display);
-    font-size: 9.5px;
-    letter-spacing: 0.24em;
+    font-size: 10.5px;
+    letter-spacing: 0.16em;
     text-transform: uppercase;
     color: var(--lt-gravel);
     margin-bottom: 9px;
@@ -162,11 +166,11 @@ body {
 }
 .slide .no {
     position: absolute;
-    bottom: 5px;
+    bottom: 4px;
     left: 9px;
     font-family: var(--font-display);
-    font-size: 8px;
-    letter-spacing: 0.2em;
+    font-size: 10px;
+    letter-spacing: 0.12em;
     color: var(--lt-gravel);
 }
 .slide .glass {
@@ -240,8 +244,8 @@ body {
 }
 .tab {
     font-family: var(--font-display);
-    font-size: 10.5px;
-    letter-spacing: 0.24em;
+    font-size: 11px;
+    letter-spacing: 0.2em;
     padding: 7px 17px 5px;
     border: 1px solid var(--lt-paper-edge);
     border-bottom: none;
@@ -273,10 +277,10 @@ body {
 .ct-left { min-width: 0; }
 .c-kicker {
     font-family: var(--font-display);
-    font-size: 9.5px;
-    letter-spacing: 0.3em;
+    font-size: 11px;
+    letter-spacing: 0.2em;
     color: var(--lt-gravel);
-    margin-bottom: 5px;
+    margin-bottom: 4px;
 }
 .c-title {
     font-family: var(--font-display);
@@ -289,12 +293,12 @@ body {
     margin: 0;
 }
 .c-sub {
-    font-size: 13px;
+    font-size: 14px;
     font-style: italic;
     color: var(--lt-stone);
-    margin-top: 4px;
+    margin-top: 3px;
 }
-.c-trip { font-size: 12.5px; margin-top: 3px; }
+.c-trip { font-size: 13.5px; margin-top: 2px; }
 .c-trip a { color: var(--lt-ink); font-weight: 700; text-decoration: none; }
 .c-trip a:hover { text-decoration: underline; }
 
@@ -307,14 +311,14 @@ body {
    out, the folded-map glyph names where to. The map's two Field Log doors are
    the same tool pointing the other way. Only the two-line label is tuned here,
    so it sits neatly beside the expand button in the title block. */
-.land-door { gap: 7px; padding: 6px 12px; font-size: 8.5px; letter-spacing: 0.18em; line-height: 1.5; }
+.land-door { gap: 7px; padding: 6px 10px; font-size: 10px; letter-spacing: 0.1em; line-height: 1.45; }
 .land-door .ad-chev { width: 12px; height: 12px; }
 .land-door .ad-glyph { width: 15px; height: 15px; }
 
 /* THE CHAPTER DOOR: out to the trip this day belonged to. The same return
    door, sized identically to its neighbour so the pair reads as one set of
    ways out — the chapter is the wider frame, the land is the map itself. */
-.chapter-door { gap: 7px; padding: 6px 12px; font-size: 8.5px; letter-spacing: 0.18em; line-height: 1.5; }
+.chapter-door { gap: 7px; padding: 6px 10px; font-size: 10px; letter-spacing: 0.1em; line-height: 1.45; }
 .chapter-door .ad-chev { width: 12px; height: 12px; }
 .chapter-door .ad-glyph { width: 15px; height: 15px; }
 .chapter-door[hidden] { display: none; }
@@ -394,10 +398,10 @@ body {
     margin-bottom: -0.18em;
 }
 .vital .l {
-    margin-top: 5px;
+    margin-top: 4px;
     font-family: var(--font-display);
-    font-size: 8.5px;
-    letter-spacing: 0.22em;
+    font-size: 10.5px;
+    letter-spacing: 0.14em;
     text-transform: uppercase;
     color: var(--lt-gravel);
 }
@@ -478,8 +482,8 @@ body {
     bottom: 7px;
     transform: translateX(-50%);
     font-family: var(--font-display);
-    font-size: 9px;
-    letter-spacing: 0.22em;
+    font-size: 10px;
+    letter-spacing: 0.16em;
     white-space: nowrap;
     color: var(--lt-charcoal);
     background: rgba(255,253,246,0.82);
@@ -490,8 +494,8 @@ body {
 .corner {
     position: absolute;
     z-index: 690;
-    font-size: 8.5px;
-    letter-spacing: 0.04em;
+    font-size: 10px;
+    letter-spacing: 0.02em;
     color: var(--lt-charcoal);
     background: rgba(255,253,246,0.8);
     padding: 1px 5px;
@@ -520,8 +524,8 @@ body {
     display: flex;
     justify-content: space-between;
     font-family: var(--font-display);
-    font-size: 9.5px;
-    letter-spacing: 0.24em;
+    font-size: 10.5px;
+    letter-spacing: 0.18em;
     color: #43597a;
     margin-bottom: 2px;
 }
@@ -533,7 +537,7 @@ body {
     top: -2px;
     transform: translateX(-50%);
     font-family: var(--font-display);
-    font-size: 11px;
+    font-size: 12px;
     letter-spacing: 0.06em;
     font-weight: 700;
     color: #b03a2e;
@@ -551,15 +555,15 @@ body {
     padding-top: 8px;
     border-top: 1.5px solid var(--lt-ink);
 }
-.legend .l1 { font-family: var(--font-display); font-size: 11px; letter-spacing: 0.2em; color: var(--lt-stone); }
+.legend .l1 { font-family: var(--font-display); font-size: 12px; letter-spacing: 0.14em; color: var(--lt-stone); }
 .legend .l1 b { color: var(--lt-ink); }
-.legend .l2 { font-size: 11.5px; font-style: italic; color: var(--lt-gravel); margin-top: 3px; }
+.legend .l2 { font-size: 13px; font-style: italic; color: var(--lt-gravel); margin-top: 3px; }
 .legend .l2 a { color: var(--lt-ink); }
 .scale-bar { flex: 0 0 auto; text-align: right; }
 .scale-bar .bar { display: flex; height: 7px; width: 112px; margin-left: auto; border: 1px solid var(--lt-charcoal); }
 .scale-bar .bar i { flex: 1; }
 .scale-bar .bar i:nth-child(odd) { background: var(--lt-charcoal); }
-.scale-bar .t { font-size: 9px; letter-spacing: 0.16em; color: var(--lt-stone); margin-top: 3px; }
+.scale-bar .t { font-size: 10.5px; letter-spacing: 0.1em; color: var(--lt-stone); margin-top: 3px; }
 
 /* ===== full-sheet: the map gets the whole table ===== */
 body.sheet-full { overflow: hidden; }
@@ -602,9 +606,9 @@ body.sheet-full .tab { border-bottom: 1px solid var(--lt-paper-edge); border-rad
 }
 .card .k {
     font-family: var(--font-display);
-    font-size: 9.5px;
+    font-size: 10.5px;
     font-weight: 400;
-    letter-spacing: 0.26em;
+    letter-spacing: 0.18em;
     text-transform: uppercase;
     color: var(--lt-gravel);
     margin: 0 0 8px;
@@ -631,11 +635,11 @@ body.sheet-full .tab { border-bottom: 1px solid var(--lt-paper-edge); border-rad
     gap: 10px;
     padding: 5px 0 2px;
     border-bottom: 1px dashed #ddd1b2;
-    font-size: 12.5px;
+    font-size: 14px;
 }
 .alm-row .lbl { color: var(--lt-stone); font-style: italic; }
 .alm-row .val { font-weight: 700; color: var(--lt-charcoal); white-space: nowrap; }
-.alm-note { font-size: 11px; color: var(--lt-gravel); margin: 3px 0 7px; }
+.alm-note { font-size: 12.5px; color: var(--lt-gravel); margin: 3px 0 7px; }
 
 /* --- the ledger before it is written ---------------------------------------
    The card holds its full space from the first paint, so the sheet never jumps
@@ -682,7 +686,7 @@ body.sheet-full .tab { border-bottom: 1px solid var(--lt-paper-edge); border-rad
     background: var(--lt-paper) repeating-linear-gradient(transparent 0 24px, rgba(120,100,55,0.12) 24px 25px);
     background-position-y: 11px;
 }
-.pad p { margin: 0 0 12px; font-size: 14px; line-height: 25px; }
+.pad p { margin: 0 0 12px; font-size: 15px; line-height: 25px; }
 .pad p:last-child { margin-bottom: 0; }
 /* Danny's own words, when they arrive: a hand at the desk, set apart
    from the AI-drafted field-guide text above it */
@@ -695,19 +699,19 @@ body.sheet-full .tab { border-bottom: 1px solid var(--lt-paper-edge); border-rad
     content: 'From the journal';
     display: block;
     font-family: var(--font-display);
-    font-size: 9px;
-    letter-spacing: 0.24em;
+    font-size: 10.5px;
+    letter-spacing: 0.18em;
     text-transform: uppercase;
     color: var(--lt-gravel);
     margin-bottom: 7px;
 }
 .journal-entry p { font-style: italic; color: var(--lt-ink-deep); }
 
-.links { display: flex; flex-wrap: wrap; gap: 14px; margin-top: 12px; font-size: 12px; }
+.links { display: flex; flex-wrap: wrap; gap: 14px; margin-top: 12px; font-size: 13.5px; }
 .links a { color: var(--lt-ink); }
 
 /* --- the specimen slips, taped down --- */
-.slip { font-size: 12.5px; line-height: 1.5; }
+.slip { font-size: 14px; line-height: 1.5; }
 .slip:nth-of-type(odd) { transform: rotate(0.8deg); }
 .slip:nth-of-type(even) { transform: rotate(-0.7deg); }
 .slip::before {
@@ -746,9 +750,9 @@ body.sheet-full .tab { border-bottom: 1px solid var(--lt-paper-edge); border-rad
 .logbook .log-entry:last-child { border-bottom: none; }
 a.log-entry:hover { background: #f7f0dc; }
 .logbook .log-entry.current-hike { background: #f3ecd6; padding-left: 8px; border-left: 3px solid var(--lt-ink); }
-.logbook .date { font-family: var(--font-display); font-size: 12.5px; font-weight: 700; color: var(--lt-ink-deep); }
-.logbook .meta { margin: 2px 0 0; font-size: 11.5px; color: var(--lt-stone); font-style: italic; }
-.logbook .notes { margin-top: 5px; font-size: 12px; color: var(--lt-charcoal); }
+.logbook .date { font-family: var(--font-display); font-size: 13px; font-weight: 700; color: var(--lt-ink-deep); }
+.logbook .meta { margin: 2px 0 0; font-size: 13px; color: var(--lt-stone); font-style: italic; }
+.logbook .notes { margin-top: 5px; font-size: 14px; color: var(--lt-charcoal); }
 
 .crew-name-link { color: var(--lt-ink); }
 
@@ -766,13 +770,13 @@ a.log-entry:hover { background: #f7f0dc; }
 .fire-memorial-mark { display: block; margin: 0 auto 8px; }
 .fire-memorial-eyebrow {
     font-family: var(--font-display);
-    font-size: 10px;
-    letter-spacing: 0.24em;
+    font-size: 10.5px;
+    letter-spacing: 0.18em;
     text-transform: uppercase;
     color: #8c4a2b;
     margin: 0 0 7px;
 }
-.fire-memorial-line { margin: 0; font-size: 12.5px; line-height: 1.6; color: var(--lt-stone); }
+.fire-memorial-line { margin: 0; font-size: 14px; line-height: 1.6; color: var(--lt-stone); }
 .fire-memorial-line strong { color: var(--lt-charcoal); font-weight: 700; }
 
 /* ============================================================
@@ -818,8 +822,8 @@ a.log-entry:hover { background: #f7f0dc; }
     gap: 20px;
     padding: 9px 2px 10px;
     font-family: var(--font-display);
-    font-size: 9.5px;
-    letter-spacing: 0.22em;
+    font-size: 11px;
+    letter-spacing: 0.16em;
     color: var(--lt-stone);
 }
 .lb-plate .t { color: var(--lt-ink-deep); }

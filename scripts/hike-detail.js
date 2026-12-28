@@ -472,16 +472,17 @@ document.addEventListener('DOMContentLoaded', async () => {
     /** The title block's three lines, each with its own room to give. */
     function fitCollar() {
         fitOneLine($('c-kicker'), [
-            { letterSpacing: '0.3em' }, { letterSpacing: '0.24em' },
-            { letterSpacing: '0.19em' }, { letterSpacing: '0.15em' },
-            { letterSpacing: '0.11em' }
+            { fontSize: '11px', letterSpacing: '0.2em' }, { letterSpacing: '0.17em' },
+            { letterSpacing: '0.14em' }, { letterSpacing: '0.1em' },
+            { letterSpacing: '0.06em' }, { fontSize: '10px', letterSpacing: '0.06em' }
         ]);
         fitOneLine($('c-sub'), [
-            { fontSize: '13px' }, { fontSize: '12.4px' },
-            { fontSize: '11.9px' }, { fontSize: '11.4px' }, { fontSize: '11px' }
+            { fontSize: '14px' }, { fontSize: '13.4px' },
+            { fontSize: '12.9px' }, { fontSize: '12.4px' }, { fontSize: '12px' },
+            { fontSize: '11.5px' }
         ]);
         fitOneLine($('c-trip'), [
-            { fontSize: '12.5px' }, { fontSize: '12px' }, { fontSize: '11.5px' }
+            { fontSize: '13.5px' }, { fontSize: '13px' }, { fontSize: '12.5px' }
         ]);
     }
 

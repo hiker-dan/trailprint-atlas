@@ -1,5 +1,5 @@
 /**
- * Threads of the Trail — Plate II of the home page's front matter.
+ * Threads of the Trail — Plate III of the home page's front matter.
  *
  * THE MILESTONE LEDGER. Every milestone the Atlas has earned, in the order it
  * was earned, each one a brass benchmark disk carrying its category's engraved

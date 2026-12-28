@@ -1,5 +1,5 @@
 /**
- * The Record Books — Plate IV, the front matter's closer.
+ * The Record Books — Plate II of the home page's front matter.
  * Two boards, each mount a bridge into a deeper page:
  *   • The Crowns      — the standing trail records → the hike pages.
  *   • The Expeditions — the trips that covered the most ground, as a podium

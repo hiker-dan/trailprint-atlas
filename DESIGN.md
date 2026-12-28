@@ -391,6 +391,13 @@ left, an optional count or note at the top right, a hairline rule beneath, then 
 - **Rule:** 1px Rule Tan, full width
 - **Body:** Card Paper on a parchment leaf
 
+### The Index Tab
+A paper slip glued to the outer edge of an open volume, one per plate (home page only).
+- **Shape:** 25px wide, corners snipped at an angle rather than rounded; 31px when its plate is open
+- **Colour:** weathered parchment at rest, Card Paper when open. Never brass: brass is for engraving
+- **Type:** tracked display caps set sideways, 10.5px, the plate's numeral then one short word
+- **Place:** on the desk, outside the page. It never covers the leaf and never follows the pointer
+
 ### The Mount
 A photograph is never a scrim with type over it. It sits in a paper mount: a window with
 an engraved inset edge above, and the caption printed on the paper below.

@@ -199,7 +199,7 @@ const ATLAS_CONFIG = {
     /* --- THE KIND OF COUNTRY: one chosen photograph per geography ----------
        primary_geography → Cloudinary public ID. PARKED: nothing draws these
        today. They were pinned into the corner of each Specimen Sheet (home
-       page, Plate V) until December 2026, when Danny retired the picture there.
+       page, Plate VI) until December 2026, when Danny retired the picture there.
 
        The list stays because he picked all ten by hand, each a photograph of
        the COUNTRY rather than the company, and that work is worth keeping for

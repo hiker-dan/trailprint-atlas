@@ -32,7 +32,9 @@
 .volume {
     /* R1 — text keeps a measure, but the PAGE takes the screen. At 3840 the
        left leaf is not empty margin getting wider, it is more country. */
-    --measure: min(96vw, 2280px);
+    /* the 66 px is the desk the index tabs stand on, kept clear even beside a
+       browser that spends 15 px of the window on a scroll bar */
+    --measure: min(96vw, 100% - 66px, 2280px);
     width: var(--measure);
     margin: 0 auto;
     position: relative;
@@ -337,7 +339,7 @@
 .matter { padding: 26px 30px 40px 26px; }
 
 /* -----------------------------------------------------------------------------
-   THE PLATE COLLAR — the front matter's one divider, on all four plates.
+   THE PLATE COLLAR — the front matter's one divider, on all six plates.
 
    Plate number, the title in engraved display capitals, a hairline running out
    to a right-hand note. It is the map deck's and the trip sheet's own device,
@@ -398,12 +400,54 @@
     text-align: left;
 }
 
+/* =============================================================================
+   THE INDEX TABS — paper slips glued to the volume's outer edge
+   -----------------------------------------------------------------------------
+   One per plate, the open one brighter and pulled out a little (Danny, December
+   2026; he passed over thumb cuts and upright tabs). They hang OFF the book, on
+   the desk, so nothing they do can cover the page, and they ride along in the
+   same way the left leaf does. Behaviour: scripts/index-tabs.js.
+   ============================================================================= */
+.index-tabs { position: absolute; top: 0; bottom: 0; left: 100%; pointer-events: none; }
+.ix-in {
+    position: sticky; top: 0; box-sizing: border-box;
+    height: 100vh; min-height: 420px; max-height: 1000px; padding: 26px 0;
+    display: flex; flex-direction: column; align-items: flex-start; gap: 5px;
+}
+.ix-tab {
+    pointer-events: auto; cursor: pointer; appearance: none; box-sizing: border-box;
+    flex: 1 1 0; min-height: 0; max-height: 132px; width: 25px;
+    margin: 0; border: 0; padding: 0;
+    writing-mode: vertical-rl; white-space: nowrap;
+    display: flex; align-items: center; justify-content: center; gap: 9px;
+    font-family: var(--font-display); font-weight: 700; font-size: 10.5px;
+    letter-spacing: 0.14em; text-transform: uppercase; color: #5f5a48;
+    /* the dark first stop is the page's edge lying over the slip */
+    background: linear-gradient(90deg, #cdbf9b 0, #ddd1b1 5px, #e3d8ba 100%);
+    /* corners snipped with scissors, not rounded */
+    clip-path: polygon(0 0, calc(100% - 6px) 0, 100% 7px, 100% calc(100% - 7px), calc(100% - 6px) 100%, 0 100%);
+    transition: width var(--dur-quick) var(--ease-settle);
+}
+.ix-tab:hover { color: var(--ink-deep); background: linear-gradient(90deg, #d8ccab 0, var(--paper-leaf) 5px, var(--parchment) 100%); }
+.ix-tab.is-on {
+    width: 31px; color: var(--ink-deep);
+    background: linear-gradient(90deg, #dfd4b7 0, #f5eeda 7px, var(--paper-card) 100%);
+}
+/* drawn INSIDE the slip: an outline outside it would be snipped off with the corners */
+.ix-tab:focus-visible { outline: 2px solid var(--ink); outline-offset: -4px; }
+@media (max-height: 700px) {
+    .ix-in { padding: 14px 0; }
+    .ix-tab { font-size: 10px; letter-spacing: 0.07em; gap: 5px; }
+}
+@media (prefers-reduced-motion: reduce) { .ix-tab { transition: none; } }
+
 /* Below the breakpoint the book simply closes: the key map becomes a band on
    top and the front matter runs full width beneath it. Desktop is the brief;
    this exists so a narrow window is never broken, not as mobile design. */
 @media (max-width: 1180px) {
     .spread { grid-template-columns: 1fr; }
-    .volume { background: var(--leaf-paper); }
+    .volume { --measure: 96vw; background: var(--leaf-paper); }
+    .index-tabs { display: none; }   /* a closed book shows no index edge */
     .keyleaf-in { position: static; }
     #detailplate { height: 420px; }
     .matter { padding-top: 0; }

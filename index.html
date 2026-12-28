@@ -32,11 +32,11 @@
          in the Atlas. (The hero film is MapLibre and stays MapLibre.) -->
     <link rel="stylesheet" href="assets/vendor/leaflet-1.9.4/leaflet.css"/>
     <link rel="stylesheet" href="styles/base.css?v=aa26e0af"/>
-    <link rel="stylesheet" href="styles/threads.css?v=8e9e114a"/>
-    <link rel="stylesheet" href="styles/observatory.css?v=7a7c7b0d"/>
-    <link rel="stylesheet" href="styles/records.css?v=e6737fdb"/>
+    <link rel="stylesheet" href="styles/threads.css?v=beee26a9"/>
+    <link rel="stylesheet" href="styles/observatory.css?v=35e9bf7c"/>
+    <link rel="stylesheet" href="styles/records.css?v=41ca0d74"/>
     <link rel="stylesheet" href="styles/home.css?v=2de47e0f"/>
-    <link rel="stylesheet" href="styles/keymap.css?v=80188cc3"/>
+    <link rel="stylesheet" href="styles/keymap.css?v=7a07aa46"/>
 </head>
 <body>
     <!-- Before anything paints: is this reader coming BACK? (scripts/home-return.js) -->
@@ -199,7 +199,7 @@
          to sit in is gone, and the figures are now engraved into a double-ruled
          band with a survey mark on its head rule. Keeps id="odo-section" —
          home.js watches it to fire the roll. -->
-    <section class="plate odo-section" id="odo-section">
+    <section class="plate odo-section" data-tab="Abstract" id="odo-section">
         <div class="p-collar">
             <div class="p-no">Plate&nbsp;I</div>
             <h2 class="p-title">The Abstract</h2>
@@ -222,15 +222,52 @@
              the reader how to feel about them undercut it. -->
     </section>
 
-    <!-- ===== PLATE II — THREADS OF THE TRAIL (milestone narrative) =====
+    <!-- ===== PLATE II — THE RECORD BOOKS =====
+         It closed the volume, as Plate VI, until December 2026. These are the
+         only photographs on the page that need no click, and they stood eight
+         laptop screens down behind seven lists and charts, so Danny moved them
+         up behind the four numbers. -->
+    <section class="plate records-section" data-tab="Records" id="record-books">
+        <div class="p-collar">
+            <div class="p-no">Plate&nbsp;II</div>
+            <h2 class="p-title">The Record Books</h2>
+            <div class="p-rule"></div>
+            <div class="p-note">The standing records</div>
+        </div>
+        <p class="p-lede">The trails that hold a standing record, and the expeditions that covered the
+           most ground. Point at any of them and the plate stands on it; open one and it opens its own
+           chapter of the Atlas.</p>
+
+        <div class="records-inner">
+            <div class="rb-block">
+                <!-- the Observatory's sub-collar, because a plate should divide
+                     its own sections the same way wherever you are in the book -->
+                <div class="rb-head">
+                    <h3>The Crowns</h3>
+                    <span class="rb-head-sub" id="records-sub"></span>
+                </div>
+                <div class="crowns-grid" id="board-records"><!-- injected --></div>
+            </div>
+
+            <div class="rb-block">
+                <div class="rb-head">
+                    <h3>The Expeditions</h3>
+                    <span class="rb-head-sub" id="expeditions-note"></span>
+                </div>
+                <div class="podium" id="board-expeditions"><!-- injected --></div>
+            </div>
+        </div>
+    </section>
+
+    <!-- ===== PLATE III — THREADS OF THE TRAIL (milestone narrative) =====
          The procedural USGS quadrangle retired July 2026: it planted the
          benchmarks on invented ground, and this plate now sits inches from a
          photograph of real ground. The milestone ENGINE is unchanged — the
          benchmarks are simply planted at their real coordinates on the index
          diagram instead, and the ledger below is how you read them. -->
-    <section class="plate threads-section">
+    <section class="plate threads-section" data-tab="Threads">
         <div class="p-collar">
-            <div class="p-no">Plate&nbsp;II</div>
+            <div class="p-no">Plate&nbsp;III</div>
             <h2 class="p-title">Threads of the Trail</h2>
             <div class="p-rule"></div>
             <div class="p-note" id="threads-count">The journey so far</div>
@@ -241,7 +278,7 @@
         <div class="threads-ledger" id="threads-ledger"><!-- rows injected by threads.js --></div>
     </section>
 
-    <!-- ===== PLATE III — THE GROUND COVERED =====
+    <!-- ===== PLATE IV — THE GROUND COVERED =====
          THE OBSERVATORY IS THREE PLATES NOW (August 2026). It was one plate
          carrying six panels and standing 3,780 px tall — nearly half the front
          matter — under a single collar reading "Turned over, every angle",
@@ -252,14 +289,14 @@
 
          The panels are UNCHANGED and in their original order; only the collars
          change. Each of the three now names one question:
-           III  where the boots went, and what it cost   (effort · territories · ascents)
-           IV   when you go, and who goes with you       (cadence · network)
-           V    what sort of country it was              (specimens)
+           IV   where the boots went, and what it cost   (effort · territories · ascents)
+           V    when you go, and who goes with you       (cadence · network)
+           VI   what sort of country it was              (specimens)
          The volume's own device — a plate per subject — was already doing this
-         job for Plates I and II. This is the Observatory finally using it. -->
-    <section class="plate obs-section" id="observatory">
+         job for the Abstract and the Threads. This is the Observatory finally using it. -->
+    <section class="plate obs-section" data-tab="Ground" id="observatory">
         <div class="p-collar">
-            <div class="p-no">Plate&nbsp;III</div>
+            <div class="p-no">Plate&nbsp;IV</div>
             <h2 class="p-title">The Ground Covered</h2>
             <div class="p-rule"></div>
             <div class="p-note">Where, and how hard</div>
@@ -311,13 +348,13 @@
         </div>
     </section>
 
-    <!-- ===== PLATE IV — THE SEASON AND THE COMPANY =====
+    <!-- ===== PLATE V — THE SEASON AND THE COMPANY =====
          The two round instruments, and the only plate in the volume about
          PEOPLE and TIME rather than ground. They were the foot of a very long
          Observatory; they are the subject of their own plate now. -->
-    <section class="plate obs-section" id="obs-company">
+    <section class="plate obs-section" data-tab="Company" id="obs-company">
         <div class="p-collar">
-            <div class="p-no">Plate&nbsp;IV</div>
+            <div class="p-no">Plate&nbsp;V</div>
             <h2 class="p-title">The Season and the Company</h2>
             <div class="p-rule"></div>
             <div class="p-note">When, and with whom</div>
@@ -332,7 +369,7 @@
                  is a wheel and the Network is a ring: neither gets better at
                  1,200 px across, they just get absurd, and the plate gets
                  longer for nothing. So past the pairing width these two stand
-                 side by side, each capped. The wide charts on Plate III do the
+                 side by side, each capped. The wide charts on Plate IV do the
                  opposite — they take the width as plot area (R2). -->
             <div class="obs-pair">
 
@@ -380,15 +417,15 @@
         </div>
     </section>
 
-    <!-- ===== PLATE V — THE SPECIMEN SHEETS =====
+    <!-- ===== PLATE VI — THE SPECIMEN SHEETS =====
          ONE PANEL, SO NO SUB-COLLAR. The plate collar names it; a second
          heading three lines below saying the same words is the redundancy the
          doors table exists to prevent. The live count that used to sit in the
          panel head keeps its id and moves into the collar's own note, which is
          where every other plate carries its one measured fact. -->
-    <section class="plate obs-section" id="obs-country">
+    <section class="plate obs-section" data-tab="Specimens" id="obs-country">
         <div class="p-collar">
-            <div class="p-no">Plate&nbsp;V</div>
+            <div class="p-no">Plate&nbsp;VI</div>
             <h2 class="p-title">The Specimen Sheets</h2>
             <div class="p-rule"></div>
             <div class="p-note" id="bio-count"></div>
@@ -413,41 +450,10 @@
         </div>
     </section>
 
-    <!-- ===== THE RECORD BOOKS (the closer: guideposts into the Atlas) ===== -->
-    <section class="plate records-section" id="record-books">
-        <div class="p-collar">
-            <div class="p-no">Plate&nbsp;VI</div>
-            <h2 class="p-title">The Record Books</h2>
-            <div class="p-rule"></div>
-            <div class="p-note">The standing records</div>
-        </div>
-        <p class="p-lede">The trails that hold a standing record, and the expeditions that covered the
-           most ground. Point at any of them and the plate stands on it; open one and it opens its own
-           chapter of the Atlas.</p>
-
-        <div class="records-inner">
-            <div class="rb-block">
-                <!-- the Observatory's sub-collar, because a plate should divide
-                     its own sections the same way wherever you are in the book -->
-                <div class="rb-head">
-                    <h3>The Crowns</h3>
-                    <span class="rb-head-sub" id="records-sub"></span>
-                </div>
-                <div class="crowns-grid" id="board-records"><!-- injected --></div>
-            </div>
-
-            <div class="rb-block">
-                <div class="rb-head">
-                    <h3>The Expeditions</h3>
-                    <span class="rb-head-sub" id="expeditions-note"></span>
-                </div>
-                <div class="podium" id="board-expeditions"><!-- injected --></div>
-            </div>
-        </div>
-    </section>
-
         </div><!-- /.matter -->
     </div><!-- /.spread -->
+    <!-- the paper tabs on the book's outer edge, one per plate -->
+    <nav class="index-tabs" id="index-tabs" aria-label="Plates in this volume"><!-- built by index-tabs.js --></nav>
     </div><!-- /.volume -->
     </div><!-- /.volume-board -->
 
@@ -472,7 +478,7 @@
          small one loads first, so the plates never queue behind the film. -->
 
    <!-- Shared Atlas config + data layer (must load before other Atlas scripts) -->
-   <script src="scripts/config.js?v=3896b83d"></script>
+   <script src="scripts/config.js?v=ab70f8b1"></script>
    <script src="scripts/atlas-data.js?v=673e1ec4"></script>
 
    <!-- Homepage logic (extracted in Phase 1.4) -->
@@ -482,16 +488,19 @@
         window.AtlasKeyMap — the ONE way the front matter talks to the land.
         No other script on this page may reference Leaflet. -->
    <script src="assets/vendor/leaflet-1.9.4/leaflet.js"></script>
-   <script src="scripts/keymap.js?v=0421dde5"></script>
+   <script src="scripts/keymap.js?v=95cef1c5"></script>
 
    <!-- Threads of the Trail: the milestone quadrangle (home redesign, July 2026) -->
-   <script src="scripts/threads.js?v=da341655"></script>
+   <script src="scripts/threads.js?v=562a7d32"></script>
 
    <!-- The Observatory: deep-data section (home redesign, July 2026) -->
-   <script src="scripts/observatory.js?v=fd7d980b"></script>
+   <script src="scripts/observatory.js?v=3be28fc3"></script>
 
-   <!-- The Record Books: the closing guideposts (home redesign, July 2026) -->
-   <script src="scripts/records.js?v=72dad82e"></script>
+   <!-- The Record Books: guideposts into the Atlas (home redesign, July 2026) -->
+   <script src="scripts/records.js?v=3615ac31"></script>
+
+   <!-- The index tabs on the volume's edge, built from the plates above -->
+   <script src="scripts/index-tabs.js?v=f0d6c931"></script>
 
    <!-- The opening film, LAST of the page's own sections (December 2026). It
         used to go first "to own the network", and measured, it gained nothing

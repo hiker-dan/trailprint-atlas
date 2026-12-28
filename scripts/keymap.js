@@ -539,8 +539,7 @@
 
     /* =========================================================================
        THE BENCHMARKS — milestone disks planted on the index diagram at the
-       ground each was earned on. Plate II wires these up in Stage 3; the API is
-       published from the start so nothing has to be retrofitted.
+       ground each was earned on. threads.js (Plate III) wires these up.
        ====================================================================== */
     function benchmarks(list) {
         if (!indexSvg || !frame) return;

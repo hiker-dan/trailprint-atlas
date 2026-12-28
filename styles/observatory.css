@@ -4,8 +4,8 @@
    every angle. Photo-free by design. Added in the July 2026 redesign.
 
    THREE PLATES, ONE STYLESHEET (August 2026). The six panels now stand
-   under three collars — Plate III The Ground Covered, Plate IV The Season
-   and the Company, Plate V The Specimen Drawer — because one plate 3,780 px
+   under three collars — Plate IV The Ground Covered, Plate V The Season
+   and the Company, Plate VI The Specimen Sheets — because one plate 3,780 px
    tall under the note "Turned over, every angle" is not a subject. They are
    still one instrument set built by one script, so they keep one sheet and
    one `.obs-section` class; the class is now worn by three sections.
@@ -472,7 +472,7 @@
 .net-ro-hint { margin-top: 12px; font-size: 13.5px; font-style: italic; color: var(--ink-sub); }
 
 /* =============================================================================
-   THE SPECIMEN SHEETS (Plate V)
+   THE SPECIMEN SHEETS (Plate VI)
    -----------------------------------------------------------------------------
    THE SPECIMEN IS THE GROUND. Every trailprint walked in one kind of country,
    pressed onto one sheet at one true scale, each in its own year ink. The site

@@ -12,7 +12,7 @@
     'use strict';
 
     /* THREE SECTIONS, NOT ONE (August 2026). The Observatory's six panels are
-       now spread across Plates III, IV and V — see index.html. Every panel is
+       now spread across Plates IV, V and VI — see index.html. Every panel is
        still built by this one file, because they are one instrument set; only
        the reveal has to know there is more than one section, and each plate
        reveals on its own as the reader reaches it. */
@@ -1069,7 +1069,7 @@
     }
 
     /* ========================================================================
-       THE SPECIMEN SHEETS (Plate V) — the ground itself, pressed
+       THE SPECIMEN SHEETS (Plate VI) — the ground itself, pressed
        ------------------------------------------------------------------------
        Every trailprint walked in one kind of country, mounted on one sheet at
        ONE TRUE SCALE, each trace in the ink of the year it was walked. The site

@@ -679,6 +679,7 @@ body.sheet-open .atlas-chain { z-index: 2100; height: 13px; }
 .atlas-chain {
     position: absolute; z-index: 1250; left: 0; right: 0; bottom: 0; height: 13px;
     overflow: hidden;
+    -webkit-user-select: none; user-select: none;     /* a drag moves the years, it never highlights them */
     background: linear-gradient(178deg, #26331f, #1f2b1d 60%, #17211a);
     border-top: 1px solid #7a5f36; box-shadow: 0 -3px 18px rgba(15, 22, 12, 0.42);
     transition: height 0.4s cubic-bezier(.33, 0, .15, 1);

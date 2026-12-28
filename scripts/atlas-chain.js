@@ -19,7 +19,7 @@
  *   2. The clock is derived from the ACTUAL laid-out dot positions (piecewise
  *      between them), so the line and the ink can never drift apart.
  *
- * Requires config.js (ATLAS_CONFIG.COLOR_MAP) and atlas-data.js (isViewpoint,
+ * Requires config.js (ATLAS_CONFIG.COLOR_MAP, tripName) and atlas-data.js (isViewpoint,
  * compareHikesChrono) to have loaded first.
  */
 const AtlasChain = (() => {
@@ -157,7 +157,7 @@ const AtlasChain = (() => {
             const tag = hikes[i].trip_tag;
             if (!tag) { i++; continue; }
             let j = i; while (j < H && hikes[j].trip_tag === tag) j++;
-            const tr = { tag, name: tag.replace(/\s*-\s*\w+ \d{4}$/, ''), hikes: hikes.slice(i, j) };
+            const tr = { tag, name: tripName(tag), hikes: hikes.slice(i, j) };
             trips.push(tr); tr.hikes.forEach(h => (tripOfHike[h.trail_id] = tr));
             i = j;
         }

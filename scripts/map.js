@@ -423,7 +423,7 @@ Promise.all([fetchHikes(), fetchTrailGeometries().catch(() => ({}))])
             if (ref) {
                 // cold: a shared link has no "before" — lowering stays on the trail
                 raiseSheet(ref, h, { instant: true, pushUrl: false, cold: true });
-                history.replaceState({ sheet: h.trail_id }, '', location.href);
+                history.replaceState({ ...history.state, sheet: h.trail_id }, '', location.href);
             }
         }
         // whatever the arrival was, later renders (filters) fit normally again;
@@ -657,7 +657,7 @@ function makeStampIcon(hike, vec, gold, isVp) {
     return L.divIcon({ className: cls, html, iconSize: [0, 0], iconAnchor: [0, 0] });
 }
 
-function attachTrailInteractions(layer, trailName, ref) {
+function attachTrailInteractions(layer, trailName) {
     layer.on('click', () => {
         // the same click bubbles on to the map, whose handler would
         // immediately close the card we're about to open — swallow it
@@ -665,22 +665,13 @@ function attachTrailInteractions(layer, trailName, ref) {
         setTimeout(() => { suppressMapClick = false; }, 0);
         focusTrail(trailName);
     });
-    layer.on('mouseover', () => {
-        if (ref.warmed) return;
-        ref.warmed = true;
-        const photoId = cardBannerPhotoId([...ref.group].sort(compareHikesChronoDesc));
-        if (photoId) {
-            new Image().src = cloudinaryUrl(photoId, CARD_BANNER_TRANSFORM);
-            new Image().src = cloudinaryUrl(photoId, CARD_BLUR_TRANSFORM);
-        }
-    });
 }
 
 function buildTrailRef(hikesForTrail) {
     const trailName = hikesForTrail[0].trail_name;
     const allPts = [];
     const ref = {
-        name: trailName, group: hikesForTrail, row: null, warmed: false,
+        name: trailName, group: hikesForTrail, row: null,
         nudgeX: iconNudges[trailName] || 0,
         visits: [], markers: [], sig: null, msig: null,
         firstT: Math.min(...hikesForTrail.map(h => new Date(h.date_completed).getTime()))
@@ -703,7 +694,7 @@ function buildTrailRef(hikesForTrail) {
         } else {
             return;
         }
-        lines.forEach(l => attachTrailInteractions(l, trailName, ref));
+        lines.forEach(l => attachTrailInteractions(l, trailName));
         // a viewpoint's stamp perches straight above its dot
         const vec = segs ? stampVector(segs) : { dx: 0, dy: -16 };
         ref.visits.push({ h, t: new Date(h.date_completed).getTime(), tag: h.trip_tag, segs, lines, vec, col, mode: 'off' });
@@ -808,7 +799,7 @@ function applyTrailInk(ref) {
                     keyboard: false      // the finder is the keyboard's way to a trail
                 });
                 m._stampKind = kindOf(v);
-                attachTrailInteractions(m, ref.name, ref);
+                attachTrailInteractions(m, ref.name);
                 m.addTo(map);
                 ref.markers.push(m);
             });
@@ -1282,11 +1273,23 @@ async function wireSheetAcetate(rep) {
     });
 }
 
+/**
+ * Reading is ONE step in the browser's history, however many trails you leaf
+ * through: the first sheet adds a page, the next ones replace it, and lowering
+ * steps back off it. `reading` marks a page we added, so an arrival on a shared
+ * link (which added none) is never stepped back out of the map.
+ * TRAP: history.back() lands a moment later. Never call lowerSheet() and then
+ * raiseSheet() in the same breath, or the step back closes the new sheet.
+ */
 function syncSheetUrl(id) {
     const params = new URLSearchParams(window.location.search);
     if (id) params.set('sheet', id); else params.delete('sheet');
     const qs = params.toString();
-    history.pushState({ sheet: id || null }, '', location.pathname + (qs ? '?' + qs : ''));
+    const url = location.pathname + (qs ? '?' + qs : ''), here = history.state || {};
+    if (id && here.sheet) history.replaceState({ ...here, sheet: id }, '', url);
+    else if (id) history.pushState({ sheet: id, reading: true }, '', url);
+    else if (here.reading) history.back();
+    else history.replaceState({ sheet: null }, '', url);
 }
 
 /**
@@ -1445,9 +1448,8 @@ function lowerSheet({ pushUrl = true } = {}) {
 window.addEventListener('popstate', (e) => {
     const id = e.state && e.state.sheet;
     if (id) {
-        const h = hikesById[id];
-        const ref = h && layerReferences[h.trail_name];
-        if (ref) raiseSheet(ref, h, { pushUrl: false });
+        const h = allHikesData.flat().find(x => x.trail_id === id);   // a filter may be hiding it
+        if (h) openVisit(h, { pushUrl: false });
     } else {
         lowerSheet({ pushUrl: false });
     }
@@ -1509,7 +1511,7 @@ function restoreLandState() {
         sheetCameraBefore = s.preSheet
             ? { center: L.latLng(s.preSheet.lat, s.preSheet.lng), zoom: s.preSheet.zoom }
             : null;
-        history.replaceState({ sheet: h.trail_id }, '',
+        history.replaceState({ ...history.state, sheet: h.trail_id }, '',
             location.pathname + '?sheet=' + h.trail_id);
         // Belt and braces: the boot used to run an ANIMATED whole-Atlas fit
         // (renderMapLayers' tail; it cuts now), and depending on browser timing
@@ -1797,6 +1799,8 @@ function setCinema(on) {
     // the chain holds open as the playhead through cinema, and releases to its
     // idle collapse when the film ends or the visitor takes the wheel
     if (typeof AtlasChain !== 'undefined') AtlasChain.forceOpen(on);
+    // a double-click must not zoom the film off its own frame
+    map.doubleClickZoom[on ? 'disable' : 'enable']();
 }
 
 // --- the veil: every cut happens behind it, and it lifts only when the
@@ -1909,7 +1913,7 @@ function buildExpedition() {
     });
     chapters.forEach(ch => {
         const first = legs[ch.legIxs[0]].h, last = legs[ch.legIxs[ch.legIxs.length - 1]].h;
-        ch.name = ch.kind === 'trip' ? first.trip_tag.replace(/ - [^-]*$/, '')
+        ch.name = ch.kind === 'trip' ? tripName(first.trip_tag)
             : ch.kind === 'sortie' ? first.location : 'Back Home';
         ch.sub = monthOfHike(first) === monthOfHike(last) ? monthOfHike(first) : `${monthOfHike(first)} – ${monthOfHike(last)}`;
     });
@@ -2537,6 +2541,10 @@ document.addEventListener('keydown', e => {
 });
 
 // --- The deck's controls, per mode ---
+// Begin and Resume are replaced by the transport the moment they're pressed, so the
+// second half of a double-click used to land on an arrow and skip a hike.
+let deckSwapAt = -Infinity;
+const isEcho = e => e.detail > 1 && performance.now() - deckSwapAt < 500;
 function updateDeck() {
     const c = document.getElementById('deck-controls');
     if (!c) return;
@@ -2548,13 +2556,13 @@ function updateDeck() {
         if (tourPaused) {
             c.innerHTML = `<button class="deck-begin" id="deck-resume" type="button">&#9654;&nbsp; Resume the expedition</button>
                 <span class="deck-leg">paused at leg ${Math.max(0, inkIx) + 1} of ${legs.length}</span>`;
-            document.getElementById('deck-resume').onclick = () => playFrom(Math.max(0, inkIx));
+            document.getElementById('deck-resume').onclick = () => { deckSwapAt = performance.now(); playFrom(Math.max(0, inkIx)); };
             return;
         }
         const trips = chapters.filter(ch => ch.kind === 'trip').length;
         c.innerHTML = `<button class="deck-begin" id="deck-begin" type="button">&#9654;&nbsp; Begin the expedition</button>
             <span class="deck-leg">${chapters.length} chapters · ${trips} expeditions</span>`;
-        document.getElementById('deck-begin').onclick = startExpedition;
+        document.getElementById('deck-begin').onclick = () => { deckSwapAt = performance.now(); startExpedition(); };
         return;
     }
     c.innerHTML = `
@@ -2563,13 +2571,14 @@ function updateDeck() {
         <button class="deck-step" id="deck-next" type="button" title="Next leg">&#8250;</button>
         <span class="deck-leg">leg ${legIx + 1} of ${legs.length}</span>
         <button class="deck-end" id="deck-end" type="button" title="End the expedition">&#10005;</button>`;
-    document.getElementById('deck-pp').onclick = () => {
+    document.getElementById('deck-pp').onclick = e => {
+        if (isEcho(e)) return;
         if (playing) haltPlayback();
         else playFrom(Math.max(0, legIx));
     };
-    document.getElementById('deck-prev').onclick = () => step(-1);
-    document.getElementById('deck-next').onclick = () => step(1);
-    document.getElementById('deck-end').onclick = () => endExpedition();
+    document.getElementById('deck-prev').onclick = e => { if (!isEcho(e)) step(-1); };
+    document.getElementById('deck-next').onclick = e => { if (!isEcho(e)) step(1); };
+    document.getElementById('deck-end').onclick = e => { if (!isEcho(e)) endExpedition(); };
 }
 
 // --- The timeline: one equal slice per leg, banded by year ---

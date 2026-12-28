@@ -282,8 +282,8 @@ chose the largest: many labels were 7 or 8px, and more than half its words were 
 move over one at a time, each on his approval, so until its turn a page keeps its old sizes and
 the 7 to 9.5px steps stay in the ramp for it. Never set anything new under 10px.
 
-Moved so far: **the crew record** (`crew-member.html`). Still to come, in order: trip, home, the
-crew roll, hike, map. What the record uses, for the next page to match:
+Moved so far: **the crew record** (`crew-member.html`) and **the trip page** (`trip.html`). Still
+to come, in order: home, the crew roll, hike, map. What the record uses, for the next page to match:
 
 | Voice | Size |
 |---|---|

@@ -42,7 +42,7 @@ body { margin: 0; font-family: var(--font-body); overflow: hidden; }
     position: absolute; inset: 0; z-index: 250; pointer-events: none;
     background: #d9c8a0; mix-blend-mode: multiply; opacity: 0.42;
 }
-.leaflet-control-attribution { background: rgba(255, 253, 246, 0.75) !important; font-size: 9.5px !important; }
+.leaflet-control-attribution { background: rgba(255, 253, 246, 0.75) !important; font-size: 10px !important; }
 /* The credits stand on top of the traverse, not behind it: the map services are
    free to us in return for being credited where a visitor can read it. These two
    numbers are .trav's own heights, below, plus its 1px top rule (there is no
@@ -60,16 +60,22 @@ body { margin: 0; font-family: var(--font-body); overflow: hidden; }
 
 /* --- the chapter, engraved into the corner ------------------------- */
 .trip-mark { position: absolute; left: 26px; top: 22px; z-index: 600; max-width: 44%; }
-.tm-kicker { font-family: var(--font-display); font-size: 8.5px; letter-spacing: 0.28em; text-transform: uppercase; color: #9a927c; }
+.tm-kicker { font-family: var(--font-display); font-size: 10px; letter-spacing: 0.2em; text-transform: uppercase; color: #9a927c; }
 .tm-name {
     font-family: var(--font-display); font-weight: 700; font-size: 24px; color: #24401f;
     margin-top: 3px; letter-spacing: 0.06em; text-transform: uppercase; line-height: 1.1;
     text-shadow: 0 1px 10px rgba(240, 231, 207, 0.9);
 }
-.tm-when { font-size: 11.5px; font-style: italic; color: #6f6a58; margin-top: 2px; }
+.tm-when { font-size: 13.5px; font-style: italic; color: #6f6a58; margin-top: 2px; }
 
 /* =====================================================================
    THE SHEET, COMPACTED
+
+   ITS WORD SIZES (Danny, December 2026) are DESIGN.md's Ten Pixel Floor:
+   nothing on this page is set under 10px. Its labels were 7 and 8. The card
+   is 22px wider to pay for it, and a vital takes the width its own label
+   needs, so "Feet climbed" and a summit's name keep to one line.
+
    Every rule below is map.css's .ms-sheet, shrunk to a standing card:
    the light-table paper with a second sheet peeking from the stack, the
    collar closed by its evergreen rule, the ruled vitals band, the slide
@@ -79,7 +85,7 @@ body { margin: 0; font-family: var(--font-body); overflow: hidden; }
 /* the mount carries the z-index so the card opens no stacking context of
    its own; otherwise the sheet peeking behind it (a z-index:-1 pseudo,
    exactly as on the map) paints behind its own paper and vanishes */
-.sheet-mount { position: absolute; left: 26px; top: 112px; z-index: 600; width: 330px; }
+.sheet-mount { position: absolute; left: 26px; top: 112px; z-index: 600; width: 352px; }
 .sheet-card {
     position: relative; width: 100%;
     background: #fffdf6; border: 1px solid #d8ccae; border-radius: 6px;
@@ -92,7 +98,7 @@ body { margin: 0; font-family: var(--font-body); overflow: hidden; }
 }
 
 .ms-collar { padding: 13px 0 8px; margin-bottom: 10px; border-bottom: 1.5px solid #2f5c40; }
-.ms-kicker { font-family: var(--font-display); font-size: 8px; letter-spacing: 0.26em; color: #9a927c; margin-bottom: 5px; }
+.ms-kicker { font-family: var(--font-display); font-size: 10px; letter-spacing: 0.15em; color: #9a927c; margin-bottom: 5px; }
 .ms-title {
     font-family: var(--font-display); font-weight: 700; font-size: 15.5px;
     letter-spacing: 0.07em; line-height: 1.14; text-transform: uppercase; color: #24401f; margin: 0;
@@ -103,21 +109,21 @@ body { margin: 0; font-family: var(--font-body); overflow: hidden; }
 /* three lines is the ceiling, so the Atlas's longest trail name can't push
    the door off the card */
 .ms-title span { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
-.ms-sub { font-size: 12px; font-style: italic; color: #6f6a58; margin-top: 4px; line-height: 1.35; }
-.ms-with { font-size: 11.5px; color: #6f6a58; margin-top: 2px; }
+.ms-sub { font-size: 13.5px; font-style: italic; color: #6f6a58; margin-top: 4px; line-height: 1.3; }
+.ms-with { font-size: 14px; color: #6f6a58; margin-top: 2px; }
 
 .ms-vitals { display: flex; margin: 0 0 11px; padding-bottom: 11px; border-bottom: 1px solid #d8ccae; }
-.ms-vital { flex: 1; text-align: center; padding: 0 6px; border-left: 1px solid #d8ccae; min-width: 0; }
+.ms-vital { flex: 1 1 auto; text-align: center; padding: 0 6px; border-left: 1px solid #d8ccae; min-width: 0; }
 .ms-vital:first-child { border-left: none; }
 .ms-vital .v { font-family: var(--font-display); font-weight: 700; font-size: 18px; line-height: 1.04; color: #24401f; white-space: nowrap; }
-.ms-vital .l { margin-top: 4px; font-family: var(--font-display); font-size: 7px; letter-spacing: 0.2em; text-transform: uppercase; color: #9a927c; }
+.ms-vital .l { margin-top: 4px; font-family: var(--font-display); font-size: 10px; letter-spacing: 0.08em; text-transform: uppercase; color: #9a927c; }
 /* the band is held at the trip's tallest (reserveCard), so its one line is centred */
 .ms-vital.wide { display: grid; align-content: center; }
-.ms-vital.wide .v { font-size: 11px; letter-spacing: 0.2em; }
+.ms-vital.wide .v { font-size: 12px; letter-spacing: 0.16em; }
 
 .ms-print {
     position: relative; background: linear-gradient(#fbf6e6, #f0e7cf);
-    border: 1px solid #cdbf9c; border-radius: 2px; padding: 6px 6px 15px;
+    border: 1px solid #cdbf9c; border-radius: 2px; padding: 6px 6px 18px;
     box-shadow: 0 2px 6px rgba(60, 45, 20, 0.28); margin-bottom: 13px;
 }
 .ms-frame { position: relative; aspect-ratio: 3 / 2; overflow: hidden; background: #e6dcc0; }
@@ -133,14 +139,14 @@ body { margin: 0; font-family: var(--font-body); overflow: hidden; }
 .ms-frame .fb .stamp-ink .d { stroke-width: 1.25px; }
 .ms-print .no, .ms-print .ct {
     position: absolute; bottom: 2px; font-family: var(--font-display);
-    font-size: 7px; letter-spacing: 0.2em; color: #9a927c;
+    font-size: 10px; letter-spacing: 0.15em; color: #9a927c;
 }
 .ms-print .no { left: 8px; }
 .ms-print .ct { right: 8px; }
 /* the slide "develops" on the light box until Cloudinary delivers — the
    same treatment as the map sheet's strip and the hike page's slides */
 .ms-print::after {
-    content: ''; position: absolute; inset: 6px 6px 15px; pointer-events: none;
+    content: ''; position: absolute; inset: 6px 6px 18px; pointer-events: none;
     background: linear-gradient(100deg, #e5dbbe 30%, #f5eeda 50%, #e5dbbe 70%);
     background-size: 280% 100%;
     animation: trip-develop 1.6s ease-in-out infinite;
@@ -158,8 +164,8 @@ body { margin: 0; font-family: var(--font-body); overflow: hidden; }
 .sheet-card .atlas-door.is-wide { padding: 10px 13px; gap: 10px; }
 .sheet-card .atlas-door.is-wide .ad-glyph { width: 19px; height: 19px; }
 .sheet-card .atlas-door.is-wide .ad-chev { width: 14px; height: 14px; }
-.sheet-card .ad-main { font-size: 9.5px; letter-spacing: 0.18em; }
-.sheet-card .ad-sub { font-size: 10.5px; }
+.sheet-card .ad-main { font-size: 11.5px; letter-spacing: 0.1em; }
+.sheet-card .ad-sub { font-size: 13px; }
 
 /* =====================================================================
    THE TRAVERSE
@@ -175,7 +181,7 @@ body { margin: 0; font-family: var(--font-body); overflow: hidden; }
 }
 .t-head { display: flex; justify-content: space-between; align-items: baseline; gap: 20px; padding: 9px 26px 0; }
 .t-title {
-    font-family: var(--font-display); font-size: 9px; letter-spacing: 0.28em;
+    font-family: var(--font-display); font-size: 11px; letter-spacing: 0.18em;
     text-transform: uppercase; color: #9a927c; white-space: nowrap;
 }
 /* the key lives WITH the marks it explains, which also keeps the map's
@@ -205,10 +211,10 @@ body { margin: 0; font-family: var(--font-body); overflow: hidden; }
    SVG's own black fill and painted the panel out. */
 .hit { fill: transparent; }
 .t-num { font-family: var(--font-display); font-weight: 700; font-size: 10px; }
-.t-day { font-family: var(--font-display); font-size: 8px; letter-spacing: 0.2em; fill: #9a927c; }
-.t-mi { font-family: var(--font-display); font-size: 8px; letter-spacing: 0.14em; fill: #9a927c; }
-.t-ax { font-family: var(--font-display); font-size: 8px; letter-spacing: 0.1em; fill: #9a927c; }
-.t-caveat { font-size: 11px; font-style: italic; fill: #9a927c; }
+.t-day { font-family: var(--font-display); font-size: 10px; letter-spacing: 0.14em; fill: #9a927c; }
+.t-mi { font-family: var(--font-display); font-size: 10px; letter-spacing: 0.08em; fill: #9a927c; }
+.t-ax { font-family: var(--font-display); font-size: 10px; letter-spacing: 0.06em; fill: #9a927c; }
+.t-caveat { font-size: 13.5px; font-style: italic; fill: #9a927c; }
 
 /* the trailhead marks: circles for hikes, dashed diamonds for viewpoints */
 .pin-wrap { transition: transform 0.2s ease; }
@@ -266,21 +272,22 @@ body { margin: 0; font-family: var(--font-body); overflow: hidden; }
 }
 .f-when { font-size: 15px; font-style: italic; opacity: 0.9; }
 .f-tot { display: flex; justify-content: center; flex-wrap: wrap; gap: 38px; margin-top: 26px; }
-.f-tot div { font-family: var(--font-display); font-size: 9px; letter-spacing: 0.22em; text-transform: uppercase; opacity: 0.78; }
+.f-tot div { font-family: var(--font-display); font-size: 11px; letter-spacing: 0.22em; text-transform: uppercase; opacity: 0.78; }
 .f-tot b { display: block; font-size: 26px; font-weight: 700; letter-spacing: 0.02em; margin-bottom: 3px; opacity: 1; }
 .f-go {
     position: absolute; left: 0; right: 0; bottom: 36px; text-align: center; color: #f6f1e2;
-    font-family: var(--font-display); font-size: 9px; letter-spacing: 0.28em; text-transform: uppercase;
+    font-family: var(--font-display); font-size: 11px; letter-spacing: 0.24em; text-transform: uppercase;
     opacity: 0.6; animation: trip-bob 2.4s ease-in-out infinite;
 }
 @keyframes trip-bob { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(5px); } }
 
-/* SHORT SCREENS (a 1280x800 or 1440x900 laptop). The card is ~490px tall and
-   the traverse owns the bottom 204px, so on an 800px window the two collided.
+/* SHORT SCREENS (a 1280x800 or 1440x900 laptop). The card is up to 545px tall
+   and the traverse owns the bottom 204px, so in a short window the two collide.
    Nothing is dropped — the sheet gives back the one piece of itself that can
-   spare it, the slide's height, and tightens its rules. Measured: 490 -> 428,
-   which clears the traverse at 800px with room to spare. */
-@media (max-height: 880px) {
+   spare it, the slide's height, and tightens its rules, to 492px. Every number
+   in these three blocks was measured over all 21 trips and every stop, and
+   leaves the door 14px clear: grow a word on the card and measure them again. */
+@media (max-height: 916px) {
     .sheet-mount { top: 96px; }
     .ms-frame { aspect-ratio: 16 / 9; }
     .ms-collar { padding: 10px 0 7px; margin-bottom: 8px; }
@@ -292,8 +299,8 @@ body { margin: 0; font-family: var(--font-body); overflow: hidden; }
    the only way out of the card, so the slide gives up its height, and then its
    place, before the traverse is allowed to cover it. Both must stay BELOW the
    block above, or its 16 / 9 wins. */
-@media (max-height: 820px) {
-    .ms-frame { aspect-ratio: auto; height: clamp(56px, calc(100vh - 660px), 156px); }
+@media (max-height: 847px) {
+    .ms-frame { aspect-ratio: auto; height: clamp(56px, calc(100vh - 657px), 190px); }
 }
 @media (max-height: 715px) { .ms-print { display: none; } }
 

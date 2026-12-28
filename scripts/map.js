@@ -901,7 +901,12 @@ function applyReveal() {
     }
     const d = new Date(Math.min(nowT, t1));
     const readout = document.getElementById('deck-readout');
-    if (!readout || !legs.length) return;
+    if (!readout) return;
+    if (!legs.length) {          // the filters left nothing: say so, never the last totals
+        readout.innerHTML = `<b>No outings match</b>
+            <span class="deck-stats">Loosen a filter to bring the ink back</span>`;
+        return;
+    }
     if (mode === 'expedition' && legIx >= 0 && chapters.length) {
         // Mid-expedition the readout names the chapter — and adds the TRIP name
         // only. The recreation area used to ride here too, but the plaque a few
@@ -2378,6 +2383,8 @@ function resetExpedition() {
     cancelRun();
     mode = 'free';
     playing = false;
+    tourPaused = false;           // the paused place belonged to the old itinerary
+    dismissResumeHint();
     setThreads(false);
     legIx = -1;
     setCinema(false);

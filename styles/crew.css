@@ -87,7 +87,7 @@ body {
 }
 /* the cover takes a share of the width rather than a fixed slab, so on a
    wide desk the photographs grow with the book instead of stranding it */
-.crew-roll .leaf.l   { width: clamp(300px, 20vw, 440px); }
+.crew-roll .leaf.l   { width: clamp(324px, 20vw, 440px); }
 /* the record's floor is higher than the cover's: its words are bigger, and on a
    laptop they take that room from the maps. A wide desk is past the floor. */
 .crew-record .leaf.l { width: clamp(396px, 23vw, 470px); }
@@ -123,7 +123,7 @@ body {
 }
 
 /* shared collar type */
-.bk-kick { font-family: var(--font-display); font-size: 8px; letter-spacing: 0.32em; text-transform: uppercase; color: var(--muted); }
+.bk-kick { font-family: var(--font-display); font-size: 10px; letter-spacing: 0.15em; text-transform: uppercase; color: var(--muted); }
 .bk-title {
     font-family: var(--font-display); font-weight: 700; font-size: clamp(30px, 2.1vw, 46px);
     letter-spacing: 0.055em; text-transform: uppercase; margin: 7px 0 0; line-height: 0.98;
@@ -131,29 +131,35 @@ body {
 /* flex: none, or a full leaf squeezes a line this thin to nothing: it was
    missing from fifteen of the twenty records */
 .bk-rule { flex: none; height: 1.5px; background: #2f5c40; margin: 11px 0 10px; }
-.bk-sub { font-size: 12.5px; font-style: italic; color: var(--bk-sub); line-height: 1.5; }
+.bk-sub { margin: 10px 0; font-size: 14px; font-style: italic; color: var(--bk-sub); line-height: 1.5; }
 
 /* =====================================================================
    THE MUSTER ROLL — left leaf, the cover
+
+   The roll keeps the record's word sizes (Danny, December 2026): nothing under
+   10px, and what is read rather than glanced at runs 13 to 15. The cover, the
+   date column and the last column are a little wider to pay for it, and the
+   timeline gives up that room on a laptop. The cover's gaps are tight on
+   purpose: loosen them and its last line needs scrolling to at 1440 x 800.
    ===================================================================== */
-.tally { margin: 16px 0 4px; }
+.tally { margin: 10px 0 4px; }
 .tally div { display: flex; align-items: baseline; gap: 9px; padding: 4px 0; border-bottom: 1px solid rgba(184, 165, 120, 0.4); }
 .tally b { font-family: var(--font-display); font-weight: 700; font-size: 21px; min-width: 40px; }
-.tally span { font-family: var(--font-display); font-size: 8px; letter-spacing: 0.2em; text-transform: uppercase; color: var(--muted); }
+.tally span { font-family: var(--font-display); font-size: 10px; letter-spacing: 0.14em; text-transform: uppercase; color: var(--muted); }
 
 /* flex: none is load-bearing. As a shrinkable column item the photographs were
    crushed to half their height (338px of content into 174px of box) while the
    grid inside kept its full size, and with overflow visible the bottom row
    painted 168px past the box, over "…and 16 outings walked alone." A box that
    always matches its content cannot spill; the leaf scrolls instead. */
-.tuck { margin-top: 16px; flex: none; display: flex; flex-direction: column; }
-.tuck .cap { font-family: var(--font-display); font-size: 7.5px; letter-spacing: 0.22em; text-transform: uppercase; color: var(--muted); margin-bottom: 10px; }
+.tuck { margin-top: 12px; flex: none; display: flex; flex-direction: column; }
+.tuck .cap { font-family: var(--font-display); font-size: 10px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); margin-bottom: 10px; }
 /* four across: eleven photographs land in three rows, and at three columns
    the last two fell off the bottom of the leaf. minmax(0, …) keeps the four
    equal: a plain 1fr lets one long name widen its own column. */
 .strip { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px 9px; }
 .snap {
-    position: relative; padding: 4px 4px 12px; background: var(--card); border: 1px solid #ddd0ae;
+    position: relative; padding: 4px 4px 8px; background: var(--card); border: 1px solid #ddd0ae;
     box-shadow: 0 3px 8px rgba(60, 45, 20, 0.26); cursor: pointer; text-decoration: none; color: inherit;
     transform: rotate(var(--rot, 0deg)); transition: transform 0.16s ease, box-shadow 0.16s ease;
 }
@@ -167,25 +173,25 @@ body {
 }
 /* display and height undo the register's own .who below, which is a tall flex
    row: under a photograph it left a deep blank and never shortened a long name */
-.snap .who { display: block; height: auto; font-size: 10px; text-align: center; color: var(--bk-sub); margin-top: 3px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.snap .who { display: block; height: auto; font-size: 11px; text-align: center; color: var(--bk-sub); margin-top: 3px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
 /* the key follows the photographs rather than being pinned to the foot: on a
    tall window a pinned key opened a hole through the middle of the cover.
    Empty paper at the BOTTOM of a page is a margin; in the middle, a mistake. */
-.foot-l { margin-top: clamp(16px, 3vh, 40px); padding-top: 14px; }
-.bk-key { display: flex; flex-wrap: wrap; gap: 6px 12px; font-size: 10.5px; color: var(--muted); }
+.foot-l { margin-top: clamp(16px, 3vh, 40px); padding-top: 6px; }
+.bk-key { display: flex; flex-wrap: wrap; gap: 6px 12px; font-size: 12.5px; color: var(--muted); }
 .bk-key i { display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin-right: 5px; vertical-align: -1px; }
-.closing { margin-top: 12px; padding-top: 11px; border-top: 1px solid rgba(184, 165, 120, 0.5);
-    font-size: 12.5px; font-style: italic; color: var(--muted); }
+.closing { margin-top: 9px; padding-top: 9px; border-top: 1px solid rgba(184, 165, 120, 0.5);
+    font-size: 13.5px; font-style: italic; color: var(--muted); }
 
 /* =====================================================================
    THE MUSTER ROLL — right leaf, the roll
    ===================================================================== */
 .r-head { flex: none; display: flex; justify-content: space-between; align-items: baseline; gap: 20px; padding-bottom: 7px; }
-.r-head .t { font-family: var(--font-display); font-size: 8px; letter-spacing: 0.28em; text-transform: uppercase; color: var(--muted); }
-.order { display: flex; align-items: center; gap: 8px; font-family: var(--font-display); font-size: 7.5px; letter-spacing: 0.2em; text-transform: uppercase; color: var(--muted); }
+.r-head .t { font-family: var(--font-display); font-size: 10.5px; letter-spacing: 0.18em; text-transform: uppercase; color: var(--muted); }
+.order { display: flex; align-items: center; gap: 8px; font-family: var(--font-display); font-size: 10.5px; letter-spacing: 0.12em; text-transform: uppercase; color: var(--muted); }
 .order button {
-    font-family: var(--font-display); font-size: 7.5px; letter-spacing: 0.2em; text-transform: uppercase;
+    font-family: var(--font-display); font-size: 10.5px; letter-spacing: 0.12em; text-transform: uppercase;
     background: none; border: none; border-bottom: 1.5px solid transparent; padding: 2px 1px;
     cursor: pointer; color: var(--muted);
 }
@@ -201,9 +207,9 @@ body {
     grid-template-columns:
         22px
         clamp(150px, 10vw, 230px)
-        clamp(96px, 6.5vw, 132px)
+        clamp(112px, 7vw, 138px)
         1fr
-        clamp(118px, 8vw, 168px);
+        clamp(132px, 8.4vw, 172px);
     align-items: stretch; column-gap: 12px;
     border-bottom: 1px solid var(--ruled);
 }
@@ -215,19 +221,19 @@ body {
 .lane.head::before { content: ''; position: absolute; inset: 0; background: #f6f0df; z-index: -1; }
 .lane.head > * { align-self: end; padding-bottom: 5px; }
 .lane.head .track { position: relative; height: 36px; padding-bottom: 0; }
-.hd { font-family: var(--font-display); font-size: 7.5px; letter-spacing: 0.22em; text-transform: uppercase; color: var(--muted); }
+.hd { font-family: var(--font-display); font-size: 10px; letter-spacing: 0.08em; white-space: nowrap; text-transform: uppercase; color: var(--muted); }
 .hd.r { text-align: right; }
 .yr { position: absolute; bottom: 5px; transform: translateX(-50%); font-family: var(--font-display);
     font-weight: 700; font-size: 11.5px; letter-spacing: 0.15em; color: #6b5a2a; }
-.yrn { position: absolute; top: 2px; transform: translateX(-50%); font-size: 9px; color: var(--muted); white-space: nowrap; }
+.yrn { position: absolute; top: 2px; transform: translateX(-50%); font-size: 11px; color: var(--muted); white-space: nowrap; }
 
-.no { font-family: var(--font-display); font-size: 10.5px; color: var(--muted); text-align: right; align-self: center; letter-spacing: 0.06em; }
+.no { font-family: var(--font-display); font-size: 11px; color: var(--muted); text-align: right; align-self: center; letter-spacing: 0.06em; }
 
 .who { display: flex; align-items: center; gap: 8px; min-width: 0; height: var(--row); }
 .face { flex: none; width: 21px; height: 21px; border-radius: 50%; object-fit: cover;
     border: 1px solid #c2a25c; box-shadow: 0 1px 3px rgba(60, 45, 20, 0.3); background: #ded0a6; }
 .face.blank { display: flex; align-items: center; justify-content: center;
-    font-family: var(--font-display); font-weight: 700; font-size: 8px; color: #4a3a1c;
+    font-family: var(--font-display); font-weight: 700; font-size: 10px; color: #4a3a1c;
     background: radial-gradient(circle at 37% 30%, #ecdcb2 0%, #d8c496 70%); }
 /* the signature: a name in a book leans. The core crew sign it heavier. */
 .sig { font-size: clamp(16px, 1.05vw, 22px); font-style: italic; color: #2f4a63;
@@ -235,7 +241,7 @@ body {
 .lane.core .sig { font-weight: 700; }
 
 /* the date column, with the ledger's brace and ditto for repeated values */
-.when { position: relative; align-self: center; font-size: 11px; color: var(--bk-sub); white-space: nowrap; }
+.when { position: relative; align-self: center; font-size: 12.5px; color: var(--bk-sub); white-space: nowrap; }
 .when.grp::before { content: ''; position: absolute; left: -9px; top: -17px; bottom: -17px; width: 1px; background: var(--margin); opacity: 0.5; }
 .when.grp.first::before { top: 8px; }
 .when.grp.last::before { bottom: 8px; }
@@ -256,7 +262,7 @@ body {
 
 .lane-stats { position: relative; display: flex; align-items: center; justify-content: flex-end; gap: 11px; height: var(--row); }
 .lane-stats .n { font-family: var(--font-display); font-weight: 700; font-size: 15px; }
-.lane-stats .m { font-size: 11px; color: var(--bk-sub); white-space: nowrap; min-width: 76px; text-align: right; }
+.lane-stats .m { font-size: 12.5px; color: var(--bk-sub); white-space: nowrap; min-width: 76px; text-align: right; }
 
 /* the horizon lane and the counter-lane: the book's first and last lines */
 .lane.atlas { border-bottom: 1.5px solid var(--rule); }
@@ -294,13 +300,13 @@ body {
    the data removes the overlay entirely, so there is nothing left to composite
    and both browsers agree.
 
-   The stats column is the tightest on the page (it clamps to 118px), so nothing
+   The stats column is the tightest on the page (it clamps to 132px), so nothing
    can be ADDED to it — only swapped in. While a cross-read is live the ground
    figure steps aside and the count takes its place: the count is the answer you
    asked for, and the mileage is not what you are reading. */
 .kn {
     position: absolute; right: 0; top: 50%; transform: translateY(-50%);
-    font-family: var(--font-display); font-weight: 700; font-size: 11px; letter-spacing: 0.08em;
+    font-family: var(--font-display); font-weight: 700; font-size: 11.5px; letter-spacing: 0.06em;
     color: #2f5c40; opacity: 0; transition: opacity 0.15s ease; pointer-events: none;
     white-space: nowrap;
 }
@@ -413,8 +419,8 @@ body {
 
 /* the register's own marginalia, when it is read out of signature order */
 .ooo {
-    font-size: 11px; font-style: italic; color: var(--bk-sub);
-    padding: 7px 2px 8px; border-bottom: 1px solid var(--rule);
+    font-size: 13.5px; font-style: italic; color: var(--bk-sub);
+    padding: 5px 2px 6px; border-bottom: 1px solid var(--rule);
 }
 
 /* a viewpoint is named, never measured at zero */
@@ -443,18 +449,18 @@ body {
     .drawer, .turn { transition: none; }
 }
 .dwr-note {
-    font-size: 12.5px; color: var(--bk-sub); font-style: italic;
+    font-size: 14px; color: var(--bk-sub); font-style: italic;
     padding: 9px 0 8px; border-bottom: 1px dashed var(--rule); margin-bottom: 6px;
 }
 .dwr-note b { font-style: normal; font-weight: 700; color: var(--bk-ink); }
 .dwr { padding: 0 0 10px; column-count: 2; column-gap: 26px; }
-.dwr a { display: flex; gap: 9px; align-items: baseline; text-decoration: none; color: var(--bk-sub); font-size: 12px; padding: 2.5px 0; break-inside: avoid; }
+.dwr a { display: flex; gap: 9px; align-items: baseline; text-decoration: none; color: var(--bk-sub); font-size: 13.5px; padding: 1.5px 0; break-inside: avoid; }
 .dwr a:hover { color: var(--bk-ink); }
 .dwr .dt { width: 6px; height: 6px; border-radius: 50%; flex: none; align-self: center; }
-.dwr .d { font-size: 11.5px; color: var(--muted); min-width: 76px; }
+.dwr .d { font-size: 12.5px; color: var(--muted); min-width: 80px; }
 .dwr .t { flex: 1; }
-.dwr-trips { padding: 0 0 12px; font-size: 12px; color: var(--bk-sub); }
-.dwr-trips b { font-family: var(--font-display); font-size: 7.5px; letter-spacing: 0.2em; text-transform: uppercase; color: var(--muted); margin-right: 8px; }
+.dwr-trips { padding: 0 0 12px; font-size: 14px; color: var(--bk-sub); }
+.dwr-trips b { font-family: var(--font-display); font-size: 10px; letter-spacing: 0.15em; text-transform: uppercase; color: var(--muted); margin-right: 8px; }
 .dwr-trips a { color: #2f5c40; text-decoration: none; font-weight: 700; }
 .dwr-trips a:hover { text-decoration: underline; }
 .dwr-door { padding-bottom: 14px; max-width: 340px; }
@@ -689,8 +695,8 @@ body {
 .rec-back .atlas-door.is-wide .ad-glyph { width: 19px; height: 19px; }
 .dwr-door .atlas-door.is-wide .ad-chev,
 .rec-back .atlas-door.is-wide .ad-chev { width: 14px; height: 14px; }
-.dwr-door .ad-main { font-size: 9.5px; letter-spacing: 0.18em; }
-.dwr-door .ad-sub  { font-size: 10.5px; }
+.dwr-door .ad-main { font-size: 11.5px; letter-spacing: 0.16em; }
+.dwr-door .ad-sub  { font-size: 13px; }
 .rec-back .ad-main { font-size: 11.5px; letter-spacing: 0.16em; }
 .rec-back .ad-sub  { font-size: 13px; }
 

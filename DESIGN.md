@@ -282,10 +282,10 @@ chose the largest: many labels were 7 or 8px, and more than half its words were 
 move over one at a time, each on his approval, so until its turn a page keeps its old sizes and
 the 7 to 9.5px steps stay in the ramp for it. Never set anything new under 10px.
 
-Moved so far: **the crew record** (`crew-member.html`), **the trip page** (`trip.html`) and **the home
-page** (`index.html`). Lettering inside a scaled drawing (the Cadence wheel, the index diagram) multiplies
-by `--drawn`, which its script measures, so 10px there is 10px on screen. Still to come, in order: the
-crew roll, hike, map. What the record uses, for the next page to match:
+Moved so far: **the crew record** (`crew-member.html`), **the trip page** (`trip.html`), **the home
+page** (`index.html`) and **the crew roll** (`crew.html`). Lettering inside a scaled drawing (the Cadence wheel, the index diagram) multiplies
+by `--drawn`, which its script measures, so 10px there is 10px on screen. Still to come, in order: hike,
+map. What the record uses, for the next page to match:
 
 | Voice | Size |
 |---|---|

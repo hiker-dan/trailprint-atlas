@@ -88,7 +88,9 @@ body {
 /* the cover takes a share of the width rather than a fixed slab, so on a
    wide desk the photographs grow with the book instead of stranding it */
 .crew-roll .leaf.l   { width: clamp(300px, 20vw, 440px); }
-.crew-record .leaf.l { width: clamp(320px, 23vw, 470px); }
+/* the record's floor is higher than the cover's: its words are bigger, and on a
+   laptop they take that room from the maps. A wide desk is past the floor. */
+.crew-record .leaf.l { width: clamp(396px, 23vw, 470px); }
 
 /* the gutter: where the leaves meet, the paper curves into shadow and the
    sewing shows. The one place the book looks like an object, not a page. */
@@ -459,9 +461,15 @@ body {
 
 /* =====================================================================
    THE SERVICE RECORD — left leaf, the record
+
+   ITS WORD SIZES (Danny, December 2026): nothing on the record is set under
+   10px, and what is read rather than glanced at runs 13 to 15. It used to go
+   down to 7.5, with 62% of a full record under 11. The ledger's rows are
+   closer together to pay for it: loosen them and, on a laptop, the timeline
+   slides under the door. The sizes are DESIGN.md's Ten Pixel Floor.
    ===================================================================== */
 .rk { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; }
-.rk span { font-family: var(--font-display); font-size: 8px; letter-spacing: 0.3em; text-transform: uppercase; color: var(--muted); }
+.rk span { font-family: var(--font-display); font-size: 10px; letter-spacing: 0.15em; text-transform: uppercase; color: var(--muted); }
 .rec-name {
     font-family: var(--font-display); font-weight: 700; font-size: clamp(30px, 2.2vw, 46px);
     letter-spacing: 0.05em; text-transform: uppercase; margin: 6px 0 0; line-height: 0.98;
@@ -480,32 +488,32 @@ body {
     font-family: var(--font-display); font-weight: 700; font-size: 44px; color: #4a3a1c; letter-spacing: 0.06em;
 }
 .plate-photo .cap { position: absolute; left: 9px; right: 9px; bottom: 4px; display: flex; justify-content: space-between;
-    font-family: var(--font-display); font-size: 8px; letter-spacing: 0.2em; color: var(--muted); }
+    font-family: var(--font-display); font-size: 10px; letter-spacing: 0.15em; color: var(--muted); }
 
 /* the service block: a ledger, not a stat row */
-.svc { margin: 15px 0 0; }
-.svc div { display: grid; grid-template-columns: 86px 1fr; gap: 12px; align-items: baseline;
-    padding: 6px 0; border-bottom: 1px solid rgba(184, 165, 120, 0.4); }
-.svc .k { font-family: var(--font-display); font-size: 7.5px; letter-spacing: 0.2em; text-transform: uppercase; color: var(--muted); }
-.svc .v { font-size: 13px; color: var(--bk-ink); line-height: 1.35; }
-.svc .v em { font-style: italic; color: var(--bk-sub); font-size: 11.5px; }
-.svc .v b { font-family: var(--font-display); font-weight: 700; font-size: 17px; letter-spacing: 0.02em; }
+.svc { margin: 9px 0 0; }
+.svc div { display: grid; grid-template-columns: 92px 1fr; gap: 12px; align-items: baseline;
+    padding: 4px 0; border-bottom: 1px solid rgba(184, 165, 120, 0.4); }
+.svc .k { font-family: var(--font-display); font-size: 10px; letter-spacing: 0.15em; text-transform: uppercase; color: var(--muted); }
+.svc .v { font-size: 15px; color: var(--bk-ink); line-height: 1.28; }
+.svc .v em { font-style: italic; color: var(--bk-sub); font-size: 13.5px; }
+.svc .v b { font-family: var(--font-display); font-weight: 700; font-size: 19px; letter-spacing: 0.02em; }
 /* Remarks: the service record's own word for what a measurement column
    cannot hold. Set exactly as Signed in and Ground are. */
-.svc .remarks { line-height: 1.5; }
-.svc .remarks b { font-family: var(--font-display); font-size: 12px; letter-spacing: 0.06em; text-transform: uppercase; }
+.svc .remarks { line-height: 1.28; }
+.svc .remarks b { font-family: var(--font-display); font-size: 14px; letter-spacing: 0.06em; text-transform: uppercase; }
 /* the share of the Atlas, printed where the count already was: "Outings 32"
    was on the leaf all along, it just never said 32 of what */
-.svc .of { font-style: italic; color: var(--bk-sub); font-size: 11.5px; }
+.svc .of { font-style: italic; color: var(--bk-sub); font-size: 13.5px; }
 
 /* THE LANE, enlarged — the same track the roll draws, given room to become
    the INDEX to the plates on the facing leaf */
 /* its own stacking context: a lit mark lifts to z-index 3 and used to sail
    OVER the sticky door on the way past */
-.lane-block { margin-top: 18px; position: relative; z-index: 0; }
+.lane-block { margin-top: 13px; position: relative; z-index: 0; }
 .lane-hd { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 6px; }
-.lane-hd .t { font-family: var(--font-display); font-size: 7.5px; letter-spacing: 0.22em; text-transform: uppercase; color: var(--muted); }
-.lane-hd .c { font-size: 11px; color: var(--muted); font-style: italic; }
+.lane-hd .t { font-family: var(--font-display); font-size: 10px; letter-spacing: 0.15em; text-transform: uppercase; color: var(--muted); }
+.lane-hd .c { font-size: 13.5px; color: var(--muted); font-style: italic; }
 /* Each COURSE is measured from its BASELINE up, because marks that collide
    have to stack: two outings a day apart draw on top of each other at this
    width, and a mark buried under its neighbour cannot be pointed at — which
@@ -540,7 +548,7 @@ body {
 .big-lane .rm { position: absolute; bottom: 16px; width: 3px; height: 3px;
     margin: 0 0 -1.5px -1.5px; border-radius: 50%; background: rgba(120, 100, 62, 0.46); }
 .big-lane .yr { position: absolute; bottom: 0; transform: translateX(-50%); font-family: var(--font-display);
-    font-weight: 700; font-size: 9.5px; letter-spacing: 0.14em; color: #6b5a2a; }
+    font-weight: 700; font-size: 11.5px; letter-spacing: 0.14em; color: #6b5a2a; }
 .big-lane .span { top: auto; bottom: 26px; margin-top: 0; }
 .big-lane .tick {
     top: auto; bottom: calc(26px + var(--r, 0) * 12px);
@@ -575,17 +583,17 @@ body {
 .big-lane .tick .fn {
     position: absolute; inset: 0;
     display: flex; align-items: center; justify-content: center;
-    font-family: var(--font-display); font-size: 9px; font-weight: 700;
+    font-family: var(--font-display); font-size: 10px; font-weight: 700;
     color: #fffdf6; letter-spacing: 0.02em; line-height: 1;
     text-shadow: 0 1px 1.5px rgba(40, 28, 8, 0.5);
     pointer-events: none;
 }
 /* the readout: what the pointer is on. No floating tooltip — the Atlas rule. */
 .readout { margin-top: 8px; min-height: 34px; padding-top: 8px; border-top: 1px dashed var(--rule); }
-.readout .t { font-family: var(--font-display); font-weight: 700; font-size: 12.5px; letter-spacing: 0.04em;
+.readout .t { font-family: var(--font-display); font-weight: 700; font-size: 14.5px; letter-spacing: 0.04em;
     text-transform: uppercase; line-height: 1.2; }
-.readout .d { font-size: 11.5px; font-style: italic; color: var(--bk-sub); margin-top: 2px; }
-.readout.rest .t { font-family: var(--font-body); font-weight: 400; font-size: 12px; font-style: italic;
+.readout .d { font-size: 13.5px; font-style: italic; color: var(--bk-sub); margin-top: 2px; }
+.readout.rest .t { font-family: var(--font-body); font-weight: 400; font-size: 13.5px; font-style: italic;
     text-transform: none; letter-spacing: 0; color: var(--muted); line-height: 1.4; }
 
 /* =====================================================================
@@ -614,8 +622,8 @@ body {
 }
 .readout .t.tlink:hover { color: #2f5c40; border-bottom-color: #2f5c40; }
 /* the small engraved label over a list — the same voice as .lane-hd .t */
-.tx-hd { margin: 9px 0 3px; font-family: var(--font-display); font-size: 7.5px;
-    letter-spacing: 0.22em; text-transform: uppercase; color: var(--muted); }
+.tx-hd { margin: 9px 0 3px; font-family: var(--font-display); font-size: 10px;
+    letter-spacing: 0.15em; text-transform: uppercase; color: var(--muted); }
 /* THE LIST: year ink, name, and the one figure that tells the rows apart, in
    fixed columns so the figures line up in a column of their own. That column
    is the whole difference between a register and a paragraph of links. */
@@ -632,9 +640,9 @@ body {
     border: 1px solid rgba(255, 253, 246, 0.85); box-shadow: 0 1px 2px rgba(60, 45, 20, 0.3); }
 /* a long trail name takes the room it has and stops: the row is an index
    entry, and an index entry that wraps stops being scannable */
-.pnm { font-size: 12px; line-height: 1.35; min-width: 0;
+.pnm { font-size: 14px; line-height: 1.35; min-width: 0;
     overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.pdt { font-family: var(--font-display); font-size: 9px; letter-spacing: 0.08em;
+.pdt { font-family: var(--font-display); font-size: 11px; letter-spacing: 0.04em;
     color: var(--bk-sub); white-space: nowrap; }
 /* a row answers to the ink both ways: hover a row and it lights the plates,
    hover a trail on the plates and its row lights back */
@@ -681,16 +689,18 @@ body {
 .rec-back .atlas-door.is-wide .ad-glyph { width: 19px; height: 19px; }
 .dwr-door .atlas-door.is-wide .ad-chev,
 .rec-back .atlas-door.is-wide .ad-chev { width: 14px; height: 14px; }
-.dwr-door .ad-main, .rec-back .ad-main { font-size: 9.5px; letter-spacing: 0.18em; }
-.dwr-door .ad-sub,  .rec-back .ad-sub  { font-size: 10.5px; }
+.dwr-door .ad-main { font-size: 9.5px; letter-spacing: 0.18em; }
+.dwr-door .ad-sub  { font-size: 10.5px; }
+.rec-back .ad-main { font-size: 11.5px; letter-spacing: 0.16em; }
+.rec-back .ad-sub  { font-size: 13px; }
 
 /* =====================================================================
    THE SERVICE RECORD — right leaf, the plates
    ===================================================================== */
 .rec-head { flex: none; display: flex; justify-content: space-between; align-items: baseline; gap: 16px;
     padding-bottom: 10px; border-bottom: 1.5px solid #2f5c40; margin-bottom: 14px; }
-.rec-head .t { font-family: var(--font-display); font-size: 8px; letter-spacing: 0.28em; text-transform: uppercase; color: var(--muted); }
-.rec-head .n { font-size: 11.5px; font-style: italic; color: var(--bk-sub); white-space: nowrap; }
+.rec-head .t { font-family: var(--font-display); font-size: 10px; letter-spacing: 0.15em; text-transform: uppercase; color: var(--muted); }
+.rec-head .n { font-size: 13.5px; font-style: italic; color: var(--bk-sub); white-space: nowrap; }
 
 .sheets { flex: 1; min-height: 0; overflow-y: auto; padding-right: 4px; }
 /* A plate must be big enough to read a trail on: the Angeles plate carries a
@@ -727,10 +737,10 @@ body {
     box-shadow: 0 0 0 1.5px rgba(122, 106, 60, 0.5), 0 6px 18px rgba(60, 45, 20, 0.28); }
 .plate.answering .p-name, .plate.answering .p-no { color: var(--bk-ink); }
 .p-collar { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; padding: 5px 6px 7px; }
-.p-no { font-family: var(--font-display); font-size: 7.5px; letter-spacing: 0.24em; text-transform: uppercase; color: var(--muted); }
-.p-name { font-family: var(--font-display); font-weight: 700; font-size: 12.5px; letter-spacing: 0.05em;
+.p-no { font-family: var(--font-display); font-size: 10px; letter-spacing: 0.15em; text-transform: uppercase; color: var(--muted); }
+.p-name { font-family: var(--font-display); font-weight: 700; font-size: 14.5px; letter-spacing: 0.05em;
     text-transform: uppercase; color: var(--bk-ink); line-height: 1.15; }
-.p-cnt { font-size: 10.5px; color: var(--muted); white-space: nowrap; }
+.p-cnt { font-size: 13px; color: var(--muted); white-space: nowrap; }
 .p-map { position: relative; height: clamp(260px, 30vh, 460px); border: 1px solid #b9a578; background: #e6dcc0; }
 .p-map .leaflet-container { background: #e6dcc0; font-family: var(--font-body); }
 
@@ -741,7 +751,7 @@ body {
 .hillshade-multiply { mix-blend-mode: multiply; }
 .atlas-labels { z-index: 240 !important; filter: sepia(0.45) saturate(0.6) contrast(0.92); }
 .crew-record .leaflet-control-attribution {
-    background: rgba(255, 253, 246, 0.75) !important; font-size: 9px !important;
+    background: rgba(255, 253, 246, 0.75) !important; font-size: 10px !important;
 }
 
 /* the loose sheet: one-offs as line art, the shape of the walk itself */
@@ -752,9 +762,9 @@ body {
 .prints { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 12px; padding: 12px 8px; }
 .print { text-align: center; text-decoration: none; color: inherit; }
 .print svg { display: block; margin: 0 auto 6px; }
-.print .t { font-family: var(--font-display); font-size: 10px; letter-spacing: 0.04em; text-transform: uppercase;
+.print .t { font-family: var(--font-display); font-size: 12px; letter-spacing: 0.04em; text-transform: uppercase;
     color: var(--bk-ink); line-height: 1.2; }
-.print .p { font-size: 10px; color: var(--muted); margin-top: 2px; }
+.print .p { font-size: 12px; color: var(--muted); margin-top: 2px; }
 .print.lit .t, .print:hover .t { color: #2f5c40; }
 
 /* the friendly dead end, when a name isn't in the book */

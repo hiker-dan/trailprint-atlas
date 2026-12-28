@@ -28,7 +28,7 @@ typography:
   # THE ENUMERATED RAMP. Two bands, both stepping by half a pixel, because at
   # engraved sizes half a pixel is a visible difference in weight. Measured
   # across styles/*.css: 242 of 312 literal font-size terms fall in here.
-  # Above 14px the display face is set per surface and is deliberately NOT
+  # Above 15px the display face is set per surface and is deliberately NOT
   # enumerated — see "The Display Band" in the Typography section.
   scale:
     engraved-1: "7px"
@@ -46,6 +46,8 @@ typography:
     reading-5: "13px"
     reading-6: "13.5px"
     reading-7: "14px"
+    reading-8: "14.5px"
+    reading-9: "15px"
   display:
     fontFamily: "'National Park', 'Trebuchet MS', sans-serif"
     fontSize: "clamp(1.1rem, 2.4vw, 3rem)"
@@ -270,11 +272,33 @@ or tracking.
   vitals, the door's destination line. Measured: 112 of the 127 rule blocks in this band
   are ALL CAPS, widely tracked, or both. This is where the 18px Floor's second clause
   lives.
-- **The reading band, 11 → 14px.** The Body and Note voices together — prose, list rows,
+- **The reading band, 11 → 15px.** The Body and Note voices together — prose, list rows,
   field text, and the italic sub-line under almost every heading. Alegreya Sans only;
   National Park never sets type in this band.
 
-**The Display Band is deliberately not enumerated.** Above 14px the display face is sized
+**The Ten Pixel Floor** (Danny, December 2026). He compared three sizes of the crew record and
+chose the largest: many labels were 7 or 8px, and more than half its words were under 11.
+**No word is set under 10px, and what is read rather than glanced at is about 14px.** The pages
+move over one at a time, each on his approval, so until its turn a page keeps its old sizes and
+the 7 to 9.5px steps stay in the ramp for it. Never set anything new under 10px.
+
+Moved so far: **the crew record** (`crew-member.html`). Still to come, in order: trip, home, the
+crew roll, hike, map. What the record uses, for the next page to match:
+
+| Voice | Size |
+|---|---|
+| Tracked caps label, and the number inside a timeline mark | 10px, `0.15em` |
+| Date in a list; year on the timeline; the door's caps line | 11 to 11.5px |
+| Loose-sheet caption; plate count; the door's second line | 12 to 13px |
+| Italic note | 13.5px |
+| List row | 14px |
+| Name in caps (a plate, an opened trip) | 14.5px |
+| Main text | 15px |
+
+Bigger caps take **less** tracking, `0.15em` where 7.5px needed `0.2em` or more, or they run out
+of line. The colour does not change: Engraved Grey-Tan stays, by his decision.
+
+**The Display Band is deliberately not enumerated.** Above 15px the display face is sized
 per surface — 27 distinct sizes above 15px, most used once — and that is *not* a system.
 It is a known and unresolved debt, left visible on purpose: the detector will keep flagging
 every display size until the band is consolidated into a real ramp, and those flags are

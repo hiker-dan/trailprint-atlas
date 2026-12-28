@@ -55,6 +55,28 @@
         AtlasKeyMap.light(hs.map(h => h.trail_id), label, place);
     };
 
+    // "1 outing", "2 outings"
+    const plural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
+
+    /* A CARD KEEPS THE HEIGHT OF ITS TALLEST ANSWER, so pointing at a chart never
+       moves the plate below it. Every text the card can carry is measured at the
+       current width, and the tallest becomes its minimum. The text on show is put
+       back afterwards. Measured again once the page's own lettering has arrived,
+       because the stand-in font wraps differently. */
+    const reserve = (el, texts) => {
+        if (!el) return;
+        const measure = () => {
+            const showing = el.innerHTML;
+            let tallest = 0;
+            el.style.minHeight = '0';
+            texts.forEach(html => { el.innerHTML = html; tallest = Math.max(tallest, el.getBoundingClientRect().height); });
+            el.style.minHeight = Math.ceil(tallest) + 'px';
+            el.innerHTML = showing;
+        };
+        measure();
+        if (document.fonts && document.fonts.status !== 'loaded') document.fonts.ready.then(measure);
+    };
+
     /* Each panel waits only for its OWN files. They used to wait for all five
        together, so one silent file emptied three plates down to their headings.
        hikes.json is the only one a panel cannot do without; the rest have a
@@ -497,20 +519,16 @@
                the eye lands on rather than a third of four equal numbers. */
             const stat = (v, l, cls) => `<div class="asc-stat${cls ? ' ' + cls : ''}">
                 <div class="asc-stat-v">${v}</div><div class="asc-stat-l">${l}</div></div>`;
-            const setCard = o => {
-                if (!card) return;
+            const cardText = o => {
                 if (!o) {
-                    card.style.setProperty('--accent', '#b9a97f');
-                    card.innerHTML = `<div class="asc-card-lead"><div class="asc-card-name">The whole range</div>
+                    return `<div class="asc-card-lead"><div class="asc-card-name">The whole range</div>
                         <div class="asc-card-meta">${n} summit climbs at true scale, sea level to ${top.summit_elevation.toLocaleString()} ft. The bright crestline is ground I actually walked; the soft flanks are the mountain beneath it.</div></div>
                         <div class="asc-card-hint">Hover a ridge to raise it from the haze · click to stand on it again</div>`;
-                    return;
                 }
                 const h = o.h, times = climbs[h.trail_name] || 1;
-                card.style.setProperty('--accent', yearColor(hikeYear(h)));
                 // The True Ascents are about mountains, so the card leads with
                 // the peak; the trail that reached it is one click away.
-                card.innerHTML = `<div class="asc-card-lead"><div class="asc-card-name">${climbName(h)}</div>
+                return `<div class="asc-card-lead"><div class="asc-card-name">${climbName(h)}</div>
                     <div class="asc-card-meta">${h.location} · ${formatHikeDate(h.date_completed)}${times > 1 ? ` · climbed ${times}×` : ''}</div></div>
                     <div class="asc-card-stats">
                         ${stat(o.prof[0].toLocaleString() + ' ft', 'trailhead')}
@@ -519,7 +537,13 @@
                         ${stat((h.miles || 0).toFixed(1) + ' mi', 'distance')}
                     </div>`;
             };
+            const setCard = o => {
+                if (!card) return;
+                card.style.setProperty('--accent', o ? yearColor(hikeYear(o.h)) : '#b9a97f');
+                card.innerHTML = cardText(o);
+            };
             setCard(null);
+            reserve(card, [null, ...list].map(cardText));
 
             // Hit layer last, in paint order — the frontmost ridge wins the hover
             ridgeGroups.forEach(ridge => {
@@ -1346,6 +1370,7 @@
             // and the earliest and latest eras must not read as neighbours
             const A0 = -Math.PI / 2 + 0.20, SWEEP = Math.PI * 2 - 0.40;
             const rOf = p => (W < 700 ? 10 : 13) + (W < 700 ? 11 : 15) * Math.sqrt(p.count / maxCount);
+            const R = W < 700 ? 20 : 26;   // my own mark, the triangle at the centre
 
             nodes = byEra.map((p, i) => {
                 const ang = A0 + (i / Math.max(1, byEra.length - 1)) * SWEEP;
@@ -1370,15 +1395,22 @@
                             b.x += ux * push; b.y += uy * push;
                         }
                     }
+                // the centre is a mark too, and it never moves: a crowd may not
+                // push anyone onto it
+                nodes.forEach(n => {
+                    const dx = n.x - cx, dy = n.y - cy, d = Math.hypot(dx, dy) || 0.01;
+                    const need = n.r + R + 12;
+                    if (d < need) { n.x = cx + dx / d * need; n.y = cy + dy / d * need; }
+                });
                 nodes.forEach(n => {
                     n.x = Math.max(n.r + 26, Math.min(W - n.r - 26, n.x));
                     n.y = Math.max(n.r + 18, Math.min(H - n.r - 22, n.y));
                 });
             }
-            draw(cx, cy, W, H, rxOut, ryOut, inner);
+            draw(cx, cy, W, H, rxOut, ryOut, inner, R);
         }
 
-        function draw(cx, cy, W, H, rxOut, ryOut, inner) {
+        function draw(cx, cy, W, H, rxOut, ryOut, inner, R) {
             svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
             svg.setAttribute('width', W);
             svg.setAttribute('height', H);
@@ -1462,7 +1494,6 @@
             svg.appendChild(sb);
 
             // the primary station: the surveyor's own mark, a triangle
-            const R = W < 700 ? 20 : 26;
             const me = document.createElement('div');
             me.className = 'stn primary';
             me.style.cssText = `left:${cx - R}px; top:${cy - R}px; width:${R * 2}px; height:${R * 2}px`;
@@ -1479,11 +1510,14 @@
                 // a three-letter mark has to set smaller to stay inside its disk
                 d.innerHTML = `<b style="font-size:${(n.r * (mark.length > 2 ? 0.46 : 0.62)).toFixed(0)}px">${mark}</b>`;
                 d.dataset.name = n.p.name;
+                // the mark is two or three letters; read aloud, it needs the name
+                d.setAttribute('aria-label', `${n.p.name}, ${plural(n.p.count, 'outing')} together`);
                 plot.appendChild(d);
                 d.addEventListener('mouseenter', () => focus(n.p.name));
                 d.addEventListener('focus', () => focus(n.p.name));
             });
             rest();
+            reserve(readout, [restText(), ...roster.map(cardText)]);
         }
 
         function focus(name) {
@@ -1500,10 +1534,11 @@
                 d.classList.toggle('lit', d.dataset.name === name);
                 d.classList.toggle('near', near.has(d.dataset.name));
             });
-            card(byKey.get(name));
-            // and the leaf frames the ground the two of you covered
             const p = byKey.get(name);
-            if (p) lightLand(p.hikes, name, `${p.count} outings together`);
+            if (!p) return;
+            if (readout) readout.innerHTML = cardText(p);
+            // and the leaf frames the ground the two of you covered
+            lightLand(p.hikes, name, `${p.count} outings together`);
         }
 
         /* At rest the readout states how to read the sheet, in the same fixed
@@ -1512,8 +1547,11 @@
             plot.classList.remove('net-focus');
             svg.querySelectorAll('.lit').forEach(l => l.classList.remove('lit'));
             plot.querySelectorAll('.near').forEach(l => l.classList.remove('near'));
-            if (!readout) return;
-            readout.innerHTML = `<div class="net-ro-name">How to read it</div>
+            if (readout) readout.innerHTML = restText();
+        }
+
+        function restText() {
+            return `<div class="net-ro-name">How to read it</div>
                 <p class="net-ro-note">Every companion is a station, set at the middle of their era —
                 clockwise from the top runs ${new Date(byEra[0].mid).getUTCFullYear()} to
                 ${new Date(byEra[byEra.length - 1].mid).getUTCFullYear()}. The nearer the centre, the
@@ -1521,12 +1559,14 @@
                 walked together too, and the heavier it is drawn, the more often.</p>`;
         }
 
-        function card(p) {
-            if (!readout || !p) return;
+        /* No door in here. The card sits outside the drawing, so reaching for a
+           door meant leaving the station, which put "How to read it" back before
+           a mouse could arrive. The station itself is the link. */
+        function cardText(p) {
             const c = closest.get(p.name);
             const y1 = hikeYear(p.first), y2 = hikeYear(p.last);
             const stat = (v, l) => `<div><div class="net-v">${v}</div><div class="net-l">${l}</div></div>`;
-            readout.innerHTML = `<div class="net-ro-name">${p.name}</div>
+            return `<div class="net-ro-name">${p.name}</div>
                 <div class="net-ro-meta">${y1}${y2 !== y1 ? `–${y2}` : ''} · first met on ${p.first.trail_name}</div>
                 <div class="net-stats">
                     ${stat(p.count, 'outings')}
@@ -1535,11 +1575,7 @@
                     ${stat(p.trips.size, p.trips.size === 1 ? 'trip' : 'trips')}
                 </div>
                 ${c ? `<div class="net-ro-meta">Most often alongside <b>${c.who}</b> — ${c.n} shared</div>` : ''}
-                <a class="atlas-door" href="crew-member.html?name=${encodeURIComponent(p.name)}">
-                    <svg class="ad-glyph" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 7.2C10.6 6 8.7 5.4 6.2 5.4H3.2v12.2h3c2.5 0 4.4.6 5.8 1.8 1.4-1.2 3.3-1.8 5.8-1.8h3V5.4h-3c-2.5 0-4.4.6-5.8 1.8Z"/><path d="M12 7.2v12.2"/></svg>
-                    <span>Open the service record</span>
-                    <svg class="ad-chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M10 6l6 6-6 6"/><path d="M4 4v16"/></svg>
-                </a>`;
+                <div class="net-ro-hint">Click the station to open the service record</div>`;
         }
 
         plot.addEventListener('mouseleave', rest);

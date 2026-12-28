@@ -199,6 +199,16 @@
         dotsGroup = document.createElementNS(SVGNS, 'g');
         indexSvg.appendChild(dotsGroup);
 
+        /* The diagram is scaled to its corner, so a milestone's number printed at
+           about 4 px. The stylesheet multiplies by this to get real pixels. */
+        const letterSize = () => {
+            const w = indexSvg.clientWidth;
+            if (w) indexSvg.style.setProperty('--drawn', (indexSvg.viewBox.baseVal.width / w).toFixed(3));
+        };
+        letterSize();
+        let t;
+        addEventListener('resize', () => { clearTimeout(t); t = setTimeout(letterSize, 150); });
+
         allHikes.forEach(h => {
             const pt = project(h.latitude, h.longitude);
             if (!pt) return;
@@ -546,11 +556,10 @@
             g.setAttribute('class', 'ai-bm');
             g.setAttribute('transform', `translate(${pt.x.toFixed(2)} ${pt.y.toFixed(2)})`);
             const disk = document.createElementNS(SVGNS, 'circle');
-            disk.setAttribute('r', '3.1');
             disk.setAttribute('class', 'ai-bm-disk');
             const label = document.createElementNS(SVGNS, 'text');
             label.setAttribute('text-anchor', 'middle');
-            label.setAttribute('dy', '1.5');
+            label.setAttribute('dy', '0.35em');
             label.textContent = item.n == null ? '' : String(item.n);
             g.appendChild(disk);
             g.appendChild(label);

@@ -59,8 +59,8 @@
     text-transform: uppercase; color: var(--ink-deep);
 }
 .obs-panel-sub {
-    font-family: var(--font-display); font-size: 8.5px; letter-spacing: 0.18em;
-    text-transform: uppercase; color: var(--engraved); text-align: right; white-space: nowrap;
+    font-family: var(--font-display); font-size: 10px; letter-spacing: 0.07em;
+    text-transform: uppercase; color: var(--engraved); text-align: right; text-wrap: balance;
 }
 
 /* --- Territories: the collection, printed on the leaf ---
@@ -148,21 +148,21 @@
 .terr-name {
     flex: 0 0 auto;
     font-family: var(--font-display); font-weight: 700;
-    font-size: 10.5px; letter-spacing: 0.12em;
+    font-size: 11px; letter-spacing: 0.06em;
     text-transform: uppercase; color: var(--ink-deep); line-height: 1.2;
 }
 .terr-count {
     flex: 0 0 auto; margin-top: 5px; font-family: var(--font-display);
-    font-size: 8px; letter-spacing: 0.14em; text-transform: uppercase; color: var(--engraved);
+    font-size: 10px; letter-spacing: 0.06em; text-transform: uppercase; color: var(--engraved);
     line-height: 1.35;
 }
 /* the bigger the claim, the bigger the plate reads — one design, three sizes */
 .terr-tile[data-span="2"] { padding: 14px; }
 .terr-tile[data-span="2"] .terr-name { font-size: 13px; }
-.terr-tile[data-span="2"] .terr-count { font-size: 8.5px; }
+.terr-tile[data-span="2"] .terr-count { font-size: 10.5px; }
 .terr-tile[data-span="3"] { padding: 20px; }
 .terr-tile[data-span="3"] .terr-name { font-size: clamp(15px, 1.15vw, 19px); letter-spacing: 0.14em; }
-.terr-tile[data-span="3"] .terr-count { font-size: 9.5px; letter-spacing: 0.16em; }
+.terr-tile[data-span="3"] .terr-count { font-size: 11.5px; letter-spacing: 0.12em; }
 .terr-count b { font-weight: 700; color: var(--brass-deep); }
 
 /* `.terr-legend` — the density ramp's swatch key — is gone with the ramp it
@@ -178,15 +178,15 @@
    like every other number printed on this paper: display face, warm ink,
    tabular figures so the column of feet lines up on its decimal. */
 .ef-axis {
-    font-family: var(--font-display); font-size: 10px; letter-spacing: 0.06em;
+    font-family: var(--font-display); font-size: 11px; letter-spacing: 0.04em;
     fill: var(--engraved); font-variant-numeric: tabular-nums;
 }
 /* the axis titles are what the sheet is measuring — the same 8.5px engraved
    caps a panel's sub-collar uses, so the chart is labelled in the plate's
    own voice rather than in a chart library's */
 .ef-title {
-    font-family: var(--font-display); font-size: 8.5px; font-weight: 700;
-    letter-spacing: 0.18em; fill: var(--ink-sub);
+    font-family: var(--font-display); font-size: 10.5px; font-weight: 700;
+    letter-spacing: 0.14em; fill: var(--ink-sub);
 }
 .ef-dot {
     cursor: pointer; transition: r 0.12s ease, opacity 0.2s ease;
@@ -210,8 +210,8 @@
 .ef-chip {
     display: inline-flex; align-items: center; gap: 7px;
     background: none; border: none; border-bottom: 1.5px solid transparent;
-    padding: 3px 1px; font-family: var(--font-display); font-size: 8.5px;
-    letter-spacing: 0.16em; text-transform: uppercase; color: var(--engraved);
+    padding: 3px 1px; font-family: var(--font-display); font-size: 10.5px;
+    letter-spacing: 0.12em; text-transform: uppercase; color: var(--engraved);
     cursor: pointer; transition: color 0.16s ease, border-color 0.16s ease;
 }
 .ef-chip:hover { color: var(--ink); }
@@ -220,8 +220,8 @@
 .ef-sw { width: 11px; height: 11px; border-radius: 50%; display: inline-block; }
 .ef-sw-ring { background: var(--paper-card); border: 2px solid var(--ink-deep); }
 .ef-note {
-    margin-top: 10px; font-family: var(--font-display); font-size: 8.5px;
-    letter-spacing: 0.18em; text-transform: uppercase; color: var(--engraved);
+    margin-top: 10px; font-family: var(--font-display); font-size: 10.5px;
+    letter-spacing: 0.12em; text-transform: uppercase; color: var(--engraved);
 }
 
 /* --- The True Ascents (summit climbs as their real GPX profiles) --- */
@@ -239,7 +239,7 @@
    what was measured, and height follows the fixed viewBox height. */
 .asc-svg { width: 100%; height: auto; display: block; }
 .asc-axis {
-    font-family: var(--font-display); font-size: 9px; letter-spacing: 0.14em;
+    font-family: var(--font-display); font-size: 11px; letter-spacing: 0.08em;
     fill: var(--engraved); font-variant-numeric: tabular-nums;
 }
 .asc-hit { cursor: pointer; }
@@ -259,8 +259,8 @@
    property on SVG <text> is the sort of thing the two engines have disagreed
    about, and this is a label we cannot afford to have render mixed in one of
    them. See the parity rules in CLAUDE.md.) */
-.asc-label { font-family: var(--font-display); font-weight: 700; font-size: 10px; letter-spacing: 0.16em; fill: var(--ink-deep); }
-.asc-label-halo { font-family: var(--font-display); font-weight: 700; font-size: 10px; letter-spacing: 0.16em; fill: var(--paper-card); stroke: var(--paper-card); stroke-width: 3.5px; paint-order: stroke; }
+.asc-label { font-family: var(--font-display); font-weight: 700; font-size: 11.5px; letter-spacing: 0.12em; fill: var(--ink-deep); }
+.asc-label-halo { font-family: var(--font-display); font-weight: 700; font-size: 11.5px; letter-spacing: 0.12em; fill: var(--paper-card); stroke: var(--paper-card); stroke-width: 3.5px; paint-order: stroke; }
 /* The field card: a fixed home for the details, below the panorama — never a
    floating tooltip over the profiles. Its accent edge takes the year colour of
    whichever climb is raised. */
@@ -280,9 +280,9 @@
 }
 .asc-card-meta { margin-top: 4px; font-size: 0.86em; color: var(--ink-sub); line-height: 1.45; max-width: 62ch; }
 .asc-card-hint {
-    flex: 0 0 auto; font-family: var(--font-display); font-size: 8.5px;
-    letter-spacing: 0.18em; text-transform: uppercase; color: var(--engraved);
-    text-align: right; max-width: 260px; line-height: 1.6;
+    flex: 0 0 auto; font-family: var(--font-display); font-size: 10.5px;
+    letter-spacing: 0.12em; text-transform: uppercase; color: var(--engraved);
+    text-align: right; max-width: 290px; line-height: 1.6;
 }
 .asc-card-stats { display: flex; align-items: flex-end; gap: 26px; flex: 0 0 auto; }
 .asc-stat-v {
@@ -290,8 +290,8 @@
     font-size: clamp(14px, 1.1vw, 19px); text-align: center; white-space: nowrap; line-height: 1;
 }
 .asc-stat-l {
-    margin-top: 4px; font-family: var(--font-display); font-size: 8px;
-    letter-spacing: 0.2em; text-transform: uppercase; color: var(--engraved); text-align: center;
+    margin-top: 4px; font-family: var(--font-display); font-size: 10px;
+    letter-spacing: 0.14em; text-transform: uppercase; color: var(--engraved); text-align: center;
 }
 /* THE CLIMB IS THE POINT OF THIS PANEL, so it is not a third of four equal
    figures. It takes the raised climb's own year ink (--accent, already set on
@@ -349,12 +349,12 @@
    the peak month in `--trail-green`, two colours off the site's pre-Atlas
    palette that had no business on parchment. See .ef-axis. */
 .cad-month {
-    font-family: var(--font-display); font-size: 9px; letter-spacing: 0.16em;
+    font-family: var(--font-display); font-size: calc(10.5px * var(--drawn, 1)); letter-spacing: 0.12em;
     fill: var(--engraved);
 }
 .cad-month-peak { fill: var(--ink); font-weight: 700; }
 .cad-ring-label {
-    font-family: var(--font-display); font-size: 8px; letter-spacing: 0.08em;
+    font-family: var(--font-display); font-size: calc(10px * var(--drawn, 1)); letter-spacing: 0.04em;
     fill: var(--engraved-soft); font-variant-numeric: tabular-nums;
 }
 .cad-caption { font-size: 1.02em; line-height: 1.55; color: var(--ink-sub); margin: 0 0 16px; }
@@ -371,8 +371,8 @@
     text-transform: uppercase; color: var(--ink-deep); line-height: 1.2;
 }
 .cad-ro-sub {
-    margin-top: 3px; font-family: var(--font-display); font-size: 8.5px;
-    letter-spacing: 0.18em; text-transform: uppercase; color: var(--engraved);
+    margin-top: 3px; font-family: var(--font-display); font-size: 10.5px;
+    letter-spacing: 0.1em; text-transform: uppercase; color: var(--engraved);
 }
 /* #cad-legend / .cad-key / .cad-key-sw are gone (August 2026) — the wheel's own
    year key went when the LEFT LEAF started stating the year ink once for the
@@ -397,7 +397,7 @@
 .net-tick { stroke: rgba(120, 100, 62, 0.55); stroke-width: 1; }
 .net-sb { stroke: rgba(120, 100, 62, 0.55); stroke-width: 1; }
 .net-year {
-    font-family: var(--font-display); font-size: 8px; letter-spacing: 0.16em;
+    font-family: var(--font-display); font-size: 10px; letter-spacing: 0.1em;
     fill: var(--engraved);
 }
 /* Danny is on every outing, so a ray to each station is a GIVEN — drawn as a
@@ -408,7 +408,7 @@
 .net-focus .net-base { opacity: 0.16; }
 .net-focus .net-base.lit { opacity: 1; stroke: var(--ink); }
 .net-base-lab {
-    font-family: var(--font-display); font-size: 8.5px; font-weight: 700; letter-spacing: 0.06em;
+    font-family: var(--font-display); font-size: 10.5px; font-weight: 700; letter-spacing: 0.04em;
     fill: var(--ink); opacity: 0; transition: opacity 0.18s ease;
     paint-order: stroke; stroke: var(--leaf-paper); stroke-width: 3px;
 }
@@ -459,17 +459,17 @@
     text-transform: uppercase; color: var(--ink-deep); line-height: 1.2;
 }
 .net-ro-meta {
-    margin-top: 5px; font-family: var(--font-display); font-size: 8.5px;
-    letter-spacing: 0.16em; text-transform: uppercase; color: var(--engraved);
+    margin-top: 5px; font-family: var(--font-display); font-size: 10.5px;
+    letter-spacing: 0.1em; text-transform: uppercase; color: var(--engraved);
 }
 .net-ro-meta b { color: var(--brass-deep); font-weight: 700; }
 .net-ro-note { margin: 6px 0 0; font-size: 0.95em; line-height: 1.5; color: var(--ink-sub); max-width: 62ch; }
 .net-stats { display: flex; gap: 24px; margin-top: 10px; flex-wrap: wrap; }
 .net-v { font-family: var(--font-display); font-weight: 700; color: var(--ink-deep);
     font-size: clamp(14px, 1.1vw, 19px); line-height: 1; }
-.net-l { margin-top: 4px; font-family: var(--font-display); font-size: 8px;
-    letter-spacing: 0.2em; text-transform: uppercase; color: var(--engraved); }
-.net-ro-hint { margin-top: 12px; font-size: 13px; font-style: italic; color: var(--ink-sub); }
+.net-l { margin-top: 4px; font-family: var(--font-display); font-size: 10px;
+    letter-spacing: 0.14em; text-transform: uppercase; color: var(--engraved); }
+.net-ro-hint { margin-top: 12px; font-size: 13.5px; font-style: italic; color: var(--ink-sub); }
 
 /* =============================================================================
    THE SPECIMEN SHEETS (Plate V)
@@ -497,19 +497,19 @@
 
 /* ---- THE INDEX: one engraved label per sheet in the cabinet ---- */
 .spec-index {
-    display: flex; flex-wrap: wrap; gap: 7px;
+    display: flex; flex-wrap: wrap; gap: 6px;
     margin-bottom: 18px;
 }
 /* the same brass label plate the Record Books' nameplate and the crew book's
    initial plates are struck from — one metal, wherever a thing is labelled */
 .spec-tab {
-    display: inline-flex; align-items: center; gap: 7px;
-    padding: 5px 11px 6px; cursor: pointer;
+    display: inline-flex; align-items: center; gap: 5px;
+    padding: 5px 8px 6px; cursor: pointer;
     background: linear-gradient(180deg, var(--brass-plate-lit) 0%, var(--brass-plate) 55%, var(--brass-plate-lo) 100%);
     border: 1px solid var(--brass-edge);
     box-shadow: inset 0 0 0 1.5px rgba(255, 253, 246, 0.45);
     font-family: var(--font-display); font-weight: 700;
-    font-size: 8.5px; letter-spacing: 0.16em; text-transform: uppercase;
+    font-size: 10px; letter-spacing: 0.05em; text-transform: uppercase;
     color: var(--brass-type); white-space: nowrap;
     transition: transform 0.18s var(--ease-settle), box-shadow 0.18s ease, filter 0.18s ease;
 }
@@ -545,7 +545,7 @@
 }
 .sp-ct { min-width: 0; }
 .sp-kicker {
-    font-family: var(--font-display); font-size: 9px; letter-spacing: 0.3em;
+    font-family: var(--font-display); font-size: 10.5px; letter-spacing: 0.2em;
     text-transform: uppercase; color: var(--engraved); margin-bottom: 5px;
 }
 .sp-name {
@@ -553,10 +553,10 @@
     font-size: clamp(17px, 1.7vw, 25px); letter-spacing: 0.08em;
     text-transform: uppercase; color: var(--ink-deep); line-height: 1.12;
 }
-.sp-sub { font-size: 13px; font-style: italic; color: var(--ink-sub); margin-top: 4px; }
+.sp-sub { font-size: 13.5px; font-style: italic; color: var(--ink-sub); margin-top: 4px; }
 .sp-ct-right {
     flex: 0 0 auto; text-align: right;
-    font-family: var(--font-display); font-size: 8.5px; letter-spacing: 0.2em;
+    font-family: var(--font-display); font-size: 10px; letter-spacing: 0.12em;
     text-transform: uppercase; color: var(--engraved); white-space: nowrap;
 }
 
@@ -583,8 +583,8 @@
 }
 .sp-v .u { font-size: 0.44em; font-weight: 400; color: var(--engraved); margin-left: 3px; letter-spacing: 0.1em; }
 .sp-l {
-    margin-top: 5px; font-family: var(--font-display); font-size: 8px;
-    letter-spacing: 0.22em; text-transform: uppercase; color: var(--engraved);
+    margin-top: 5px; font-family: var(--font-display); font-size: 10px;
+    letter-spacing: 0.14em; text-transform: uppercase; color: var(--engraved);
 }
 
 /* ---- THE MOUNT: where the specimens are pressed ---- */
@@ -616,7 +616,7 @@
    the sheet jump as the pointer crosses a trace. */
 .sp-read {
     min-width: 0; max-width: 62ch;
-    font-size: 12.5px; font-style: italic; line-height: 1.45; color: var(--ink-sub);
+    font-size: 13.5px; font-style: italic; line-height: 1.45; color: var(--ink-sub);
 }
 .sp-scale { flex: 0 0 auto; text-align: right; }
 .sp-scale .bar {
@@ -626,8 +626,8 @@
 .sp-scale .bar i { flex: 1; }
 .sp-scale .bar i:nth-child(odd) { background: var(--brass-edge); }
 .sp-scale .t {
-    margin-top: 4px; font-family: var(--font-display); font-size: 8px;
-    letter-spacing: 0.18em; text-transform: uppercase; color: var(--engraved);
+    margin-top: 4px; font-family: var(--font-display); font-size: 10px;
+    letter-spacing: 0.12em; text-transform: uppercase; color: var(--engraved);
 }
 
 @media (max-width: 900px) {

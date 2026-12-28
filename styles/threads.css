@@ -63,7 +63,7 @@
    entries stop being a single top-to-bottom list */
 .ms-no {
     flex: 0 0 auto;
-    font-family: var(--font-display); font-size: 9.5px; letter-spacing: 0.12em;
+    font-family: var(--font-display); font-size: 10.5px; letter-spacing: 0.1em;
     color: var(--engraved-soft); font-variant-numeric: tabular-nums;
 }
 
@@ -125,7 +125,7 @@
 
 .ms-d {
     flex: 0 0 auto;
-    font-family: var(--font-display); font-size: 9px; letter-spacing: 0.16em;
+    font-family: var(--font-display); font-size: 11px; letter-spacing: 0.1em;
     text-transform: uppercase; color: var(--engraved); white-space: nowrap;
 }
 
@@ -177,7 +177,7 @@
     display: flex; flex-direction: column; align-items: flex-start; gap: 10px;
 }
 .ms-card-meta {
-    font-family: var(--font-display); font-size: 8.5px; letter-spacing: 0.2em;
+    font-family: var(--font-display); font-size: 10.5px; letter-spacing: 0.14em;
     text-transform: uppercase; color: var(--engraved);
 }
 /* R1 — the note keeps a measure even when the card is enormous */
@@ -191,14 +191,14 @@
 }
 /* the door takes the far end of the band — never `width: 100%`, which on a
    padded element without border-box would push it past the card */
-.ms-vitals .atlas-door { margin-left: auto; }
+.ms-vitals .atlas-door { margin-left: auto; font-size: 10.5px; letter-spacing: 0.08em; white-space: nowrap; }
 .ms-v-n {
     font-family: var(--font-display); font-weight: 700; color: var(--ink-deep);
     font-size: clamp(15px, 1.15vw, 20px); line-height: 1;
 }
 .ms-v-l {
-    margin-top: 4px; font-family: var(--font-display); font-size: 8px;
-    letter-spacing: 0.2em; text-transform: uppercase; color: var(--engraved);
+    margin-top: 4px; font-family: var(--font-display); font-size: 10px;
+    letter-spacing: 0.14em; text-transform: uppercase; color: var(--engraved);
 }
 /* THE OPENED LINE, MARKED IN INK. With two columns the card sits beneath a
    PAIR of entries, so the background tint alone no longer says which of the two

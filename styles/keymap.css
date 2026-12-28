@@ -86,13 +86,13 @@
    three-answers-in-three-corners problem that moved the title down there. */
 .kf-head { display: flex; align-items: center; gap: 10px; padding: 0 2px 7px; }
 .kf-h-name {
-    font-family: var(--font-display); font-size: 8.5px; letter-spacing: 0.28em;
+    font-family: var(--font-display); font-size: 10px; letter-spacing: 0.2em;
     text-transform: uppercase; color: var(--engraved);
 }
 .kf-h-rule { flex: 1; height: 0; border-bottom: 1px solid var(--rule); }
 .kf-h-north {
     display: flex; align-items: center; gap: 4px;
-    font-family: var(--font-display); font-size: 8.5px; letter-spacing: 0.2em;
+    font-family: var(--font-display); font-size: 10px; letter-spacing: 0.16em;
     text-transform: uppercase; color: var(--engraved);
 }
 /* a surveyor's needle: the north half inked, the south half left open */
@@ -194,12 +194,12 @@
     border-top: 1px solid var(--rule);
 }
 .kf-key .lab {
-    font-family: var(--font-display); font-size: 8px; letter-spacing: 0.22em;
+    font-family: var(--font-display); font-size: 10px; letter-spacing: 0.14em;
     text-transform: uppercase; color: var(--engraved-soft); white-space: nowrap;
 }
 .kf-key .y {
     display: inline-flex; align-items: center; gap: 5px;
-    font-family: var(--font-display); font-size: 8.5px; letter-spacing: 0.14em;
+    font-family: var(--font-display); font-size: 10.5px; letter-spacing: 0.08em;
     color: var(--engraved); font-variant-numeric: tabular-nums; white-space: nowrap;
 }
 .kf-key .y i {
@@ -244,11 +244,11 @@
    make every name look like it already fits */
 .kf-t-in.is-measuring { -webkit-line-clamp: unset; }
 .kf-count {
-    flex: 0 0 auto; font-family: var(--font-display); font-size: 8.5px;
-    letter-spacing: 0.2em; text-transform: uppercase; color: var(--engraved); white-space: nowrap;
+    flex: 0 0 auto; font-family: var(--font-display); font-size: 10px;
+    letter-spacing: 0.12em; text-transform: uppercase; color: var(--engraved); white-space: nowrap;
 }
 .kf-r-place {
-    font-family: var(--font-display); font-size: 9px; letter-spacing: 0.18em;
+    font-family: var(--font-display); font-size: 11px; letter-spacing: 0.07em;
     text-transform: uppercase; color: var(--ink-sub); line-height: 1.4;
     overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
 }
@@ -257,15 +257,15 @@
    answers to one question, so the numbers come here and the chart just lights
    the dot you are pointing at. */
 .kf-r-vitals {
-    font-family: var(--font-display); font-size: 9.5px; letter-spacing: 0.14em;
+    font-family: var(--font-display); font-size: 11px; letter-spacing: 0.1em;
     text-transform: uppercase; color: var(--brass); min-height: 1.3em;
 }
 /* the milestone benchmarks, planted on the index at their real coordinates */
 #atlas-index .ai-bm { opacity: 0; transition: opacity 0.3s ease; pointer-events: none; }
 #atlas-index .ai-bm.is-on { opacity: 1; }
-#atlas-index .ai-bm-disk { fill: var(--brass-mid); stroke: var(--brass-deep); stroke-width: 0.6; vector-effect: non-scaling-stroke; }
+#atlas-index .ai-bm-disk { r: calc(8.5px * var(--drawn, 0.8)); fill: var(--brass-mid); stroke: var(--brass-deep); stroke-width: 0.6; vector-effect: non-scaling-stroke; }
 #atlas-index .ai-bm text {
-    font-family: var(--font-display); font-size: 3.4px; font-weight: 700; fill: var(--brass-type);
+    font-family: var(--font-display); font-size: calc(10px * var(--drawn, 0.8)); font-weight: 700; fill: var(--brass-type);
 }
 
 /* -----------------------------------------------------------------------------
@@ -288,8 +288,9 @@
        flush to the pixel on a 950 px viewport and a browser with taller chrome
        starts clipping the door. Dropped from 296 when the title block moved
        down into the collar, which is 83 px the plate now gets instead; 30 of
-       those went back when the head rule and the top margin closed the frame. */
-    --leaf-chrome: 262px;
+       those went back when the head rule and the top margin closed the frame,
+       and 10 more when the collar's words grew (December 2026). */
+    --leaf-chrome: 272px;
 }
 #detailplate {
     height: clamp(300px, calc(100vh - var(--leaf-chrome)), 820px);
@@ -306,13 +307,13 @@
 /* a plate wears a printed border, not a browser frame */
 .keyframe .leaflet-container { border: 1px solid var(--edge); background: transparent; }
 .keyframe .leaflet-control-attribution {
-    font-size: 8px !important; background: rgba(255, 253, 246, 0.65) !important;
+    font-size: 10px !important; background: rgba(255, 253, 246, 0.65) !important;
 }
 
 /* the bar takes what it needs and no more, so the place name keeps the rest */
 .scale-bar {
     display: flex; align-items: center; gap: 7px; white-space: nowrap;
-    font-family: var(--font-display); font-size: 8.5px; letter-spacing: 0.18em;
+    font-family: var(--font-display); font-size: 10px; letter-spacing: 0.12em;
     text-transform: uppercase; color: var(--engraved);
 }
 .scale-bar .bar { display: flex; border: 1px solid var(--engraved); height: 6px; }
@@ -324,6 +325,7 @@
    it must not be restyled here beyond its width. */
 .keyframe .atlas-door {
     display: flex; width: auto; margin-top: 11px;
+    font-size: 11px; letter-spacing: 0.12em;
 }
 .keyframe .atlas-door span { flex: 1; }
 
@@ -354,7 +356,7 @@
     padding-bottom: 8px; border-bottom: 1.5px solid var(--ink);
 }
 .p-no {
-    font-family: var(--font-display); font-size: 9px; letter-spacing: 0.3em;
+    font-family: var(--font-display); font-size: 10.5px; letter-spacing: 0.16em;
     text-transform: uppercase; color: var(--engraved); white-space: nowrap; padding-bottom: 4px;
 }
 .p-title {
@@ -364,7 +366,7 @@
 }
 .p-rule { flex: 1; height: 0; border-bottom: 1px solid var(--rule); margin-bottom: 8px; }
 .p-note {
-    font-family: var(--font-display); font-size: 9px; letter-spacing: 0.22em;
+    font-family: var(--font-display); font-size: 10.5px; letter-spacing: 0.08em;
     text-transform: uppercase; color: var(--engraved); white-space: nowrap; padding-bottom: 4px;
 }
 /* THE LEDE GROWS WITH THE LEAF. It used to be `62ch` at a fixed 1.04em, which

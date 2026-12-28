@@ -320,7 +320,7 @@
         // historically disagreed about, and the Atlas is only ever checked in
         // one of them at a time (see the parity rules in CLAUDE.md).
         const xtitle = svgEl('text', { x: ML + plotW / 2, y: H - 6, 'text-anchor': 'middle', class: 'ef-title' }); xtitle.textContent = 'DISTANCE (MILES)'; svg.appendChild(xtitle);
-        const ytitle = svgEl('text', { x: 15, y: MT + plotH / 2, 'text-anchor': 'middle', class: 'ef-title', transform: `rotate(-90 15 ${MT + plotH / 2})` }); ytitle.textContent = 'ELEVATION GAIN (FEET)'; svg.appendChild(ytitle);
+        const ytitle = svgEl('text', { x: 12, y: MT + plotH / 2, 'text-anchor': 'middle', class: 'ef-title', transform: `rotate(-90 12 ${MT + plotH / 2})` }); ytitle.textContent = 'ELEVATION GAIN (FEET)'; svg.appendChild(ytitle);
 
         // the keyboard's own mark, drawn over the dots because a crowd can hide one
         const ring = svgEl('circle', { r: 12, class: 'ef-ring' });
@@ -1045,6 +1045,17 @@
 
         mount.appendChild(svg);
 
+        /* THE WHEEL IS SCALED TO ITS COLUMN, so its lettering shrank with it: a
+           "9px" month printed at 6 on a laptop. The stylesheet multiplies by this
+           to print the size it names, whatever the wheel measures. */
+        const letterSize = () => {
+            const w = mount.clientWidth;
+            if (w) svg.style.setProperty('--drawn', (W / w).toFixed(3));
+        };
+        letterSize();
+        let st;
+        addEventListener('resize', () => { clearTimeout(st); st = setTimeout(letterSize, 150); });
+
         // Caption + a compact year key (colours match the Effort Field)
         const peakM = monthTotal.indexOf(maxT);
         const SEASON = ['winter', 'winter', 'spring', 'spring', 'spring', 'summer', 'summer', 'summer', 'fall', 'fall', 'fall', 'winter'];
@@ -1594,8 +1605,13 @@
                     x1: cx + Math.cos(a) * rxOut * 1.02, y1: cy + Math.sin(a) * ryOut * 1.02,
                     x2: cx + Math.cos(a) * rxOut * 1.08, y2: cy + Math.sin(a) * ryOut * 1.08
                 }));
-                const lab = svgEl('text', { class: 'net-year', x, y: yy + 3,
-                    'text-anchor': Math.cos(a) < -0.25 ? 'end' : (Math.cos(a) > 0.25 ? 'start' : 'middle') });
+                const anchor = Math.cos(a) < -0.25 ? 'end' : (Math.cos(a) > 0.25 ? 'start' : 'middle');
+                /* In the paired column a year at three or nine o'clock runs off the
+                   sheet. It is drawn in to the edge, and lifted clear of its tick. */
+                const room = 30, inX = Math.max(anchor === 'end' ? room : 0,
+                    Math.min(anchor === 'start' ? W - room : W, x));
+                const lab = svgEl('text', { class: 'net-year', x: inX, y: yy + (inX === x ? 3 : -6),
+                    'text-anchor': anchor });
                 lab.textContent = y;
                 svg.appendChild(lab);
             });
@@ -1660,7 +1676,7 @@
                 d.style.cssText = `left:${n.x - n.r}px; top:${n.y - n.r}px; width:${n.r * 2}px; height:${n.r * 2}px`;
                 const mark = marks.get(n.p.name);
                 // a three-letter mark has to set smaller to stay inside its disk
-                d.innerHTML = `<b style="font-size:${(n.r * (mark.length > 2 ? 0.46 : 0.62)).toFixed(0)}px">${mark}</b>`;
+                d.innerHTML = `<b style="font-size:${Math.max(10, Math.round(n.r * (mark.length > 2 ? 0.46 : 0.62)))}px">${mark}</b>`;
                 d.dataset.name = n.p.name;
                 // the mark is two or three letters; read aloud, it needs the name
                 d.setAttribute('aria-label', `${n.p.name}, ${plural(n.p.count, 'outing')} together`);

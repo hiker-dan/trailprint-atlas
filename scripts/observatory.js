@@ -1,6 +1,7 @@
 /**
  * The Observatory — the homepage's deep-data section.
- * Explores five years of trails from every angle. Photo-free by design.
+ * Explores five years of trails from every angle. The charts carry no photos; the one
+ * picture is the face in the Triangulation Network's card (Danny, December 2026).
  * Requires config.js + atlas-data.js. Added July 2026 (home redesign).
  *
  * Panel 1 — Territories: a growing grid of the states (and, later, countries)
@@ -151,7 +152,7 @@
         orElse(json('assets/countries.json'), {}));
     panel(buildAscents);
     panel(buildCadence);
-    panel(buildNetwork);
+    panel(buildNetwork, fetchCrewPortraits());
     /* The Specimen Sheets press the real GPS traces: the same cached, shared
        fetch map.html and the crew Service Record use, not a second copy.
        Without geometry a sheet simply has no specimens on it, and without the
@@ -1409,7 +1410,7 @@
        because this panel is ~590 px wide when paired with the Cadence and
        ~1,220 px when it is not (R2/R3).
        ===================================================================== */
-    function buildNetwork(hikes) {
+    function buildNetwork(hikes, portraits) {
         const plot = document.getElementById('net-plot');
         const svg = document.getElementById('net-svg');
         const readout = document.getElementById('net-readout');
@@ -1705,7 +1706,7 @@
             });
             const p = byKey.get(name);
             if (!p) return;
-            if (readout) readout.innerHTML = cardText(p);
+            if (readout) { readout.innerHTML = cardText(p); showFace(name); }
             // and the leaf frames the ground the two of you covered
             lightLand(p.hikes, name, `${plural(p.count, 'outing')} together`);
         }
@@ -1728,6 +1729,38 @@
                 walked together too, and the heavier it is drawn, the more often.</p>`;
         }
 
+        /* THE FACE STANDS IN THE CARD, NOT IN THE BUTTONS (Danny, December 2026,
+           from three looks). In the buttons a face was 31 to 62 px, and anything
+           bigger covered the lines between people. Here it is one large size and
+           covers nothing.
+
+           The card is always written with the brass initials, and the photograph is
+           laid over them once it has arrived. That is also what someone without a
+           photograph keeps, and what a photograph that never comes leaves behind.
+           The pictures must stay out of cardText: `reserve` writes all twenty cards
+           to measure them, which would download every face on page load. They are
+           fetched when the pointer first enters the drawing instead. */
+        const faces = new Map();
+        const faceOf = name => {
+            const src = crewFace(portraits[name]);
+            if (src && !faces.has(name)) {
+                const img = new Image();
+                img.alt = '';
+                img.onerror = () => faces.delete(name);   // asked for again next time
+                img.src = src;
+                faces.set(name, img);
+            }
+            return faces.get(name);
+        };
+        const warmFaces = () => roster.forEach(p => faceOf(p.name));
+        function showFace(name) {
+            const mount = readout.querySelector('.net-face'), img = faceOf(name);
+            if (!mount || !img) return;
+            if (img.complete && img.naturalWidth) { mount.append(img); return; }
+            // the pointer may have moved on by the time it lands; that card is gone
+            img.addEventListener('load', () => { if (mount.isConnected) mount.append(img); }, { once: true });
+        }
+
         /* No door in here. The card sits outside the drawing, so reaching for a
            door meant leaving the station, which put "How to read it" back before
            a mouse could arrive. The station itself is the link. */
@@ -1735,7 +1768,8 @@
             const c = closest.get(p.name);
             const y1 = hikeYear(p.first), y2 = hikeYear(p.last);
             const stat = (v, l) => `<div><div class="net-v">${v}</div><div class="net-l">${l}</div></div>`;
-            return `<div class="net-ro-name">${p.name}</div>
+            return `<div class="net-card"><div class="net-face"><b>${marks.get(p.name)}</b></div><div>
+                <div class="net-ro-name">${p.name}</div>
                 <div class="net-ro-meta">${y1}${y2 !== y1 ? `–${y2}` : ''} · first met on ${p.first.trail_name}</div>
                 <div class="net-stats">
                     ${stat(p.count, p.count === 1 ? 'outing' : 'outings')}
@@ -1744,10 +1778,12 @@
                     ${stat(p.trips.size, p.trips.size === 1 ? 'trip' : 'trips')}
                 </div>
                 ${c ? `<div class="net-ro-meta">Most often alongside <b>${c.who}</b> — ${c.n} shared</div>` : ''}
-                <div class="net-ro-hint">Click the station to open the service record</div>`;
+                <div class="net-ro-hint">Click the station to open the service record</div>
+                </div></div>`;
         }
 
         plot.addEventListener('mouseleave', rest);
+        plot.addEventListener('mouseenter', warmFaces, { once: true });
         layout();
         let t;
         addEventListener('resize', () => { clearTimeout(t); t = setTimeout(layout, 150); });

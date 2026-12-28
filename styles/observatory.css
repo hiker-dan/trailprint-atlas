@@ -1,7 +1,8 @@
 /* =====================================================================
    The Trailprint Atlas — The Observatory
    The homepage's deep-data section: exploring five years of trails from
-   every angle. Photo-free by design. Added in the July 2026 redesign.
+   every angle. No photos in the charts; the one picture is the face
+   in the Triangulation Network's card. Added in the July 2026 redesign.
 
    THREE PLATES, ONE STYLESHEET (August 2026). The six panels now stand
    under three collars — Plate IV The Ground Covered, Plate V The Season
@@ -469,6 +470,22 @@
     font-size: clamp(14px, 1.1vw, 19px); line-height: 1; }
 .net-l { margin-top: 4px; font-family: var(--font-display); font-size: 10px;
     letter-spacing: 0.14em; text-transform: uppercase; color: var(--engraved); }
+/* the face of whoever is pointed at, in the same brass as their button. The
+   initials are always underneath, so a card without a photograph is not a gap. */
+.net-card { display: flex; gap: 20px; align-items: flex-start; }
+.net-face {
+    position: relative; flex: 0 0 auto; width: 124px; height: 124px; border-radius: 50%; margin: 2px 0 8px 2px;
+    display: flex; align-items: center; justify-content: center; color: var(--brass-type);
+    background: radial-gradient(circle at 37% 30%, var(--brass-lit) 0%, var(--brass-mid) 46%, var(--brass-shade) 78%, var(--brass-deep) 100%);
+    box-shadow: 0 3px 7px rgba(50, 36, 12, 0.4), inset 0 0 0 2px rgba(255, 247, 222, 0.35);
+}
+.net-face b { font-family: var(--font-display); font-size: 38px; font-weight: 700; line-height: 0.9;
+    text-shadow: 0 1px 0 rgba(255, 247, 222, 0.45); }
+.net-face img {
+    position: absolute; inset: 5px; width: 114px; height: 114px; border-radius: 50%; object-fit: cover;
+    box-shadow: 0 0 0 1px rgba(74, 52, 24, 0.55);
+    filter: saturate(0.72) contrast(0.93) brightness(1.02);   /* the hike page's softened color */
+}
 .net-ro-hint { margin-top: 12px; font-size: 13.5px; font-style: italic; color: var(--ink-sub); }
 
 /* =============================================================================

@@ -217,8 +217,41 @@ const ATLAS_CONFIG = {
         'Tundra':            'tta_119-mile-43-east-fork-river-tundra-off-trail-04',
         'Coastal':           'tta_68-seal-lion-point-to-hidden-beach-loop-04',
         'Riparian Meadow':   'tta_114-williwaw-nature-trail-and-trail-of-blue-ice-loop-01'
+    },
+
+    /* --- WHERE THE FACE IS in each crew portrait (data/crew.json) ----------
+       Cloudinary public ID → [left, top, side], a square in the full-size
+       photograph's own pixels. HAND-PICKED, never found by Cloudinary's face
+       finder: Hannah M.'s photograph holds three people and Max M.'s five, so a
+       finder has to guess who is who (Danny pointed both out, December 2026),
+       and two of these are the back of a head, where it finds nobody.
+       Read it through crewFace(). Someone without a square shows initials. */
+    CREW_FACES: {
+        'crew-will-r':   [858, 453, 279],
+        'crew-luke-r':   [830, 228, 675],
+        'crew-max-m':    [1612, 680, 1003],
+        'crew-hannah-m': [1205, 575, 420],
+        'crew-shawna-k': [1200, 1711, 555],
+        'crew-ryan-f':   [892, 83, 382],
+        'crew-colm-d':   [821, 307, 588],
+        'crew-marcos-l': [758, 135, 557],
+        'crew-rachel-g': [1801, 454, 720],
+        'crew-robby-g':  [510, 100, 330],
+        'crew-mila-r':   [43, 58, 174]
     }
 };
+
+/**
+ * The one small picture of a companion's face, or null when they have no
+ * portrait or nobody has marked the face in it. One size only, so each person
+ * costs the photo plan a single extra picture.
+ */
+function crewFace(publicId) {
+    const square = ATLAS_CONFIG.CREW_FACES[publicId];
+    if (!square) return null;
+    const [x, y, side] = square;
+    return cloudinaryUrl(publicId, `c_crop,g_north_west,x_${x},y_${y},w_${side},h_${side}/c_scale,w_240,h_240,q_auto,f_auto`);
+}
 
 /**
  * The chosen opening frame for a trip, or the best available stand-in.

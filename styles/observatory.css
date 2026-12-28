@@ -192,6 +192,12 @@
     cursor: pointer; transition: r 0.12s ease, opacity 0.2s ease;
     stroke: var(--paper-card); stroke-width: 1.4;
 }
+/* the dots, the ridges and the pressed trailprints are links. Raising one already
+   shows where the keyboard is, so the browser's own box is not drawn; a dot is
+   small enough to need a ring as well. */
+.obs-mark { outline: none; }
+.ef-ring { fill: none; stroke: var(--ink-deep); stroke-width: 2; opacity: 0; pointer-events: none; }
+.ef-ring.on { opacity: 1; }
 /* A SUMMIT IS RINGED IN THE ATLAS'S OWN INK. The ring was #2c3e50 — the legacy
    `--evergreen`, a blue-grey with no green in it, and the last cold colour
    drawn anywhere on this leaf. It reads as the darkest ink at every dot size

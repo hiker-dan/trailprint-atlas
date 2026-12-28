@@ -77,6 +77,63 @@
         if (document.fonts && document.fonts.status !== 'loaded') document.fonts.ready.then(measure);
     };
 
+    /* ---- ONE TAB STOP PER CHART --------------------------------------------
+       Every dot, ridge and pressed trailprint is a real link to its hike, so
+       Enter opens it and so does a middle click in a new tab. A chart can hold a
+       hundred of them, so Tab stops on it once and Left and Right move along it.
+
+       `marks` come in left-to-right order, each { link, raise, lower }. The
+       pointer and the keyboard run the same two functions, and only one mark is
+       ever raised. `live` says which marks can be reached right now, `held` is
+       where the reader stood before a redraw. Returns the function to call when
+       what is live has changed. */
+    const markLink = (h, name) => {
+        const link = svgEl('a', { href: `hike.html?id=${h.trail_id}`, class: 'obs-mark',
+            'aria-label': `${name}, ${formatHikeDate(h.date_completed)}` });
+        link.dataset.id = h.trail_id;
+        return link;
+    };
+    const standing = mount => {
+        const stop = mount.querySelector('.obs-mark[tabindex="0"]');
+        return stop && { id: stop.dataset.id, focused: stop === document.activeElement };
+    };
+    const wireMarks = (svg, marks, held, live = () => true) => {
+        let raised = null, stop = held && marks.find(m => m.link.dataset.id === held.id);
+        const raise = m => {
+            if (raised && raised !== m) raised.lower();
+            raised = m;
+            m.raise();
+        };
+        const lower = m => { if (raised === m) { raised = null; m.lower(); } };
+        const settle = () => {
+            const open = marks.filter(live);
+            if (!open.includes(stop)) stop = open[0];
+            marks.forEach(m => m.link.setAttribute('tabindex', m === stop ? '0' : '-1'));
+        };
+        marks.forEach(m => {
+            m.link.addEventListener('mouseenter', () => raise(m));
+            m.link.addEventListener('mouseleave', () => lower(m));
+            // a mouse click focuses a link too, and must not leave it raised
+            m.link.addEventListener('focus', () => { if (m.link.matches(':focus-visible')) raise(m); });
+            m.link.addEventListener('blur', () => lower(m));
+        });
+        svg.addEventListener('keydown', e => {
+            const step = { ArrowRight: 1, ArrowLeft: -1 }[e.key];
+            // with a modifier held, the arrows belong to the browser (Back, on a Mac)
+            if (!step || e.metaKey || e.ctrlKey || e.altKey || e.shiftKey) return;
+            const open = marks.filter(live);
+            const at = open.findIndex(m => m.link === document.activeElement);
+            if (at < 0) return;
+            e.preventDefault();
+            stop = open[(at + step + open.length) % open.length];
+            settle();
+            stop.link.focus();
+        });
+        settle();
+        if (held && held.focused && stop) stop.link.focus({ preventScroll: true });
+        return settle;
+    };
+
     /* Each panel waits only for its OWN files. They used to wait for all five
        together, so one silent file emptied three plates down to their headings.
        hikes.json is the only one a panel cannot do without; the rest have a
@@ -200,7 +257,7 @@
         // oldest first, so where repeats share a spot the newest visit is on top
         const data = hikes.filter(h => (h.miles || 0) > 0 || (h.elevation_gain || 0) > 0)
             .sort(compareHikesChrono);
-        let dots = [], isolated = AtlasReturn.was('year') || null;
+        let dots = [], isolated = AtlasReturn.was('year') || null, settle = null;
         AtlasReturn.keep('year', () => isolated);
 
         const showing = h => isolated === null || hikeYear(h) === isolated;
@@ -212,6 +269,8 @@
             dot.style.pointerEvents = showing(h) ? '' : 'none';
         });
 
+        const isolate = () => { applyIsolation(); settle(); };
+
         /* Every showing visit a dot stands for: repeats of one trail with the same
            miles and climb print as a single dot. Never everything at the spot,
            because two different trails can share one. */
@@ -219,16 +278,17 @@
             && o.miles === h.miles && o.elevation_gain === h.elevation_gain);
 
         const render = () => {
+            const held = standing(mount);
             mount.innerHTML = '';
             dots = [];
-            draw();
+            draw(held);
             applyIsolation();
         };
 
         let t;
         addEventListener('resize', () => { clearTimeout(t); t = setTimeout(render, 150); });
 
-        function draw() {
+        function draw(held) {
         const W = Math.max(460, Math.round(mount.clientWidth) || 920);
         const H = 440, ML = 62, MR = 24, MT = 20, MB = 54;
         const plotW = W - ML - MR, plotH = H - MT - MB;
@@ -236,7 +296,8 @@
         const maxGain = Math.ceil(Math.max(...data.map(h => h.elevation_gain || 0)) / 500) * 500;
         const sx = mi => ML + (mi / maxMi) * plotW;
         const sy = g => MT + plotH - (g / maxGain) * plotH;
-        const svg = svgEl('svg', { viewBox: `0 0 ${W} ${H}`, width: W, height: H, class: 'ef-svg' });
+        const svg = svgEl('svg', { viewBox: `0 0 ${W} ${H}`, width: W, height: H, class: 'ef-svg',
+            role: 'group', 'aria-label': 'Every hike by distance and climb. Left and right arrows move between hikes.' });
 
         // gridlines + y labels (feet)
         for (let g = 0; g <= maxGain; g += 500) {
@@ -261,6 +322,10 @@
         const xtitle = svgEl('text', { x: ML + plotW / 2, y: H - 6, 'text-anchor': 'middle', class: 'ef-title' }); xtitle.textContent = 'DISTANCE (MILES)'; svg.appendChild(xtitle);
         const ytitle = svgEl('text', { x: 15, y: MT + plotH / 2, 'text-anchor': 'middle', class: 'ef-title', transform: `rotate(-90 15 ${MT + plotH / 2})` }); ytitle.textContent = 'ELEVATION GAIN (FEET)'; svg.appendChild(ytitle);
 
+        // the keyboard's own mark, drawn over the dots because a crowd can hide one
+        const ring = svgEl('circle', { r: 12, class: 'ef-ring' });
+        const marks = [];
+
         // dots
         data.forEach(h => {
             const isSummit = h.summit_trail && h.summit_elevation;
@@ -275,17 +340,29 @@
             /* CROSS-LIT. Pointing at a dot is answered by the land on the left
                leaf: it names the hike, says where it happened and cuts the
                plate to it. */
-            dot.style.cursor = 'pointer';
-            dot.addEventListener('mouseenter', () => {
-                dot.setAttribute('r', 8);
-                lightLand(visits(h), h.trail_name);
-            });
-            dot.addEventListener('mouseleave', () => { dot.setAttribute('r', 5.5); });
-            dot.addEventListener('click', () => { location.href = `hike.html?id=${h.trail_id}`; });
-            svg.appendChild(dot);
+            const link = markLink(h, h.trail_name);
+            link.appendChild(dot);
+            svg.appendChild(link);
             dots.push({ dot, h });
+            marks.push({ h, link,
+                raise: () => {
+                    dot.setAttribute('r', 8);
+                    if (link.matches(':focus-visible')) {
+                        ring.setAttribute('cx', dot.getAttribute('cx'));
+                        ring.setAttribute('cy', dot.getAttribute('cy'));
+                        ring.classList.add('on');
+                    }
+                    lightLand(visits(h), h.trail_name);
+                },
+                lower: () => { dot.setAttribute('r', 5.5); ring.classList.remove('on'); }
+            });
         });
+        svg.appendChild(ring);
         mount.appendChild(svg);
+        marks.sort((a, b) => (a.h.miles || 0) - (b.h.miles || 0)
+            || (a.h.elevation_gain || 0) - (b.h.elevation_gain || 0));
+        // like the pointer, the arrows reach the top dot of a pile, never the ones under it
+        settle = wireMarks(svg, marks, held, m => showing(m.h) && visits(m.h).pop() === m.h);
         }
 
         // Interactive year legend: click a year to isolate it, click again to
@@ -294,19 +371,24 @@
         // chips and drop whichever year the reader had isolated.
         const legend = document.getElementById('ef-legend');
         const years = [...new Set(data.map(h => hikeYear(h)))].sort();
+        const chips = [];
+        const markChips = () => chips.forEach(({ chip, y }) => {
+            chip.classList.toggle('active', y === isolated);
+            chip.setAttribute('aria-pressed', y === isolated);
+        });
         years.forEach(y => {
             const chip = document.createElement('button');
             chip.className = 'ef-chip';
             chip.innerHTML = `<span class="ef-sw" style="background:${yearColor(y)}"></span>${y}`;
             chip.onclick = () => {
                 isolated = (isolated === y) ? null : y;
-                document.querySelectorAll('.ef-chip').forEach(c => c.classList.remove('active'));
-                if (isolated !== null) chip.classList.add('active');
-                applyIsolation();
+                markChips();
+                isolate();
             };
-            if (y === isolated) chip.classList.add('active');
+            chips.push({ chip, y });
             legend.appendChild(chip);
         });
+        markChips();
         const ring = document.createElement('span');
         ring.className = 'ef-chip ef-chip-static';
         ring.innerHTML = `<span class="ef-sw ef-sw-ring"></span>summit`;
@@ -362,7 +444,8 @@
                the panorama is printed in the same ink as the leaf it sits on:
                a sunlit crest, a shadowed foot, and a darker cut edge. */
             const PAPER = token('--paper-card', '#fffdf6');
-            const svg = svgEl('svg', { viewBox: `0 0 ${W} ${H}`, width: W, height: H, class: 'asc-svg' });
+            const svg = svgEl('svg', { viewBox: `0 0 ${W} ${H}`, width: W, height: H, class: 'asc-svg',
+                role: 'group', 'aria-label': 'Every summit climb in profile. Left and right arrows move between climbs.' });
             const defs = svgEl('defs', {});
             svg.appendChild(defs);
 
@@ -557,19 +640,23 @@
             reserve(card, [null, ...list].map(cardText));
 
             // Hit layer last, in paint order — the frontmost ridge wins the hover
-            ridgeGroups.forEach(ridge => {
-                const hit = svgEl('path', { d: ridge.dFill, fill: 'transparent', class: 'asc-hit' });
-                hit.addEventListener('mouseenter', () => {
-                    svg.classList.add('asc-focus'); ridge.g.classList.add('lit'); setCard(ridge.o);
-                    // and the leaf stands on the mountain itself
-                    lightLand([ridge.o.h], climbName(ridge.o.h));
-                });
-                hit.addEventListener('mouseleave', () => { svg.classList.remove('asc-focus'); ridge.g.classList.remove('lit'); setCard(null); });
-                hit.addEventListener('click', () => { window.location.href = 'hike.html?id=' + ridge.o.h.trail_id; });
-                svg.appendChild(hit);
+            const marks = ridgeGroups.map(ridge => {
+                const link = markLink(ridge.o.h, climbName(ridge.o.h));
+                link.appendChild(svgEl('path', { d: ridge.dFill, fill: 'transparent', class: 'asc-hit' }));
+                svg.appendChild(link);
+                return { link, x: ridge.px,
+                    raise: () => {
+                        svg.classList.add('asc-focus'); ridge.g.classList.add('lit'); setCard(ridge.o);
+                        // and the leaf stands on the mountain itself
+                        lightLand([ridge.o.h], climbName(ridge.o.h));
+                    },
+                    lower: () => { svg.classList.remove('asc-focus'); ridge.g.classList.remove('lit'); setCard(null); }
+                };
             });
 
+            const held = standing(mount);
             mount.replaceChildren(svg);
+            wireMarks(svg, marks.sort((a, b) => a.x - b.x), held);
             };   // ---- end draw()
 
             draw();
@@ -1159,7 +1246,10 @@
 
         function open(ix) {
             openIx = ix;
-            items.forEach((it, i) => it.tab.classList.toggle('is-open', i === ix));
+            items.forEach((it, i) => {
+                it.tab.classList.toggle('is-open', i === ix);
+                it.tab.setAttribute('aria-pressed', i === ix);
+            });
             render();
         }
 
@@ -1173,6 +1263,7 @@
             if (!it) return;
             const W = Math.max(360, Math.round(sheetEl.clientWidth - 40) || 900);
             const H = Math.round(Math.min(520, Math.max(300, W * 0.46)));
+            const held = standing(sheetEl);
 
             const fit = it.specimens.length ? spFit(it.specimens, W, H) : null;
             /* The packing works from the top-left corner, which a full sheet never
@@ -1214,11 +1305,13 @@
 
             mountEl = sheetEl.querySelector('#sp-mount');
 
-            const svg = svgEl('svg', { viewBox: `0 0 ${W} ${H}`, width: W, height: H });
+            const svg = svgEl('svg', { viewBox: `0 0 ${W} ${H}`, width: W, height: H,
+                role: 'group', 'aria-label': `${it.name}: every hike's trace. Left and right arrows move between hikes.` });
+            const marks = [];
             svg.appendChild(svgEl('rect', { x: 0.5, y: 0.5, width: W - 1, height: H - 1, class: 'sp-paper' }));
             (fit ? fit.place : []).forEach(({ it: sp, x, y }) => {
                 const d = sp.pts.map((p, i) => `${sp.starts.has(i) ? 'M' : 'L'}${(x + p[0] * fit.scale).toFixed(1)},${(y + p[1] * fit.scale).toFixed(1)}`).join('');
-                const g = svgEl('g', {});
+                const g = markLink(sp.h, sp.h.trail_name);
                 const line = svgEl('path', { d, class: 'sp-trace', stroke: yearColor(hikeYear(sp.h)), 'stroke-width': 1.6 });
                 g.appendChild(line);
                 // a fat invisible stroke, so a 17 px specimen is still pointable
@@ -1234,17 +1327,17 @@
                    not have to say this. What the sheet keeps is the part only
                    it can do: everything else steps back so the one you are on
                    stands out. */
-                g.addEventListener('mouseenter', () => {
-                    mountEl.classList.add('lit'); line.classList.add('on');
-                    lightLand([sp.h], sp.h.trail_name, sp.h.location);
+                marks.push({ link: g, x: x + sp.w * fit.scale / 2,
+                    raise: () => {
+                        mountEl.classList.add('lit'); line.classList.add('on');
+                        lightLand([sp.h], sp.h.trail_name, sp.h.location);
+                    },
+                    lower: () => { mountEl.classList.remove('lit'); line.classList.remove('on'); }
                 });
-                g.addEventListener('mouseleave', () => {
-                    mountEl.classList.remove('lit'); line.classList.remove('on');
-                });
-                g.addEventListener('click', () => { location.href = `hike.html?id=${sp.h.trail_id}`; });
                 svg.appendChild(g);
             });
             mountEl.appendChild(svg);
+            wireMarks(svg, marks.sort((a, b) => a.x - b.x), held);
 
             const bar = sheetEl.querySelector('#sp-scale');
             if (fit) {
@@ -1529,7 +1622,8 @@
                 d.setAttribute('aria-label', `${n.p.name}, ${plural(n.p.count, 'outing')} together`);
                 plot.appendChild(d);
                 d.addEventListener('mouseenter', () => focus(n.p.name));
-                d.addEventListener('focus', () => focus(n.p.name));
+                d.addEventListener('focus', () => { if (d.matches(':focus-visible')) focus(n.p.name); });
+                d.addEventListener('blur', rest);
             });
             rest();
             reserve(readout, [restText(), ...roster.map(cardText)]);

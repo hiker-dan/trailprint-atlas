@@ -251,7 +251,6 @@ let inkIx = -1;                 // how far the ink has been laid, by LEG ORDER �
                                 // alone can never drive the reveal
 let legIndexById = {};          // trail_id -> position in the itinerary
 let hikesById = {};             // trail_id -> hike record (the sheet's lookup)
-let fullBounds = null;
 let filterLabel = '';           // the active filters in words ("2022 · Solo"); '' = the whole Atlas
 
 // Deep-link support: map.html?state=CA opens zoomed to that state's hikes, and
@@ -265,20 +264,13 @@ const FOCUS_COUNTRY = (FOCUS_PARAMS.get('country') || '').trim();
 const FOCUS_TRIP = (FOCUS_PARAMS.get('trip') || '').trim();
 let pendingFocusState = FOCUS_STATE || FOCUS_COUNTRY;
 /**
- * The whole-Atlas frame. PIXEL padding, not a geographic pad(): the chrome that
- * floats over the map (wordmark + finder + rail above, the deck and the chain
- * below) is measured in pixels and doesn't scale with the latitude span. A
- * geographic pad alone meant that once Alaska stretched the bounds north, the
- * southern hikes were pushed down behind the deck and simply disappeared from
- * the default view. The deck's top edge sits ~196 px off the bottom, and that
- * side is padded past it with a little to spare. The top is padded to 84, not
- * to the chrome's full 98: the wordmark and the rail sit in the CORNERS,
- * leaving the middle — where the northern trailheads actually land — clear.
- * Those 24 px matter, because the span only just fits at z4 and any more tips
- * the whole Atlas down to z3, which pulls half the globe into frame. Re-check
- * `clipped: 0` at z4 if these change.
+ * The frame for a trip arriving from its own page, and the fallback when the
+ * dots of a place cannot all be cleared of the cards (see frameDots). PIXEL
+ * padding, not a geographic pad(): the chrome that floats over the map is
+ * measured in pixels and doesn't scale with the latitude span. The strip's top
+ * edge rests 102 px off the bottom; the top clears the places row.
  */
-const ATLAS_FRAME = { paddingTopLeft: L.point(60, 84), paddingBottomRight: L.point(60, 240) };
+const ATLAS_FRAME = { paddingTopLeft: L.point(60, 84), paddingBottomRight: L.point(60, 130) };
 
 // A sheet arrival (?sheet= / ?restore=land) or a chapter arrival (?trip=)
 // frames its own camera; the boot's whole-Atlas fit must stand down or it
@@ -291,20 +283,12 @@ let pendingSheetBoot = (() => {
 /** Frame one collected place: a US state abbreviation, or a whole country. */
 function zoomToTerritory(key) {
     const wanted = key.toUpperCase();
-    const pts = [];
-    allHikesData.forEach(group => {
-        const tk = territoryKey(group[0]);
-        if ((tk || '').toUpperCase() !== wanted) return;
-        group.forEach(h => {
-            if (typeof h.latitude === 'number' && typeof h.longitude === 'number') pts.push([h.latitude, h.longitude]);
-        });
-    });
-    if (!pts.length) return;
-    const b = L.latLngBounds(pts);
+    const hikes = allHikesData.flat().filter(h => hasSpot(h) && (territoryKey(h) || '').toUpperCase() === wanted);
+    if (!hikes.length) return;
+    const b = L.latLngBounds(hikes.map(spotOf));
     const span = Math.max(b.getNorth() - b.getSouth(), b.getEast() - b.getWest());
-    if (span < 0.05) map.setView(b.getCenter(), 11, { animate: false });
-    // ATLAS_FRAME, like the other two arrivals: a percentage margin ignored the
-    // console, and three of Alaska's eight stops opened underneath it
+    const to = frameDots(hikes, span < 0.05 ? 11 : 12);
+    if (to) map.setView(to.center, to.zoom, { animate: false });
     else map.fitBounds(b, { ...ATLAS_FRAME, maxZoom: 12, animate: false });
 }
 
@@ -430,7 +414,7 @@ Promise.all([fetchHikes(), fetchTrailGeometries().catch(() => ({}))])
         // and a sheet boot that found nothing falls back to the whole Atlas
         if (pendingSheetBoot) {
             pendingSheetBoot = false;
-            if (!sheetHikeId && fullBounds) map.fitBounds(fullBounds, { ...ATLAS_FRAME, animate: false });
+            if (!sheetHikeId) openWholeAtlas();
         }
     })
     .catch(error => {
@@ -848,6 +832,7 @@ function renderMapLayers(trailGroupsToRender, { holdCamera = false } = {}) {
     });
     holdLegId = null;
     buildExpedition();
+    syncPlaces();
     buildTimelineChrome();
     syncScrub();
     applyReveal();
@@ -859,18 +844,266 @@ function renderMapLayers(trailGroupsToRender, { holdCamera = false } = {}) {
     // "113 hikes · 10 viewpoints · 90 trails" right above it. Every visit counts.
     if (count) count.textContent = `Showing ${legs.length} of ${allHikesData.flat().length} outings`;
 
-    fullBounds = null;
-    for (const name in layerReferences) {
-        const b = layerReferences[name].bounds;
-        fullBounds = fullBounds ? fullBounds.extend(b) : L.latLngBounds(b.getSouthWest(), b.getNorthEast());
-    }
-    // no geographic pad(): ATLAS_FRAME's pixel padding IS the breathing room,
-    // and stacking the two pushed the fit over the edge into a zoom level out
-    if (!holdCamera && !pendingFocusState && !pendingSheetBoot && fullBounds) map.fitBounds(fullBounds, { ...ATLAS_FRAME, animate: false });
+    if (!holdCamera && !pendingFocusState && !pendingSheetBoot) openWholeAtlas();
 }
+
+// --- the places row ----------------------------------------------------------
+//
+// The map opens on the HOME MAP, as close as the window allows, so a hike in
+// Alaska or Japan is off the screen. Each such place is a name in one row at the
+// top, and pressing it cuts there (Danny, December 2026).
+//
+// Why a row and not a box on the screen's edge nearest the place: Alaska, Hawaii
+// and Japan all lie the same way, so the boxes would pile up beside the title.
+//
+// Names never change seats. The Home Map is first, then every place in the order
+// it was first walked, so a new country joins at the end and nothing else moves.
+// A filter changes the numbers and fades a name; it never takes one away.
+//
+// The home area is CHOSEN, not "wherever the hikes are": one hike in Japan used
+// to be enough to shrink the opening view to most of the world.
+const HOME_MAP = '_home';
+const HOME_MAP_NAME = 'Home Map';                                   // Danny's words
+const HOME_AREA = L.latLngBounds([24, -128], [54, -52]);            // the lower 48 and southern Canada
+const HOME_AREA_WIDE = L.latLngBounds([24, -170], [72, -52]);       // Alaska too, for a window with no room to be close
+const hasSpot = h => typeof h.latitude === 'number' && typeof h.longitude === 'number';
+const spotOf = h => [h.latitude, h.longitude];
+const placeKeyOf = h => (HOME_AREA.contains(spotOf(h)) ? HOME_MAP : territoryKey(h));
+
+const placesEl = document.getElementById('places');
+const placesRowEl = document.getElementById('places-row');
+const placesListEl = document.getElementById('places-list');
+let places = [];                 // { key, name, hikes, firstIx, lastIx, inView, turn }
+let placeChosen = HOME_MAP;      // the last place asked for: it stays lit while any of it is on screen
+let placesMoreEl = null;
+
+/** The cards no dot may stand behind, in map pixels. */
+function chromeBoxes() {
+    const m = map.getContainer().getBoundingClientRect();
+    const box = id => {
+        const r = document.querySelector(id).getBoundingClientRect();
+        return { l: r.left - m.left, t: r.top - m.top, r: r.right - m.left, b: r.bottom - m.top };
+    };
+    const finder = box('#trail-search-input'), rail = box('#rail-tabs'), deckEl = document.getElementById('deck');
+    // the strip's RESTING place: it may be caught lifted out of the timeline's way
+    const deckRest = parseFloat(getComputedStyle(deckEl).getPropertyValue('--deck-rest'));
+    const deck = { ...box('#deck'), t: m.height - deckRest - deckEl.offsetHeight, b: m.height - deckRest };
+    return {
+        deck,
+        all: [
+            { l: 0, t: 0, r: finder.r, b: finder.b },               // title and search are one corner: a dot squeezed between them reads as hidden
+            rail,
+            { l: finder.r, t: rail.t, r: m.width - finder.r, b: rail.b },   // the row's whole band, so another name never moves the view
+            deck,
+            box('.leaflet-control-zoom'), box('.leaflet-control-attribution')
+        ]
+    };
+}
+
+/**
+ * The closest view, from maxZoom down to minZoom, in which every one of these
+ * hikes stands clear of every card, nudged as little as possible off centre.
+ * Other hikes may fall off the screen but never behind a card. Null if none does.
+ * Whole zooms only, as everywhere on this map.
+ */
+const DOT_CLEAR = 14;            // a dot's half-width with its ring, and a little air
+function frameDots(hikes, maxZoom, minZoom = 2) {
+    if (!hikes.length) return null;
+    const size = map.getSize(), R = DOT_CLEAR, { all: boxes, deck } = chromeBoxes();
+    const wanted = new Set(hikes);
+    const others = legs.map(l => l.h).filter(h => hasSpot(h) && !wanted.has(h));
+    const clears = (p, dx, dy) => boxes.every(b =>
+        p.x + dx + R <= b.l || p.x + dx - R >= b.r || p.y + dy + R <= b.t || p.y + dy - R >= b.b);
+    for (let z = maxZoom; z >= minZoom; z--) {
+        const at = hikes.map(h => map.project(spotOf(h), z));
+        const x0 = Math.min(...at.map(p => p.x)), x1 = Math.max(...at.map(p => p.x));
+        const y0 = Math.min(...at.map(p => p.y)), y1 = Math.max(...at.map(p => p.y));
+        const loX = R - x0, hiX = size.x - R - x1, loY = R - y0, hiY = deck.t - R - y1;
+        if (loX > hiX || loY > hiY) continue;                       // wider or taller than the open land
+        const points = at.concat(others.map(h => map.project(spotOf(h), z)));
+        const midX = (size.x - x0 - x1) / 2, midY = (deck.t + boxes[2].b - y0 - y1) / 2;
+        const stepX = Math.max(8, (hiX - loX) / 90), stepY = Math.max(4, (hiY - loY) / 90);
+        const tries = [];
+        for (let dx = loX; dx <= hiX; dx += stepX) {
+            for (let dy = loY; dy <= hiY; dy += stepY) tries.push([dx, dy, Math.hypot(dx - midX, dy - midY)]);
+        }
+        const hit = tries.sort((a, b) => a[2] - b[2]).find(([dx, dy]) => points.every(p => clears(p, dx, dy)));
+        if (hit) return { center: map.unproject(L.point(size.x / 2 - hit[0], size.y / 2 - hit[1]), z), zoom: z };
+    }
+    return null;
+}
+
+/** Where the camera stands for one place. */
+const HOME_ZOOM = 5, HOME_FILTERED_ZOOM = 12, PLACE_ZOOM = 8;
+function viewOfPlace(p) {
+    let view;
+    if (p.key === HOME_MAP) {
+        const wide = legs.map(l => l.h).filter(h => hasSpot(h) && HOME_AREA_WIDE.contains(spotOf(h)));
+        // Closest first. A very large window has room for Alaska at the close
+        // view; a very small one steps back, and takes Alaska in if it can.
+        view = (!filterLabel && frameDots(wide, HOME_ZOOM, HOME_ZOOM))
+            || frameDots(p.hikes, filterLabel ? HOME_FILTERED_ZOOM : HOME_ZOOM, HOME_ZOOM)
+            || frameDots(wide, 4, 4) || frameDots(p.hikes, 4, 4) || frameDots(wide, 3) || frameDots(p.hikes, 3);
+    } else view = frameDots(p.hikes, PLACE_ZOOM);
+    if (view) return view;
+    const { center, zoom } = map._getBoundsCenterZoom(L.latLngBounds(p.hikes.map(spotOf)), ATLAS_FRAME);
+    return { center, zoom };
+}
+
+/** The whole Atlas laid out: on arrival, after a filter, and when the film ends.
+    It is the Home Map, unless a filter has left nothing there. */
+function openWholeAtlas() {
+    const p = places.find(x => x.hikes.length);
+    if (!p) return;                              // no outing matches: the land stays put
+    placeChosen = p.key;
+    const to = viewOfPlace(p);
+    map.setView(to.center, to.zoom, { animate: false });
+    pointPlaces();
+}
+
+/** Re-read the places from the records and the filter. */
+function syncPlaces() {
+    const seats = new Map([[HOME_MAP, { key: HOME_MAP, name: HOME_MAP_NAME, hikes: [], firstIx: null, lastIx: null }]]);
+    allHikesData.flat().filter(hasSpot).sort(compareHikesChrono).forEach(h => {
+        const key = placeKeyOf(h);
+        if (!seats.has(key)) seats.set(key, { key, name: territoryName(key), hikes: [], firstIx: null, lastIx: null });
+    });
+    legs.forEach(({ h }, i) => {
+        if (!hasSpot(h)) return;
+        const p = seats.get(placeKeyOf(h));
+        p.hikes.push(h);
+        if (p.firstIx === null) p.firstIx = i;
+        p.lastIx = i;
+    });
+    places = [...seats.values()];
+    placesEl.hidden = places.length < 2;
+    if (!placesEl.hidden) buildPlacesRow();
+}
+
+const PLACE_ARROW = '<svg class="pl-way" viewBox="0 0 12 12" aria-hidden="true"><path d="M6 10.5V2M2.6 5.2 6 1.8l3.4 3.4"/></svg>';
+const placeButton = p => `<button type="button" data-place="${p.key}">${PLACE_ARROW}<span>${p.name}</span><span class="pl-n">${p.hikes.length}</span></button>`;
+const moreLabel = words => `<span>${words}</span><svg class="pl-fold" viewBox="0 0 12 12" aria-hidden="true"><path d="M2.5 4.5 6 8l3.5-3.5"/></svg>`;
+
+/** Lay the row out, folding names off its end into the list until it fits
+    between the search box and the filters. */
+function buildPlacesRow() {
+    closePlacesList();
+    placesRowEl.innerHTML = places.map(placeButton).join('')
+        + '<button type="button" class="pl-more" aria-expanded="false" aria-controls="places-list" hidden></button>';
+    placesMoreEl = placesRowEl.lastElementChild;
+    const seats = [...placesRowEl.querySelectorAll('[data-place]')], folded = [];
+    const room = placesEl.clientWidth;
+    if (placesRowEl.scrollWidth > room) {
+        // room for the longest name it may have to wear, so lighting one never refolds the row
+        const longest = places.reduce((a, p) => (p.name.length > a.length ? p.name : a), '');
+        placesMoreEl.hidden = false;
+        placesMoreEl.innerHTML = moreLabel(longest);
+        while (seats.length > 1 && placesRowEl.scrollWidth > room) {
+            const b = seats.pop();
+            b.hidden = true;
+            folded.unshift(b.dataset.place);
+        }
+    }
+    placesListEl.innerHTML = places.filter(p => folded.includes(p.key)).map(placeButton).join('');
+    placesMoreEl.dataset.n = folded.length;
+    pointPlaces();
+}
+function closePlacesList() {
+    placesListEl.hidden = true;
+    if (placesMoreEl) placesMoreEl.setAttribute('aria-expanded', 'false');
+}
+
+/** Which name is lit, and which way each of the others lies from here, taking
+    the short way round the world. Runs whenever the map comes to rest. */
+function pointPlaces() {
+    if (placesEl.hidden) return;
+    const size = map.getSize(), z = map.getZoom(), world = 256 * 2 ** z, mid = map.project(map.getCenter(), z);
+    const fromHere = h => {
+        const p = map.project(spotOf(h), z);
+        let x = (p.x - mid.x) % world;
+        if (x > world / 2) x -= world;
+        if (x < -world / 2) x += world;
+        return [x, p.y - mid.y];
+    };
+    places.forEach(p => {
+        const at = p.hikes.map(fromHere);
+        p.inView = at.some(([x, y]) => Math.abs(x) < size.x / 2 && Math.abs(y) < size.y / 2);
+        const mean = i => at.reduce((sum, a) => sum + a[i], 0) / (at.length || 1);
+        p.turn = Math.round(Math.atan2(mean(0), -mean(1)) * 180 / Math.PI);
+    });
+    const lit = places.find(p => p.key === placeChosen && p.inView) || places.find(p => p.inView) || null;
+    placesEl.querySelectorAll('[data-place]').forEach(b => {
+        const p = places.find(x => x.key === b.dataset.place), way = b.querySelector('.pl-way');
+        b.classList.toggle('active', p === lit);
+        b.classList.toggle('near', p.inView && p !== lit);
+        if (p === lit) b.setAttribute('aria-current', 'location'); else b.removeAttribute('aria-current');
+        b.disabled = !p.hikes.length;
+        b.setAttribute('aria-label', `${p.name}, ${p.hikes.length} outing${p.hikes.length === 1 ? '' : 's'}`);
+        // turn the short way: from 350 degrees to 10 is a nudge, not a spin
+        const was = +(way.dataset.turn || p.turn), to = was + (((p.turn - was) % 360) + 540) % 360 - 180;
+        way.dataset.turn = to;
+        way.style.transform = `rotate(${to}deg)`;
+    });
+    if (!placesMoreEl.hidden) {
+        const inList = lit && [...placesListEl.children].some(b => b.dataset.place === lit.key);
+        placesMoreEl.innerHTML = moreLabel(inList ? lit.name : `${placesMoreEl.dataset.n} more`);
+        placesMoreEl.classList.toggle('active', Boolean(inList));
+    }
+    fadePlaces();
+}
+/** A place the timeline has not reached yet is faded, as its row in the finder is. */
+function fadePlaces() {
+    places.forEach(p => { p.ahead = p.firstIx !== null && p.firstIx > inkIx; });
+    placesEl.querySelectorAll('[data-place]').forEach(b => {
+        b.classList.toggle('future', places.find(p => p.key === b.dataset.place).ahead);
+    });
+}
+
+function goToPlace(p) {
+    placeChosen = p.key;
+    const to = viewOfPlace(p);
+    warmTilesAt(to.center, to.zoom);             // the paper takes 300 ms to close: long enough to fetch the land it hides
+    blinkTo(() => {
+        if (sheetHikeId) return;                 // a trail opened while the paper fell
+        if (p.ahead) {                           // time walks forward until all of this place is drawn
+            inkIx = legIx = p.lastIx;
+            nowT = legs[inkIx].t;
+            syncScrub();
+            applyReveal();
+            previewPlaque(legs[inkIx].h);
+            updateDeck();
+        }
+        map.setView(to.center, to.zoom, { animate: false });
+        pointPlaces();
+    });
+}
+
+placesEl.addEventListener('click', e => {
+    const b = e.target.closest('button');
+    if (!b) return;
+    if (b === placesMoreEl) {
+        placesListEl.hidden = !placesListEl.hidden;
+        b.setAttribute('aria-expanded', String(!placesListEl.hidden));
+        return;
+    }
+    if (placesListEl.contains(b)) placesMoreEl.focus({ preventScroll: true });   // or the keyboard is left on a button that is gone
+    closePlacesList();
+    goToPlace(places.find(p => p.key === b.dataset.place));
+});
+placesEl.addEventListener('keydown', e => {
+    if (e.key !== 'Escape' || placesListEl.hidden) return;
+    e.stopPropagation();
+    closePlacesList();
+    placesMoreEl.focus();
+});
+document.addEventListener('pointerdown', e => { if (!placesEl.contains(e.target)) closePlacesList(); });
+map.on('moveend', pointPlaces);
+map.on('resize', () => { if (!placesEl.hidden) buildPlacesRow(); });
+document.fonts.ready.then(() => { if (!placesEl.hidden) buildPlacesRow(); });   // the names are wider in the Atlas's own lettering
 
 /** Which trails exist yet, at the moment the map is showing? */
 function applyReveal() {
+    fadePlaces();
     let hikeCount = 0, vpCount = 0, miles = 0;
     legs.forEach((l, i) => {
         if (i > inkIx) return;
@@ -1769,6 +2002,8 @@ const cancelRun = () => {
 const DWELL_MS = 3000;
 const DWELL_VIEWPOINT_MS = 1700;
 const SORTIE_KM = 73;           // past Mugu Peak (71 km), inside Black Star (76 km)
+// 208 at the foot was measured for the old, taller card. Kept when the strip came
+// (December 2026): these numbers also decide which legs share a shot.
 const SCENE_FRAME = { paddingTopLeft: L.point(44, 64), paddingBottomRight: L.point(44, 208), maxZoom: 13 };
 
 const veilEl = document.getElementById('veil');
@@ -2120,22 +2355,18 @@ const DOOR_CHAPTER_GLYPH = '<svg class="ad-glyph" viewBox="0 0 24 24" aria-hidde
     '<circle cx="6.5" cy="19" r="1.6"/><circle cx="12" cy="19" r="1.6"/><circle cx="17.5" cy="19" r="1.6"/></svg>';
 
 // --- the field plaque: the ledger inside the deck, no photo by decision ---
+// Two short lines: the name, then the facts. The strip is slim so that the land
+// is not, and the date and the place are one press away in the field log.
 function plaqueHtml(h) {
-    const d = new Date(h.date_completed);
-    const isVp = isViewpoint(h);
     return `
-        <div class="lg-kicker">${h.hike_type} &middot; ${MONTH_NAMES[d.getUTCMonth()].slice(0, 3)} ${d.getUTCDate()}, ${d.getUTCFullYear()}</div>
         <div class="lg-name"><span>${h.trail_name}</span></div>
-        <div class="lg-loc">${h.location} &bull; ${h.region}</div>
-        <div class="lg-foot">
-            <div class="lg-facts">
-                ${isVp ? `<div class="lg-stats">A scenic stop. No miles inked.</div>`
-                       : `<div class="lg-stats">${h.miles} mi &middot; ${(h.elevation_gain || 0).toLocaleString()} ft gain &middot; ${h.difficulty}</div>`}
-                ${h.hiked_with && h.hiked_with.length ? `<div class="lg-with">With ${h.hiked_with.join(', ')}</div>`
-                    : (h.hike_size === 'Solo' ? '<div class="lg-with">Walked solo</div>' : '')}
-            </div>
-            <a class="atlas-door lg-log" href="hike.html?id=${h.trail_id}">${DOOR_LOG_GLYPH}<span>Open the Field Log</span>${DOOR_CHEV_FWD}</a>
-        </div>`;
+        <div class="lg-facts">
+            ${isViewpoint(h) ? `<span class="lg-stats">A scenic stop. No miles inked.</span>`
+                : `<span class="lg-stats">${h.miles} mi &middot; ${(h.elevation_gain || 0).toLocaleString()} ft gain &middot; ${h.difficulty}</span>`}
+            ${h.hiked_with && h.hiked_with.length ? `<span class="lg-with">With ${h.hiked_with.join(', ')}</span>`
+                : (h.hike_size === 'Solo' ? '<span class="lg-with">Walked solo</span>' : '')}
+        </div>
+        <a class="atlas-door lg-log" href="hike.html?id=${h.trail_id}">${DOOR_LOG_GLYPH}<span>Open the Field Log</span>${DOOR_CHEV_FWD}</a>`;
 }
 // which hike the plaque is currently showing, so scrubbing doesn't re-render
 // the same card every frame
@@ -2169,9 +2400,8 @@ function restPlaque() {
     plaquePreviewId = null;
     plaqueEl.classList.add('dim');
     plaqueEl.style.setProperty('--lg', '#d8ccae');
-    lgInnerEl.innerHTML = `<div class="lg-kicker">The field ledger</div>
-        <div class="lg-name">Every outing signs in here</div>
-        <div class="lg-loc">as its trail draws on the land</div>`;
+    lgInnerEl.innerHTML = `<div class="lg-name"><span>Every outing signs in here</span></div>
+        <div class="lg-facts"><span class="lg-stats">as its trail draws on the land</span></div>`;
 }
 
 // --- the film itself ---
@@ -2351,7 +2581,7 @@ function settleWholeAtlas() {
     holdLegId = null;
     applyReveal();
     syncThreads(legs.length - 1);
-    if (fullBounds) map.fitBounds(fullBounds, { ...ATLAS_FRAME, animate: false });
+    openWholeAtlas();
 }
 
 /** "12 hikes and 4 viewpoints", with whichever half is empty left out. */
@@ -2559,9 +2789,7 @@ function updateDeck() {
             document.getElementById('deck-resume').onclick = () => { deckSwapAt = performance.now(); playFrom(Math.max(0, inkIx)); };
             return;
         }
-        const trips = chapters.filter(ch => ch.kind === 'trip').length;
-        c.innerHTML = `<button class="deck-begin" id="deck-begin" type="button">&#9654;&nbsp; Begin the expedition</button>
-            <span class="deck-leg">${chapters.length} chapters · ${trips} expeditions</span>`;
+        c.innerHTML = '<button class="deck-begin" id="deck-begin" type="button">&#9654;&nbsp; Begin the expedition</button>';
         document.getElementById('deck-begin').onclick = () => { deckSwapAt = performance.now(); startExpedition(); };
         return;
     }

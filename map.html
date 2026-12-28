@@ -25,7 +25,7 @@
     <!-- Leaflet CSS -->
     <link rel="stylesheet" href="assets/vendor/leaflet-1.9.4/leaflet.css"/>
     <link rel="stylesheet" href="styles/base.css?v=aa26e0af"/>
-    <link rel="stylesheet" href="styles/map.css?v=12aa1f6e"/>
+    <link rel="stylesheet" href="styles/map.css?v=6de4104a"/>
     <!-- Asked for at once, while the scripts are still arriving, instead of after
          the last one has run. Each address must match its fetch exactly or the
          file downloads twice, and these stay BELOW the stylesheets, which must
@@ -107,9 +107,19 @@
             </div>
         </div>
 
-        <!-- the expedition deck: the whole console — the field plaque (the
-             expedition's ledger, no photo by decision) on the left wing,
-             transport + the year-banded, per-leg timeline on the right -->
+        <!-- the places row: the way to every hike the opening view leaves off
+             screen. map.js fills it from the records; it stays hidden until
+             there is somewhere besides the Home Map to go. -->
+        <nav class="places" id="places" aria-label="Places on the map" hidden>
+            <div class="places-in">
+                <div class="ui-card places-row" id="places-row"></div>
+                <div class="ui-card places-list" id="places-list" hidden></div>
+            </div>
+        </nav>
+
+        <!-- the expedition deck: the whole console, one slim green strip — the
+             field plaque (the expedition's ledger, no photo by decision) on the
+             left wing, the readout + transport on the right -->
         <div class="ui-card deck" id="deck">
             <div class="deck-grid">
                 <div class="deck-plaque dim" id="deck-plaque"><div class="lg-inner" id="lg-inner"></div></div>
@@ -168,7 +178,7 @@
    <script src="scripts/atlas-chain.js?v=aeb0f69a"></script>
 
    <!-- Our custom map script -->
-   <script src="scripts/map.js?v=681fde8e"></script>
+   <script src="scripts/map.js?v=f6d3f140"></script>
 
    <!-- Shared script to update the 'Latest Hike' nav link -->
    <script src="scripts/nav-updater.js?v=4dbeb428"></script>

@@ -227,8 +227,9 @@
 /* --- The True Ascents (summit climbs as their real GPX profiles) --- */
 /* The panorama sits in a thin frame so the dawn sky reads as a window, not a
    background. Hovering any ridge focuses the whole scene on it: the rest of
-   the range and its annotations recede, and the ridge's own unhazed colours
-   fade up from beneath (a second gradient layer, not a filter — crisper). */
+   the range recedes, the resting names clear away, and the ridge's own unhazed
+   drawing fades up in FRONT of the others, wearing its name (a second gradient
+   layer, not a filter — crisper). */
 /* A neatline, not a rounded frame with an inner shadow — the panorama is a
    printed view on the sheet, and the plate on the facing leaf is enclosed the
    same way. */
@@ -245,9 +246,10 @@
 .asc-ridge, .asc-anno { transition: opacity 0.3s ease; }
 .asc-lit-layer { opacity: 0; transition: opacity 0.25s ease; }
 .asc-svg.asc-focus .asc-ridge { opacity: 0.22; }
-.asc-svg.asc-focus .asc-anno { opacity: 0.18; }
+/* gone, not faint: a faint name lay across Mount Waterman when it was lifted */
+.asc-svg.asc-focus .asc-anno { opacity: 0; }
 .asc-svg.asc-focus .asc-ridge.lit { opacity: 1; }
-.asc-ridge.lit .asc-lit-layer { opacity: 1; }
+.asc-lit-layer.lit { opacity: 1; }
 /* THE PEAK NAMES ARE MAP LABELS, so they are lettered like map labels. They
    were 13.5 px mixed-case National Park — the only mixed-case display type
    anywhere on the leaf, and the largest label on the plate, standing over a

@@ -102,15 +102,19 @@
                 <h3 class="ft-name">${latest.trail_name}</h3>
                 <div class="ft-meta">${formatHikeDate(latest.date_completed)} · ${latest.location}</div>
                 <div class="ft-meta2">${companions(latest)}</div>
-                <div class="ft-stats">
+                <div class="ft-stats">${isViewpoint(latest) ? '' : `
                     <span><b>${(latest.miles || 0).toFixed(1)}</b> mi</span>
-                    <span><b>${(latest.elevation_gain || 0).toLocaleString()}</b> ft gain</span>
+                    <span><b>${(latest.elevation_gain || 0).toLocaleString()}</b> ft gain</span>`}
                     <span>${latest.hike_type}</span>
                 </div>
             </div>`;
         mount.appendChild(feat);
 
         // The four entries before it, as ruled register lines
+        // A viewpoint is a place I stood, not a walk, so it says what it is:
+        // "0.0 mi · 0 ft" read as a hike with its numbers missing.
+        const rowStats = h => isViewpoint(h) ? 'Viewpoint'
+            : `${(h.miles || 0).toFixed(1)} mi · ${(h.elevation_gain || 0).toLocaleString()} ft`;
         const reg = document.createElement('div');
         reg.className = 'ft-register';
         rest.forEach(h => {
@@ -122,17 +126,21 @@
                 <span class="ft-row-date">${MON[d.getUTCMonth()]} ${d.getUTCDate()}<em>${d.getUTCFullYear()}</em></span>
                 <span class="ft-row-main"><span class="ft-row-name">${h.trail_name}</span>
                     <span class="ft-row-loc">${h.location} · ${companions(h)}</span></span>
-                <span class="ft-row-stats">${(h.miles || 0).toFixed(1)} mi · ${(h.elevation_gain || 0).toLocaleString()} ft</span>`;
+                <span class="ft-row-stats">${rowStats(h)}</span>`;
             reg.appendChild(row);
         });
         mount.appendChild(reg);
 
-        // the doorway out: the register continues in the full logbook
-        // (always the newest hike — bare hike.html has no fallback and 404s)
-        const more = document.createElement('a');
+        // The door out, to the land. It used to promise "the full logbook" and
+        // open the newest hike, the entry already printed largest above it.
+        const more = document.createElement('div');
         more.className = 'ft-more';
-        more.href = 'hike.html?id=' + latest.trail_id;
-        more.innerHTML = 'Into the full logbook <span class="arw">&rarr;</span>';
+        more.innerHTML = `
+            <a class="atlas-door" href="map.html">
+                <svg class="ad-glyph" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4 3 6v14l6-2 6 2 6-2V4l-6 2-6-2Z"/><path d="M9 4v14M15 6v14"/></svg>
+                <span>See every trail on the map</span>
+                <svg class="ad-chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M10 6l6 6-6 6"/><path d="M4 4v16"/></svg>
+            </a>`;
         mount.appendChild(more);
     }
 

@@ -72,6 +72,8 @@ body {
 /* a hike with no photos drops the slide column from the template entirely —
    merely hiding it would slide the sheet into the narrow slide track */
 .desk.no-slides { grid-template-columns: minmax(0, 1fr) clamp(240px, 21vw, 306px); }
+/* a viewpoint: the slides leave their column for the empty desk under the map */
+.desk.slides-below { grid-template-columns: minmax(0, 1fr) clamp(240px, 21vw, 306px); }
 /* a link to no hike: one sheet, centred, with nothing either side of it */
 .desk.is-empty { grid-template-columns: minmax(0, 760px); justify-content: center; }
 
@@ -184,6 +186,19 @@ body {
 }
 .slide:hover img, .slide:focus-visible img { filter: saturate(1) contrast(1) brightness(1.05); }
 .slide:hover .glass, .slide:focus-visible .glass { opacity: 1; }
+
+/* A viewpoint's slides, laid out large under its map (seatSlides in
+   hike-detail.js). They scroll with the page, so nothing is clipped or faded. */
+.slides-below .slides { position: static; margin-top: 26px; }
+.slides-below .slides-k { justify-content: flex-start; gap: 16px; }
+.slides-below .slide-strip {
+    display: grid; gap: 18px;
+    grid-template-columns: repeat(var(--cols, 4), minmax(0, var(--frame, 1fr)));
+    max-height: none; overflow: visible; padding: 0;
+    -webkit-mask-image: none; mask-image: none;
+}
+.slides-below .slide { margin: 0; }
+.slides-below .slide:hover, .slides-below .slide:focus-visible { transform: scale(1.03); }
 
 /* a video frame wears a play mark instead of a frame number */
 .slide.is-video .no::before { content: '▶ '; color: var(--lt-ink); }

@@ -436,6 +436,13 @@
             const W = Math.max(680, Math.round(mount.clientWidth) || 1060);
             const baseY = H - 24, topPad = 42;
             const ridgeGroups = [], labels = [];
+            /* THE LIFTED PEAK STEPS IN FRONT (Danny, December 2026). Its raised
+               drawing used to sit inside its own ridge, so every nearer mountain,
+               faded but still there, washed over its face, and the resting names
+               stayed faintly printed across it. The raised drawings now share one
+               layer over the whole range, each carrying its own peak's name. The
+               hover targets keep their old order, so every ridge can be reached. */
+            const front = svgEl('g', { class: 'asc-front' });
             const maxPeak = Math.max(list[0].peak, ...list.map(o => o.h.summit_elevation));
             const maxFt = Math.ceil((maxPeak * 1.07) / 1000) * 1000;
             const yOf = ft => baseY - (ft / maxFt) * (baseY - topPad);
@@ -565,10 +572,11 @@
                 [[x0, yL], [x0 + w, yR]].forEach(([x, y]) =>
                     lit.appendChild(svgEl('circle', { cx: x.toFixed(1), cy: y.toFixed(1), r: 4, fill: PAPER, stroke: crestCol(0), 'stroke-width': 2 })));
                 lit.appendChild(svgEl('circle', { cx: peakPt[0].toFixed(1), cy: peakPt[1].toFixed(1), r: 3.4, fill: crestCol(0), stroke: PAPER, 'stroke-width': 1.4 }));
-                g.appendChild(lit);
+                front.appendChild(lit);
                 svg.appendChild(g);
-                ridgeGroups.push({ o, g, dFill, px: Math.max(70, Math.min(W - 70, px)), py });
+                ridgeGroups.push({ o, g, lit, dFill, px: Math.max(70, Math.min(W - 70, px)), py });
             });
+            svg.appendChild(front);
 
             // The ground the panorama stands on
             svg.appendChild(svgEl('rect', { x: 0, y: baseY, width: W, height: H - baseY, fill: token('--desk-lit', '#c8b892') }));
@@ -584,7 +592,8 @@
             const shortPeak = h => climbName(h).replace(/\bMountain\b/i, 'Mtn');
 
             // Name the three highest ridges; everything else reveals on hover.
-            ridgeGroups.slice(0, 3).forEach(r => labels.push({ x: r.px, y: r.py - 10, text: `${shortPeak(r.o.h)} · ${r.o.h.summit_elevation.toLocaleString()} ft`.toUpperCase() }));
+            ridgeGroups.forEach(r => { r.label = { x: r.px, y: r.py - 10, text: `${shortPeak(r.o.h)} · ${r.o.h.summit_elevation.toLocaleString()} ft`.toUpperCase() }; });
+            labels.push(...ridgeGroups.slice(0, 3).map(r => r.label));
             // Nudge apart any label pair that would collide
             labels.sort((a, b) => a.x - b.x);
             for (let i = 1; i < labels.length; i++) {
@@ -592,12 +601,22 @@
                     if (Math.abs(labels[i].x - labels[j].x) < 230 && Math.abs(labels[i].y - labels[j].y) < 18) labels[i].y = labels[j].y - 20;
                 }
             }
-            labels.forEach(l => {
-                ['asc-label-halo', 'asc-label'].forEach(cls => {
-                    const t = svgEl('text', { x: l.x, y: Math.max(16, l.y), 'text-anchor': 'middle', class: cls + ' asc-anno' });
-                    t.textContent = l.text; svg.appendChild(t);
-                });
+            const letter = (l, into, extra = '') => ['asc-label-halo', 'asc-label'].map(cls => {
+                const t = svgEl('text', { x: l.x, y: Math.max(16, l.y), 'text-anchor': 'middle', class: cls + extra });
+                t.textContent = l.text; into.appendChild(t);
+                return t;
             });
+            labels.forEach(l => letter(l, svg, ' asc-anno'));
+            // …and every raised drawing wears its own name, standing exactly
+            // where the resting one does, so a name never shifts as it is lifted
+            ridgeGroups.forEach(r => { r.name = letter(r.label, r.lit); });
+            // Kept whole inside the frame and clear of the height scale. Measured
+            // when it is lifted, because by then the lettering has arrived.
+            const seatName = r => {
+                const half = r.name[1].getComputedTextLength() / 2 + 8;
+                const x = Math.max(half, Math.min(W - 50 - half, r.label.x));
+                r.name.forEach(t => t.setAttribute('x', x));
+            };
 
             // The field card: a fixed home for the details below the panorama, so
             // nothing ever floats over (or hides) a profile. At rest it reads the
@@ -646,11 +665,12 @@
                 svg.appendChild(link);
                 return { link, x: ridge.px,
                     raise: () => {
-                        svg.classList.add('asc-focus'); ridge.g.classList.add('lit'); setCard(ridge.o);
+                        svg.classList.add('asc-focus'); ridge.g.classList.add('lit'); ridge.lit.classList.add('lit');
+                        seatName(ridge); setCard(ridge.o);
                         // and the leaf stands on the mountain itself
                         lightLand([ridge.o.h], climbName(ridge.o.h));
                     },
-                    lower: () => { svg.classList.remove('asc-focus'); ridge.g.classList.remove('lit'); setCard(null); }
+                    lower: () => { svg.classList.remove('asc-focus'); ridge.g.classList.remove('lit'); ridge.lit.classList.remove('lit'); setCard(null); }
                 };
             });
 

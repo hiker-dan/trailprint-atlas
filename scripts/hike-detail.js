@@ -227,6 +227,10 @@ document.addEventListener('DOMContentLoaded', async () => {
         const clockRow = $('ontrail-card');
         section.classList.remove('written');
         clockRow.classList.remove('no-clock');
+        // A scenic stop has no trail to have been on, so the row is left out
+        // rather than reporting a missing clock on a track that never was.
+        clockRow.style.display =
+            isViewpoint(hike) && !hike.gpx_file && !hike.recorded_times ? 'none' : '';
         // A hike with no coordinates has no almanac to draw; take the whole
         // ledger out rather than leaving a ruled card that can never be filled.
         section.style.display =
@@ -681,6 +685,7 @@ document.addEventListener('DOMContentLoaded', async () => {
         seal.title = hike.hike_type;
         seal.style.color = ink;
         wireLandDoor(hike);
+        seatSlides(isVp);   // before the maps are made, so they measure the right width
 
         // The vitals band. Viewpoints are not hikes: a scenic stop has no
         // distance worth featuring, and "0 MILES · 0 FT GAIN" says nothing
@@ -934,6 +939,19 @@ document.addEventListener('DOMContentLoaded', async () => {
     }
 
     /* ----- the slides + their lightbox ----- */
+    /**
+     * A viewpoint has no vitals and no acetate, so its sheet is short and the
+     * lower half of a wide desk stood empty. Its photographs go there, large,
+     * under a map that takes the width they left (Danny, December 2026). They
+     * are moved in the document, not just painted there, so Tab follows the eye.
+     */
+    function seatSlides(below) {
+        const desk = document.querySelector('.desk');
+        desk.classList.toggle('slides-below', below);
+        if (below) document.querySelector('.sheet-col').append($('slides-col'));
+        else desk.prepend($('slides-col'));
+    }
+
     let slideWatch = null;   // tells each mount whether it is in sight (hike.css pauses the rest)
     function buildSlides(hike) {
         slideWatch?.disconnect();
@@ -959,12 +977,19 @@ document.addEventListener('DOMContentLoaded', async () => {
 
         lbTitle.textContent = hike.trail_name.toUpperCase();
 
+        // Under the map the frames stand in rows: four across, or two even rows
+        // when there are more. One or two never blow up to fill the width.
+        const below = isViewpoint(hike), n = mediaItems.length;
+        strip.style.setProperty('--cols', n <= 4 ? 4 : Math.min(5, Math.ceil(n / 2)));
+        strip.style.setProperty('--frame', n < 4 ? '400px' : '1fr');
+        const FRAME = below ? 'w_840,h_560,c_fill,q_auto,f_auto' : 'w_420,h_280,c_fill,q_auto,f_auto';
+
         mediaItems.forEach((item, i) => {
             const label = String(i + 1).padStart(2, '0');
             if (item.type === 'photo') {
                 strip.insertAdjacentHTML('beforeend',
                     `<div class="slide" data-i="${i}" tabindex="0" role="button" aria-label="Open frame ${label}">
-                        <img src="${cloudinaryUrl(item.id, 'w_420,h_280,c_fill,q_auto,f_auto')}" alt="Hike photo ${label}" loading="lazy">
+                        <img src="${cloudinaryUrl(item.id, FRAME)}" alt="Hike photo ${label}" loading="lazy">
                         <div class="glass"></div>
                         <div class="no">${label}</div>
                      </div>`);

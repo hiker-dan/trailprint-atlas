@@ -1459,7 +1459,7 @@
         const sub = document.getElementById('net-count');
         if (sub) sub.textContent = `${roster.length} companions · ${pairs.size} baselines · ${solo} walked alone`;
 
-        /* Stations are spaced EVENLY around the ring rather than by their true
+        /* Stations go round the ring in ORDER of era rather than at their true
            date. Real dates bunch them — most of the cast's middle years land in
            2023-24 — and six marks piled into one sector says less than a
            legible sequence. The year ticks around the rim carry the real dates. */
@@ -1480,41 +1480,65 @@
             const rOf = p => (W < 700 ? 10 : 13) + (W < 700 ? 11 : 15) * Math.sqrt(p.count / maxCount);
             const R = W < 700 ? 20 : 26;   // my own mark, the triangle at the centre
 
-            nodes = byEra.map((p, i) => {
-                const ang = A0 + (i / Math.max(1, byEra.length - 1)) * SWEEP;
-                const k = inner + (1 - inner) * (1 - Math.sqrt(p.count / maxCount)) * 0.96;
-                return { p, ang, r: rOf(p),
-                         x: cx + Math.cos(ang) * rxOut * k,
-                         y: cy + Math.sin(ang) * ryOut * k };
-            });
+            const kOf = p => inner + (1 - inner) * (1 - Math.sqrt(p.count / maxCount)) * 0.96;
+            const people = byEra.map(p => ({ p, k: kOf(p), full: rOf(p) }));
+            const place = (n, ang) => ({ x: cx + Math.cos(ang) * rxOut * n.k, y: cy + Math.sin(ang) * ryOut * n.k });
 
-            // relaxation: separate marks that still crowd
-            const want = W < 700 ? 16 : 26;
-            for (let pass = 0; pass < 200; pass++) {
-                for (let i = 0; i < nodes.length; i++)
-                    for (let j = i + 1; j < nodes.length; j++) {
-                        const a = nodes[i], b = nodes[j];
-                        const dx = b.x - a.x, dy = b.y - a.y;
-                        const d = Math.hypot(dx, dy) || 0.01;
-                        const need = a.r + b.r + want;
-                        if (d < need) {
-                            const push = (need - d) / 2 * 0.35, ux = dx / d, uy = dy / d;
-                            a.x -= ux * push; a.y -= uy * push;
-                            b.x += ux * push; b.y += uy * push;
+            /* THE DISTANCE IS THE MEASUREMENT, SO IT IS NEVER NUDGED (Danny,
+               December 2026). Crowded disks used to push each other apart in any
+               direction, which put someone walked with 19 times farther out than
+               someone walked with 11. Now a disk may only slide round the ring, and
+               never past a neighbour, so both of the sheet's promises hold: nearer
+               is more often, clockwise is later.
+
+               Everyone is packed as early round the ring as they will go, then as
+               late, and stands between the two: the first person at their earliest,
+               the last at their latest, the rest in proportion, which shares the
+               spare room out. If a crowd will not fit, all the disks shrink a little
+               together. Tried on test logbooks of up to 250 hikes: none out of order, none
+               touching. */
+            const GAP = 8, STEP = 0.01, END = A0 + SWEEP;
+            const seat = size => {
+                const clear = (a, angA, b, angB) => {
+                    const A = place(a, angA), B = place(b, angB);
+                    return Math.hypot(A.x - B.x, A.y - B.y) >= (a.full + b.full) * size + GAP;
+                };
+                const offCentre = (n, ang) => {   // my own mark needs its room too
+                    const at = place(n, ang);
+                    return Math.hypot(at.x - cx, at.y - cy) >= n.full * size + R + GAP / 2;
+                };
+                const pack = (order, from, dir) => {
+                    const at = new Map();
+                    let ang = from;
+                    for (const n of order) {
+                        while (!offCentre(n, ang) || ![...at].every(([m, a]) => clear(m, a, n, ang))) {
+                            ang += STEP * dir;
+                            if (ang < A0 || ang > END) return null;
                         }
+                        at.set(n, ang);
+                        ang += STEP * 3 * dir;   // the next era always stands a little further on
                     }
-                // the centre is a mark too, and it never moves: a crowd may not
-                // push anyone onto it
-                nodes.forEach(n => {
-                    const dx = n.x - cx, dy = n.y - cy, d = Math.hypot(dx, dy) || 0.01;
-                    const need = n.r + R + 12;
-                    if (d < need) { n.x = cx + dx / d * need; n.y = cy + dy / d * need; }
+                    return at;
+                };
+                const early = pack(people, A0, 1);
+                const late = early && pack([...people].reverse(), END, -1);
+                if (!late) return null;
+                const seats = people.map((n, i) => {
+                    const share = i / Math.max(1, people.length - 1);
+                    const ang = early.get(n) + share * (late.get(n) - early.get(n));
+                    return { p: n.p, ang, r: n.full * size, ...place(n, ang) };
                 });
-                nodes.forEach(n => {
-                    n.x = Math.max(n.r + 26, Math.min(W - n.r - 26, n.x));
-                    n.y = Math.max(n.r + 18, Math.min(H - n.r - 22, n.y));
-                });
-            }
+                const touching = seats.some((a, i) => seats.some((b, j) =>
+                    j > i && Math.hypot(a.x - b.x, a.y - b.y) < a.r + b.r + GAP / 2));
+                return touching ? null : seats;
+            };
+            let seats = null;
+            for (let size = 1; size > 0.3 && !seats; size -= 0.02) seats = seat(size);
+            // hundreds of companions: evenly round the ring, small, and still at their true distance
+            nodes = seats || people.map((n, i) => {
+                const ang = A0 + (i / Math.max(1, people.length - 1)) * SWEEP;
+                return { p: n.p, ang, r: n.full * 0.3, ...place(n, ang) };
+            });
             draw(cx, cy, W, H, rxOut, ryOut, inner, R);
         }
 

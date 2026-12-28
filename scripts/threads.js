@@ -90,7 +90,7 @@
         // Narrative firsts (one-time). "First Summit" means a real mountain peak
         // (>= 3000 ft), so a 420 ft city overlook doesn't claim the title.
         push(0, G.first, 'The First Step', 'First Step', chrono[0], 'Where the Atlas begins. Every mile since traces back to this trailhead.');
-        push(1, G.group, 'First Group Hike', 'First Group', firstWhere(h => h.hike_size === 'Group'), 'The first walk with company — the trail got a little louder.');
+        push(1, G.group, 'First Group Hike', 'First Group', firstWhere(h => h.hike_size === 'Group'), 'The first hike with a whole group. The trail got a little louder.');
         push(2, G.solo, 'First Solo Hike', 'First Solo', firstWhere(h => h.hike_size === 'Solo'), 'Just me and the quiet.');
         push(3, G.summit, 'First Summit', 'First Summit', firstWhere(h => h.summit_trail && h.summit_elevation >= 3000), null);
         push(4, G.night, 'First Night on the Trail', 'First Night', firstWhere(h => h.hike_type === 'Backpacking'), 'The first time I carried everything in and slept out on the trail itself.');

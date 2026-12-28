@@ -19,13 +19,14 @@ we don't control".
 
 WHAT IT STORES
 --------------
-Only the six values the card actually shows, already resolved — not the raw
+Only the values the pages actually show, already resolved — not the raw
 hourly arrays. Picking the right hour out of a 24-hour array is display logic,
 and doing it here means the page has nothing left to work out:
 
     sunrise / sunset       local wall-clock, from the trailhead's own timezone
     sunrise_f / _code      temperature and conditions at first light
     apex_f / apex_code     the day's high, and the conditions at 1 PM
+    low_f                  the day's coldest hour (the Specimen Sheets' range)
     sunset_f / _code       temperature and conditions at last light
     utc_offset             seconds, so the GPX's UTC clock can be read locally
     tz                     the trailhead's zone name, so the offset can be checked
@@ -164,7 +165,7 @@ def check_clocks(cache, hikes):
 
 
 def condense(data):
-    """The six values the card shows, resolved. Returns None if the day is thin."""
+    """The values the pages show, resolved. Returns None if the day is thin."""
     daily, hourly = data.get('daily'), data.get('hourly')
     if not daily or not hourly or not daily.get('time'):
         return None
@@ -196,6 +197,9 @@ def condense(data):
     offset = true_offset(data['timezone'], day)
     slip = offset - data['utc_offset_seconds']
     tmax = daily['temperature_2m_max'][0]
+    # Only the hike's own date, on the trail's clock: two days were asked for.
+    day_temps = [v for t, v in zip(times, temps)
+                 if v is not None and shift(t, slip)[:10] == day]
     out = {
         'sunrise': shift(sunrise, slip),
         'sunset': shift(sunset, slip),
@@ -204,6 +208,7 @@ def condense(data):
         # 1 PM, which is where the old page read the day's conditions from
         'apex_f': round(tmax) if tmax is not None else None,
         'apex_code': at(slot(shift(day + 'T13:00', -slip)), codes),
+        'low_f': round(min(day_temps)) if day_temps else None,
         'sunset_f': round(at(ss, temps)) if at(ss, temps) is not None else None,
         'sunset_code': at(ss, codes),
         'utc_offset': offset,

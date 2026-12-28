@@ -197,12 +197,26 @@
     function buildEffortField(hikes) {
         const mount = document.getElementById('effort-field');
         if (!mount) return;
-        const data = hikes.filter(h => (h.miles || 0) > 0 || (h.elevation_gain || 0) > 0);
+        // oldest first, so where repeats share a spot the newest visit is on top
+        const data = hikes.filter(h => (h.miles || 0) > 0 || (h.elevation_gain || 0) > 0)
+            .sort(compareHikesChrono);
         let dots = [], isolated = AtlasReturn.was('year') || null;
         AtlasReturn.keep('year', () => isolated);
 
-        const applyIsolation = () => dots.forEach(d =>
-            d.style.opacity = (isolated === null || +d.dataset.year === isolated) ? '' : '0.12');
+        const showing = h => isolated === null || hikeYear(h) === isolated;
+
+        // a year that is filtered away is out of reach as well as faded, and no
+        // longer covers the dots beneath it
+        const applyIsolation = () => dots.forEach(({ dot, h }) => {
+            dot.style.opacity = showing(h) ? '' : '0.12';
+            dot.style.pointerEvents = showing(h) ? '' : 'none';
+        });
+
+        /* Every showing visit a dot stands for: repeats of one trail with the same
+           miles and climb print as a single dot. Never everything at the spot,
+           because two different trails can share one. */
+        const visits = h => data.filter(o => showing(o) && o.trail_name === h.trail_name
+            && o.miles === h.miles && o.elevation_gain === h.elevation_gain);
 
         const render = () => {
             mount.innerHTML = '';
@@ -258,21 +272,18 @@
                 fill: yearColor(yr), class: 'ef-dot' + (isSummit ? ' is-summit' : '')
             });
             dot.dataset.year = yr;
-            /* CROSS-LIT. Pointing at a dot is now answered by the land on the
-               left leaf: it names the hike, says where it happened and cuts the
-               plate to it. The tooltip therefore carries ONLY what the leaf
-               cannot — the two measurements this chart plots, and the date.
-               Repeating the trail name here would be two floating answers to
-               one question. */
+            /* CROSS-LIT. Pointing at a dot is answered by the land on the left
+               leaf: it names the hike, says where it happened and cuts the
+               plate to it. */
             dot.style.cursor = 'pointer';
             dot.addEventListener('mouseenter', () => {
                 dot.setAttribute('r', 8);
-                if (window.AtlasKeyMap) AtlasKeyMap.light([h.trail_id], h.trail_name);
+                lightLand(visits(h), h.trail_name);
             });
             dot.addEventListener('mouseleave', () => { dot.setAttribute('r', 5.5); });
             dot.addEventListener('click', () => { location.href = `hike.html?id=${h.trail_id}`; });
             svg.appendChild(dot);
-            dots.push(dot);
+            dots.push({ dot, h });
         });
         mount.appendChild(svg);
         }
@@ -754,7 +765,7 @@
                here is enough: the real ground is a few inches to the left. */
             tile.addEventListener('mouseenter', () => lightLand(
                 t.hs, territoryName(t.abbr),
-                `${territoryName(t.abbr)} · ${t.hikes + t.viewpoints} outings`));
+                `${territoryName(t.abbr)} · ${plural(t.hikes + t.viewpoints, 'outing')}`));
             grid.appendChild(tile);
         });
 
@@ -879,7 +890,8 @@
                 return;
             }
             roM.textContent = `${FULL[m]} ${y}`;
-            roS.textContent = `${c} hike${c === 1 ? '' : 's'}`;
+            // outings, not hikes: the rings count viewpoints too, and so does the leaf
+            roS.textContent = plural(c, 'outing');
         };
 
         // Petals: each month a spoke, stacked inner→outer by year
@@ -896,7 +908,7 @@
                     setReadout(m, y, c);
                     const those = hikes.filter(h => hikeYear(h) === y
                         && new Date(h.date_completed).getUTCMonth() === m);
-                    lightLand(those, `${FULL[m]} ${y}`, `${c} outing${c === 1 ? '' : 's'} that month`);
+                    lightLand(those, `${FULL[m]} ${y}`, `${plural(c, 'outing')} that month`);
                 });
                 wedge.addEventListener('mouseleave', () => setReadout(null));
                 svg.appendChild(wedge);
@@ -1100,10 +1112,12 @@
             specimens.sort((a, b) => (b.w * b.mh) - (a.w * a.mh));   // biggest footprint settles first
             const temps = hs.flatMap(h => {
                 const a = almanac[h.trail_id];
-                return a ? [a.sunrise_f, a.apex_f, a.sunset_f].filter(v => typeof v === 'number') : [];
+                // the whole day's range, never "walked in": 44 hikes have no clock
+                return a && typeof a.low_f === 'number' && typeof a.apex_f === 'number' ? [a.low_f, a.apex_f] : [];
             });
             const months = {};
             hs.forEach(h => { const m = hikeMonth(h); months[m] = (months[m] || 0) + 1; });
+            const ranked = Object.entries(months).sort((a, b) => b[1] - a[1]);
             const chrono = [...hs].sort(compareHikesChrono);
             return {
                 name, specimens,
@@ -1112,7 +1126,8 @@
                 miles: hs.reduce((s, h) => s + (h.miles || 0), 0),
                 lo: temps.length ? Math.min(...temps) : null,
                 hi: temps.length ? Math.max(...temps) : null,
-                peakMonth: +Object.entries(months).sort((a, b) => b[1] - a[1])[0][0],
+                // only a month that really leads: a tie, or a lone hike, has no "most often"
+                peakMonth: ranked[0][1] > (ranked[1] ? ranked[1][1] : 1) ? +ranked[0][0] : null,
                 first: chrono[0], last: chrono[chrono.length - 1]
             };
         }).sort((a, b) => b.count - a.count);
@@ -1180,15 +1195,15 @@
                     <div class="sp-ct">
                         <div class="sp-kicker">Sheet ${ROMAN[openIx]} of ${items.length}</div>
                         <h4 class="sp-name">${it.name}</h4>
-                        <div class="sp-sub">Collected ${span}, most often in ${MONTH[it.peakMonth]}.</div>
+                        <div class="sp-sub">Collected ${span}${it.peakMonth === null ? '' : `, most often in ${MONTH[it.peakMonth]}`}.</div>
                     </div>
-                    <div class="sp-ct-right">${it.specimens.length} specimen${it.specimens.length === 1 ? '' : 's'}<br>pressed at true scale</div>
+                    <div class="sp-ct-right">${plural(it.specimens.length, 'specimen')}<br>pressed at true scale</div>
                 </div>
                 <div class="sp-vitals">
-                    <div class="sp-vital"><div class="sp-v">${it.count}</div><div class="sp-l">Outings</div></div>
-                    <div class="sp-vital"><div class="sp-v">${it.trails}</div><div class="sp-l">Trails</div></div>
+                    <div class="sp-vital"><div class="sp-v">${it.count}</div><div class="sp-l">${it.count === 1 ? 'Hike' : 'Hikes'}</div></div>
+                    <div class="sp-vital"><div class="sp-v">${it.trails}</div><div class="sp-l">${it.trails === 1 ? 'Trail' : 'Trails'}</div></div>
                     <div class="sp-vital"><div class="sp-v">${Math.round(it.miles)}<span class="u">mi</span></div><div class="sp-l">Walked</div></div>
-                    <div class="sp-vital"><div class="sp-v">${temp}</div><div class="sp-l">Walked in</div></div>
+                    <div class="sp-vital"><div class="sp-v">${temp}</div><div class="sp-l">Coldest to warmest</div></div>
                 </div>
                 <div class="sp-mount" id="sp-mount"></div>
                 <div class="sp-foot">
@@ -1538,7 +1553,7 @@
             if (!p) return;
             if (readout) readout.innerHTML = cardText(p);
             // and the leaf frames the ground the two of you covered
-            lightLand(p.hikes, name, `${p.count} outings together`);
+            lightLand(p.hikes, name, `${plural(p.count, 'outing')} together`);
         }
 
         /* At rest the readout states how to read the sheet, in the same fixed
@@ -1569,7 +1584,7 @@
             return `<div class="net-ro-name">${p.name}</div>
                 <div class="net-ro-meta">${y1}${y2 !== y1 ? `–${y2}` : ''} · first met on ${p.first.trail_name}</div>
                 <div class="net-stats">
-                    ${stat(p.count, 'outings')}
+                    ${stat(p.count, p.count === 1 ? 'outing' : 'outings')}
                     ${stat(Math.round(p.miles).toLocaleString(), 'miles')}
                     ${stat(Math.round(p.feet).toLocaleString(), 'ft climbed')}
                     ${stat(p.trips.size, p.trips.size === 1 ? 'trip' : 'trips')}

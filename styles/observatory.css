@@ -482,8 +482,7 @@
 
    IT IS BUILT IN THE ATLAS'S OWN SHEET LANGUAGE. Every part here has a
    counterpart on the hike page's Cartographer's Light Table, deliberately:
-   the paper stack peeking out beneath (hike.css `.sheet::before/::after`), the
-   collar ruled off in 1.5px ink, the vitals band of large engraved numerals
+   the collar ruled off in 1.5px ink, the vitals band of large engraved numerals
    where a survey sheet carries them, and the foot collar with its scale bar.
    A reader who has opened a hike has already met this object.
    ========================================================================== */
@@ -519,10 +518,9 @@
 .spec-tab.is-open .n { opacity: 1; }
 
 /* ---- THE SHEET ---- */
-/* A sheet lifted out of a drawer, with the rest of the bundle still showing
-   underneath. The two ghosts are the hike page's device, at a shallower angle
-   because this sheet is far wider and 0.6deg on a 1,000px sheet throws a
-   corner a long way out. */
+/* ONE SHEET, NO BUNDLE (Danny, December 2026). Two more sheets were drawn beneath
+   it but showed only while the panel was fading in. Shown them at rest, he chose
+   the single card. */
 .spec-sheet {
     position: relative;
     background: var(--paper-card);
@@ -530,12 +528,6 @@
     padding: 14px 20px 13px;
     box-shadow: 0 8px 28px rgba(60, 45, 20, 0.26);
 }
-.spec-sheet::before, .spec-sheet::after {
-    content: ''; position: absolute; inset: 0; z-index: -1;
-    background: var(--paper-warm); border: 1px solid var(--edge);
-}
-.spec-sheet::before { transform: rotate(0.22deg) translate(5px, 4px); }
-.spec-sheet::after  { transform: rotate(-0.16deg) translate(-4px, 7px); background: var(--paper-mid); }
 
 /* the collar — the hike sheet's `.collar-top`, in the home page's palette */
 .sp-collar {

@@ -57,6 +57,11 @@ body { margin: 0; font-family: var(--font-body); overflow: hidden; }
 /* --- the records never came: one plain card, and no controls that would
        have nothing to work on --- */
 .map-shell.is-lost :is(.finder, .control-rail, .deck, .atlas-chain) { display: none; }
+
+/* the map covers the whole page, so the shared footer sat behind it: four links
+   nobody could see and Tab still stopped on. trip.css and crew.css hide it too */
+.atlas-footer { display: none; }
+
 .map-lost {
     top: 50%; left: 50%; transform: translate(-50%, -50%);
     width: 340px; max-width: calc(100% - 48px); padding: 26px 30px; text-align: center;
@@ -110,14 +115,19 @@ body { margin: 0; font-family: var(--font-body); overflow: hidden; }
 .finder-results { position: static; display: none; margin-top: 8px; max-height: 44vh; overflow-y: auto; overflow-x: hidden; }
 .finder.open .finder-results { display: block; }
 .trail-list-item {
-    display: flex; align-items: center; gap: 10px;
+    display: flex; align-items: center; gap: 10px; width: 100%; box-sizing: border-box;
+    background: none; border: 0; font: inherit; text-align: left;
     padding: 9px 14px; border-bottom: 1px dashed #eee3cc; cursor: pointer;
     transition: background-color 0.15s ease, opacity 0.3s ease;
 }
-.trail-list-item:last-child { border-bottom: none; }
+.trail-list-item[hidden] { display: none; }      /* or display: flex would win */
 .trail-list-item:hover { background: #fbf7ea; }
+.trail-list-item:focus-visible { background: #fbf7ea; outline: 2px solid var(--trail-green); outline-offset: -2px; }
+.tli-none { padding: 11px 14px; font-size: 12px; font-style: italic; color: var(--gravel); }
+.tli-none:empty { display: none; }
 .trail-list-item.active { background: #f1f5f1; box-shadow: inset 3px 0 0 var(--trail-green); }
 .trail-list-item.future { opacity: 0.35; }
+.trail-list-item.future:focus-visible { opacity: 1; }      /* the row you are standing on reads in full */
 .tli-dot { width: 9px; height: 9px; border-radius: 50%; flex: 0 0 auto; }
 .tli-main { min-width: 0; }
 .tli-name { display: block; font-size: 13px; font-weight: 600; color: var(--charcoal); line-height: 1.25; }
@@ -474,11 +484,13 @@ a.fc-open-log:hover { background-color: #3d684a; text-decoration: none; }
 .sheet-rise {
     position: absolute; z-index: 2000; right: 14px; bottom: 0; top: 64px;
     width: min(700px, 50vw);
-    transform: translateY(105%);
-    transition: transform 0.55s cubic-bezier(.3, 0, .25, 1);
+    /* hidden, not only slid away, or Tab still finds its buttons off screen.
+       It hides after the slide, so lowering is still seen */
+    transform: translateY(105%); visibility: hidden;
+    transition: transform 0.55s cubic-bezier(.3, 0, .25, 1), visibility 0s linear 0.55s;
     pointer-events: none;
 }
-.sheet-rise.up { transform: translateY(0); pointer-events: auto; }
+.sheet-rise.up { transform: translateY(0); pointer-events: auto; visibility: visible; transition-delay: 0s; }
 
 /* the risen sheet borrows the light table's paper, not the console's card */
 .ms-sheet {
@@ -700,10 +712,12 @@ body.sheet-open .atlas-chain { z-index: 2100; height: 13px; }
 .atlas-chain .ac-dot:hover { transform: scale(1.4); box-shadow: 0 0 9px rgba(242, 234, 216, 0.5); z-index: 3; }
 .atlas-chain .ac-dot.viewpoint { background: #1f2b1d !important; }
 .atlas-chain .ac-dot.future { opacity: 0.3; }
+.atlas-chain .ac-dot.out { opacity: 0.12; pointer-events: none; }
 
 .atlas-chain .ac-bracket { position: absolute; top: 38px; height: 12px; border: 1.6px solid; border-top: none; border-radius: 0 0 7px 7px; pointer-events: none; opacity: 0.85; }
 .atlas-chain .ac-bracket.future { opacity: 0.28; }
 .atlas-chain .ac-bracket.lit { opacity: 1; }
+.atlas-chain .ac-bracket.out { opacity: 0.12; }
 .atlas-chain .ac-fill { position: absolute; top: 27px; height: 16px; border-radius: 8px; opacity: 0.10; pointer-events: none; }
 .atlas-chain .ac-trip-name { position: absolute; top: 52px; transform: translateX(-50%); white-space: nowrap; font-family: var(--font-display); font-weight: 700; font-size: 8.5px; letter-spacing: 0.14em; color: #cfae6e; opacity: 0; transition: opacity 0.16s ease; pointer-events: none; }
 .atlas-chain .ac-trip-name.lit { opacity: 1; }

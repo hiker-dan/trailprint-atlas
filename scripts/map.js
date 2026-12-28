@@ -252,6 +252,7 @@ let inkIx = -1;                 // how far the ink has been laid, by LEG ORDER �
 let legIndexById = {};          // trail_id -> position in the itinerary
 let hikesById = {};             // trail_id -> hike record (the sheet's lookup)
 let fullBounds = null;
+let filterLabel = '';           // the active filters in words ("2022 · Solo"); '' = the whole Atlas
 
 // Deep-link support: map.html?state=CA opens zoomed to that state's hikes, and
 // map.html?country=Canada to that whole country's — the two ways the Observatory
@@ -351,8 +352,7 @@ const activeFilters = {
     year: new Set(),
     hike_type: new Set(),
     difficulty: new Set(),
-    size: new Set(),
-    search: ''
+    size: new Set()
 };
 
 // The trail lines are a detail here: without them every outing still stands at
@@ -804,7 +804,8 @@ function applyTrailInk(ref) {
                 const start = v.segs ? v.segs[0][0] : [v.h.latitude, v.h.longitude];
                 const vec = { dx: v.vec.dx + (k === 0 ? ref.nudgeX : 0), dy: v.vec.dy };
                 const m = L.marker(start, {
-                    icon: makeStampIcon(v.h, vec, gold && k === 0, isViewpoint(v.h))
+                    icon: makeStampIcon(v.h, vec, gold && k === 0, isViewpoint(v.h)),
+                    keyboard: false      // the finder is the keyboard's way to a trail
                 });
                 m._stampKind = kindOf(v);
                 attachTrailInteractions(m, ref.name, ref);
@@ -815,7 +816,7 @@ function applyTrailInk(ref) {
     }
 }
 
-function renderMapLayers(trailGroupsToRender) {
+function renderMapLayers(trailGroupsToRender, { holdCamera = false } = {}) {
     resetExpedition();                      // a re-render always lands in off-trail mode
     for (const name in layerReferences) {
         const old = layerReferences[name];
@@ -861,12 +862,11 @@ function renderMapLayers(trailGroupsToRender) {
     applyReveal();
     updateDeck();
 
-    const shown = Object.keys(layerReferences).length;
     const count = document.getElementById('filter-count');
     // "outings", not "trails": this tally mixes real trails with viewpoints,
-    // and calling the whole 100 "trails" contradicted the wordmark's own
-    // "113 hikes · 10 viewpoints · 90 trails" right above it.
-    if (count) count.textContent = `Showing ${shown} of ${allHikesData.length} outings`;
+    // and calling them all "trails" contradicted the wordmark's own
+    // "113 hikes · 10 viewpoints · 90 trails" right above it. Every visit counts.
+    if (count) count.textContent = `Showing ${legs.length} of ${allHikesData.flat().length} outings`;
 
     fullBounds = null;
     for (const name in layerReferences) {
@@ -875,7 +875,7 @@ function renderMapLayers(trailGroupsToRender) {
     }
     // no geographic pad(): ATLAS_FRAME's pixel padding IS the breathing room,
     // and stacking the two pushed the fit over the edge into a zoom level out
-    if (!pendingFocusState && !pendingSheetBoot && fullBounds) map.fitBounds(fullBounds, { ...ATLAS_FRAME, animate: false });
+    if (!holdCamera && !pendingFocusState && !pendingSheetBoot && fullBounds) map.fitBounds(fullBounds, { ...ATLAS_FRAME, animate: false });
 }
 
 /** Which trails exist yet, at the moment the map is showing? */
@@ -939,7 +939,7 @@ function applyReveal() {
     const bits = [`${hikeCount} hike${hikeCount === 1 ? '' : 's'}`];
     if (vpCount) bits.push(`${vpCount} viewpoint${vpCount === 1 ? '' : 's'}`);
     bits.push(`${Math.round(miles).toLocaleString()} miles of ink`);
-    readout.innerHTML = `<b>${atEnd ? 'The whole Atlas' : MONTH_NAMES[d.getUTCMonth()] + ' ' + d.getUTCFullYear()}</b>
+    readout.innerHTML = `<b>${atEnd ? (filterLabel || 'The whole Atlas') : MONTH_NAMES[d.getUTCMonth()] + ' ' + d.getUTCFullYear()}</b>
         <span class="deck-stats">${bits.join(' · ')}</span>`;
 }
 
@@ -950,9 +950,12 @@ function renderTrailList(trailGroupsToRender) {
     trailGroupsToRender.forEach(group => {
         const rep = [...group].sort(compareHikesChronoDesc)[0];
         const color = ATLAS_CONFIG.COLOR_MAP[hikeYear(rep).toString()] || ATLAS_CONFIG.DEFAULT_COLOR;
-        const listItem = document.createElement('div');
+        const listItem = document.createElement('button');
+        listItem.type = 'button';
+        listItem.tabIndex = -1;          // the arrows walk the list; Tab never wades through 100 rows
         listItem.className = 'trail-list-item';
         listItem.dataset.trailName = rep.trail_name;
+        listItem.dataset.find = [rep.trail_name, rep.location, rep.region, territoryName(territoryKey(rep))].join(' ').toLowerCase();
         listItem.innerHTML = `
             <span class="tli-dot" style="background:${color}"></span>
             <span class="tli-main">
@@ -962,6 +965,27 @@ function renderTrailList(trailGroupsToRender) {
         listContainer.appendChild(listItem);
         if (layerReferences[rep.trail_name]) layerReferences[rep.trail_name].row = listItem;
     });
+    sieveTrailList();
+}
+
+/** Show only the rows that hold every word typed in the finder: a trail, a
+    park, a town, a state or a country. It sieves the LIST, never the map. */
+function sieveTrailList() {
+    const box = document.getElementById('trail-list-container');
+    const words = document.getElementById('trail-search-input').value.toLowerCase().split(/\s+/).filter(Boolean);
+    let shown = 0;
+    box.querySelectorAll('.trail-list-item').forEach(row => {
+        row.hidden = !words.every(w => row.dataset.find.includes(w));
+        if (!row.hidden) shown++;
+    });
+    let none = box.querySelector('.tli-none');
+    if (!none) {
+        none = document.createElement('div');
+        none.className = 'tli-none';
+        none.setAttribute('role', 'status');
+        box.appendChild(none);
+    }
+    none.textContent = shown ? '' : `No trail or place by that name${filterLabel ? ' within your filters' : ''}`;
 }
 
 // ===========================================================================
@@ -1312,12 +1336,14 @@ function raiseSheet(ref, hike, { instant = false, pushUrl = true, cold = false }
     // showing the old hike until the new one lands.)
     const commit = () => {
         if (sheetHikeId !== rep.trail_id) return;   // a newer raise superseded us
-        sheetBodyEl.innerHTML = buildSheetHtml(sorted, rep);
+        // every visit is listed, filtered out or not: the sheet tells the trail's whole story
+        const allVisits = allHikesData.find(g => g[0].trail_name === ref.name);
+        sheetBodyEl.innerHTML = buildSheetHtml([...allVisits].sort(compareHikesChronoDesc), rep);
         sheetBodyEl.scrollTop = 0;
         sheetBodyEl.querySelector('.ms-lower').addEventListener('click', () => lowerSheet());
         sheetBodyEl.querySelectorAll('.ms-stamp').forEach(btn => btn.addEventListener('click', () => {
-            const h = ref.group.find(x => x.trail_id === btn.dataset.id);
-            if (h) raiseSheet(ref, h);
+            const h = allVisits.find(x => x.trail_id === btn.dataset.id);
+            if (h) openVisit(h);
         }));
         sheetBodyEl.querySelectorAll('.ms-print').forEach(p => p.addEventListener('click', () => {
             saveLandState();
@@ -1340,6 +1366,9 @@ function raiseSheet(ref, hike, { instant = false, pushUrl = true, cold = false }
             }
         });
         sheetRiseEl.classList.add('up');
+        // the keyboard follows the sheet up. Not on an arrival, where nobody
+        // pressed anything and the button would open wearing a focus ring
+        if (!cold) sheetBodyEl.querySelector('.ms-lower').focus({ preventScroll: true });
         document.body.classList.add('sheet-open');
         wireSheetAcetate(rep);
     };
@@ -1375,6 +1404,18 @@ function raiseSheet(ref, hike, { instant = false, pushUrl = true, cold = false }
         prefetchTiles(refTargetBounds(ref), { ...pad, maxZoom: FRAME_MAX_ZOOM });
         blinkTo(land);
     } else land();
+}
+
+/** Raise one exact visit, whatever the filters say. A visit they hide has no ink
+    to show, so asking for it by date brings the whole Atlas back (Danny, December
+    2026). The land holds still meanwhile: the reader asked for a day, not a view. */
+function openVisit(h, opts) {
+    if (legIndexById[h.trail_id] === undefined) {
+        clearAllFilters();
+        applyFilters({ holdCamera: true });
+    }
+    const ref = layerReferences[h.trail_name];
+    if (ref) raiseSheet(ref, h, opts);
 }
 
 /**
@@ -1843,9 +1884,12 @@ function buildExpedition() {
     };
     legs.forEach(l => { l.head = th(l); });
     const med = arr => { const s = [...arr].sort((a, b) => a - b); return s[Math.floor(s.length / 2)]; };
-    const src = legs.filter(l => !l.h.trip_tag);
-    const anchor = src.length ? src : legs;
-    const HOME_PT = [med(anchor.map(l => l.head[0])), med(anchor.map(l => l.head[1]))];
+    // Home is the middle of EVERY untagged outing, never of the filtered few:
+    // "Day Trip" alone used to move it 196 km and lose three expeditions.
+    // If Danny ever moves house, this needs a home per date, and so does the
+    // home page's REST_PLACE in keymap.js. Nothing else assumes one.
+    const homeHeads = allHikesData.flat().filter(h => !h.trip_tag).map(h => th({ h }));
+    const HOME_PT = [med(homeHeads.map(p => p[0])), med(homeHeads.map(p => p[1]))];
     // distance overrides trip tags: a tagged trip that never leaves the home
     // range (Mount Lowe, Cooper Canyon) stays in the home chapter
     const tripMaxKm = {};
@@ -2269,7 +2313,7 @@ async function startExpedition() {
     // blank land at the first trail, where the pen starts drawing.
     const ch0 = chapters[chapterOfLeg[0]];
     const outings0 = ch0.legIxs.length > 1 ? ` · ${ch0.legIxs.length} outings` : '';
-    await veilIn(`<div class="veil-kicker">The Trailprint Atlas · ${y0} – ${y1}</div>
+    await veilIn(`<div class="veil-kicker">The Trailprint Atlas · ${y0 === y1 ? y0 : `${y0} – ${y1}`}</div>
         <div class="veil-title">The expedition begins</div>
         <div class="veil-sub">Chapter ${ROMAN(chapterOfLeg[0] + 1)} · ${ch0.name} — ${ch0.sub}${outings0}</div>`, 2200);
     if (tk !== expToken) return;
@@ -2306,6 +2350,13 @@ function settleWholeAtlas() {
     if (fullBounds) map.fitBounds(fullBounds, { ...ATLAS_FRAME, animate: false });
 }
 
+/** "12 hikes and 4 viewpoints", with whichever half is empty left out. */
+function tallyWords(hikes) {
+    const vps = hikes.filter(isViewpoint).length, walked = hikes.length - vps;
+    const say = (n, word) => n ? `${n} ${word}${n === 1 ? '' : 's'}` : '';
+    return [say(walked, 'hike'), say(vps, 'viewpoint')].filter(Boolean).join(' and ');
+}
+
 // The natural end: played through the last leg. The earned ceremony — a held
 // farewell slide, then the whole Atlas laid bare.
 async function finale(tk) {
@@ -2313,8 +2364,8 @@ async function finale(tk) {
     setThreads(false);   // the resting Atlas is pure trailprints — no rigging
     dimPlaque();
     await veilIn(`<div class="veil-kicker">The expedition rests</div>
-        <div class="veil-title">The whole Atlas</div>
-        <div class="veil-sub">every trail, on the land itself</div>`, 1500);
+        <div class="veil-title">${filterLabel || 'The whole Atlas'}</div>
+        <div class="veil-sub">${filterLabel ? tallyWords(legs.map(l => l.h)) : 'every trail'}, on the land itself</div>`, 1500);
     if (tk !== expToken) return;
     settleWholeAtlas();
     await waitTiles(); if (tk !== expToken) { setCinema(false); return; }
@@ -2490,6 +2541,8 @@ function updateDeck() {
     const c = document.getElementById('deck-controls');
     if (!c) return;
     if (mode === 'free') {
+        // nothing to walk: the filters left no outing, or the records are still coming
+        if (!legs.length) { c.innerHTML = ''; return; }
         // a tour paused in place (you stepped off early) offers Resume, right
         // where you left it; otherwise the deck invites the whole expedition
         if (tourPaused) {
@@ -2564,11 +2617,12 @@ function buildTimelineChrome() {
 function populateFilters(trailGroups) {
     const years = new Set(), types = new Set(), difficulties = new Set(), sizes = new Set();
     trailGroups.forEach(group => {
-        const rep = group[0];
-        types.add(rep.hike_type);
-        difficulties.add(rep.difficulty);
-        sizes.add(rep.hike_size);
-        group.forEach(hike => years.add(hikeYear(hike)));
+        group.forEach(hike => {
+            years.add(hikeYear(hike));
+            types.add(hike.hike_type);
+            difficulties.add(hike.difficulty);
+            sizes.add(hike.hike_size);
+        });
     });
     const createFilterTags = (elementId, items, filterType) => {
         const container = document.getElementById(elementId);
@@ -2594,7 +2648,6 @@ function updateActiveFiltersDisplay() {
     displayContainer.innerHTML = '<h5>Active Filters:</h5>';
     let hasActiveFilters = false;
     for (const type in activeFilters) {
-        if (!(activeFilters[type] instanceof Set)) continue;
         activeFilters[type].forEach(value => {
             hasActiveFilters = true;
             const activeTag = document.createElement('div');
@@ -2607,31 +2660,23 @@ function updateActiveFiltersDisplay() {
 }
 
 function clearAllFilters() {
-    for (const type in activeFilters) {
-        if (activeFilters[type] instanceof Set) activeFilters[type].clear();
-    }
-    activeFilters.search = '';
+    for (const type in activeFilters) activeFilters[type].clear();
     document.getElementById('trail-search-input').value = '';
-    document.querySelectorAll('#trail-list-container .trail-list-item').forEach(row => { row.style.display = ''; });
     document.querySelectorAll('.filter-tag.active').forEach(tag => tag.classList.remove('active'));
 }
 
-function applyFilters() {
-    const filteredGroups = allHikesData.filter(group => {
-        const rep = group[0];
-        const searchMatch = activeFilters.search === '' ||
-            rep.trail_name.toLowerCase().includes(activeFilters.search) ||
-            rep.location.toLowerCase().includes(activeFilters.search);
-        if (!searchMatch) return false;
-        return group.some(hike => {
-            const yearMatch = activeFilters.year.size === 0 || activeFilters.year.has(hikeYear(hike).toString());
-            const typeMatch = activeFilters.hike_type.size === 0 || activeFilters.hike_type.has(hike.hike_type);
-            const difficultyMatch = activeFilters.difficulty.size === 0 || activeFilters.difficulty.has(hike.difficulty);
-            const sizeMatch = activeFilters.size.size === 0 || activeFilters.size.has(hike.hike_size);
-            return yearMatch && typeMatch && difficultyMatch && sizeMatch;
-        });
-    });
-    renderMapLayers(filteredGroups);
+/** The filters keep or drop each VISIT, not the whole trail: a trail walked in
+    2022 and 2025 shows only its 2022 visit under "2022", in 2022's ink. */
+function applyFilters({ holdCamera = false } = {}) {
+    const fits = (type, value) => !activeFilters[type].size || activeFilters[type].has(String(value));
+    const kept = allHikesData.flat().filter(h => fits('year', hikeYear(h))
+        && fits('hike_type', h.hike_type) && fits('difficulty', h.difficulty) && fits('size', h.hike_size));
+    filterLabel = Object.values(activeFilters).filter(set => set.size)
+        .map(set => [...set].sort().join(', ')).join(' · ');
+    if (typeof AtlasChain !== 'undefined') {
+        AtlasChain.setFilter(filterLabel ? new Set(kept.map(h => h.trail_id)) : null);
+    }
+    renderMapLayers(Object.values(groupByTrail(kept)), { holdCamera });
     updateActiveFiltersDisplay();
 }
 
@@ -2681,16 +2726,34 @@ function setupEventListeners() {
     finderInput.addEventListener('focus', openFinder);
     finderInput.addEventListener('input', () => {
         openFinder();
-        const q = finderInput.value.toLowerCase();
-        document.querySelectorAll('#trail-list-container .trail-list-item').forEach(row => {
-            row.style.display = !q || row.textContent.toLowerCase().includes(q) ? '' : 'none';
-        });
+        sieveTrailList();
     });
     document.addEventListener('pointerdown', (e) => {
         if (!finder.contains(e.target)) finder.classList.remove('open');
     });
-    finderInput.addEventListener('keydown', (e) => {
-        if (e.key === 'Escape') { finder.classList.remove('open'); finderInput.blur(); }
+    finder.addEventListener('keydown', (e) => {
+        if (e.metaKey || e.ctrlKey || e.altKey) return;
+        e.stopPropagation();             // an arrow or Esc pressed here must not also reach the tour
+        const rows = [...finder.querySelectorAll('.trail-list-item:not([hidden])')];
+        const at = rows.indexOf(document.activeElement);
+        if (e.key === 'Escape') {
+            finder.classList.remove('open');
+            document.activeElement.blur();
+        } else if (e.key === 'Enter' && at < 0 && finderInput.value.trim() && rows[0]) {
+            e.preventDefault();
+            finderInput.blur();
+            rows[0].click();             // on a row itself, Enter is already a click
+        } else if (e.key === 'ArrowDown' && rows[at + 1]) {
+            e.preventDefault();
+            openFinder();
+            rows[at + 1].focus();
+        } else if (e.key === 'ArrowUp' && at >= 0) {
+            e.preventDefault();
+            (rows[at - 1] || finderInput).focus();
+        }
+    });
+    finder.addEventListener('focusout', (e) => {
+        if (e.relatedTarget && !finder.contains(e.relatedTarget)) finder.classList.remove('open');
     });
 
     // Finder rows: focus the trail — same card, same framing as a map click.

@@ -8,6 +8,7 @@
  *   AtlasChain.scrollToTime(t, behavior)           — the expedition drives it here
  *   AtlasChain.timeAtCenter()                      — read the moment under the line
  *   AtlasChain.setReveal(nowT)                     — dim everything ahead of the line
+ *   AtlasChain.setFilter(ids)                      — dim and switch off the marks a filter hides
  *   AtlasChain.forceOpen(bool)                     — hold it open during cinema
  *
  * The whole history is engraved once on a native-scrolling track; the centre
@@ -263,6 +264,16 @@ const AtlasChain = (() => {
         notch.style.left = (12 + Math.max(0, Math.min(1, frac)) * (root.clientWidth - 24)) + 'px';
     }
 
+    /** ids: a Set of the only outings the map is showing, or null for all of them.
+        A mark outside it stays as a ghost, so the years keep their shape, but it
+        can't be pressed: its trail isn't on the land. */
+    function setFilter(ids) {
+        if (!H) return;
+        const out = h => !!ids && !ids.has(h.trail_id);
+        hikes.forEach(h => h.dotEl.classList.toggle('out', out(h)));
+        trips.forEach(tr => tr.bracketEl.classList.toggle('out', tr.hikes.every(out)));
+    }
+
     // -- trips: reveal the name on focus (hover / active leg) -----------------
     let litTrip = null;
     function focusTrip(tr) {
@@ -427,6 +438,6 @@ const AtlasChain = (() => {
         if (on) { clearTimeout(openTimer); openTimer = null; clearTimeout(closeTimer); root.classList.remove('open'); }
     }
 
-    return { init, scrollToTime, scrollToHike, scrollBetween, timeAtCenter, setReveal, forceOpen, setLocked,
+    return { init, scrollToTime, scrollToHike, scrollBetween, timeAtCenter, setReveal, setFilter, forceOpen, setLocked,
         get ready() { return ready; } };
 })();

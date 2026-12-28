@@ -25,7 +25,7 @@
     <!-- Leaflet CSS -->
     <link rel="stylesheet" href="assets/vendor/leaflet-1.9.4/leaflet.css"/>
     <link rel="stylesheet" href="styles/base.css?v=aa26e0af"/>
-    <link rel="stylesheet" href="styles/map.css?v=89cd3d9f"/>
+    <link rel="stylesheet" href="styles/map.css?v=1919b5d3"/>
     <!-- Asked for at once, while the scripts are still arriving, instead of after
          the last one has run. Each address must match its fetch exactly or the
          file downloads twice, and these stay BELOW the stylesheets, which must
@@ -58,7 +58,7 @@
              (never the map), choosing one flies to it. -->
         <div class="finder" id="finder">
             <input type="search" id="trail-search-input" class="ui-card finder-input" placeholder="Find a trail&hellip;" autocomplete="off">
-            <div class="ui-card finder-results" id="trail-list-container"></div>
+            <div class="ui-card finder-results" id="trail-list-container" tabindex="-1"></div>
         </div>
 
         <!-- the field card: the cinema-era docked card. Free-exploration
@@ -165,10 +165,10 @@
    <script src="scripts/trail-renderer.js?v=bb2b1194"></script>
 
    <!-- The Surveyor's Chain — the map's scrolling timeline engine -->
-   <script src="scripts/atlas-chain.js?v=899780a4"></script>
+   <script src="scripts/atlas-chain.js?v=ac6cd0f1"></script>
 
    <!-- Our custom map script -->
-   <script src="scripts/map.js?v=d9331c35"></script>
+   <script src="scripts/map.js?v=a762a40b"></script>
 
    <!-- Shared script to update the 'Latest Hike' nav link -->
    <script src="scripts/nav-updater.js?v=4dbeb428"></script>

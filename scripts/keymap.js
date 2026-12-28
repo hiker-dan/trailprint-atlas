@@ -99,7 +99,8 @@
     const benchmarkNodes = {};
 
     /* Where the plate stands before anyone has pointed at anything. Only ever
-       used at boot: once a section asks for a subject, the plate keeps it. */
+       used at boot: once a section asks for a subject, the plate keeps it.
+       If Danny ever moves house, this and HOME_PT in map.js need a home per date. */
     const REST_LABEL = 'The home ground', REST_PLACE = 'California · the home ground';
 
     let resolveReady;

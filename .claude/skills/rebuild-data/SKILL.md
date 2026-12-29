@@ -1,6 +1,6 @@
 ---
 name: rebuild-data
-description: Rebuild the Atlas's generated data files (elevations, trails.geojson, almanac, country silhouettes) in the one order that produces correct output. Use after adding or changing a hike, after replacing a GPX, or whenever a generated file is suspected stale. Also use when asked to "rebuild the data", "re-run the generators", or "regenerate trails/elevations/almanac".
+description: Rebuild the Atlas's generated data files (elevations, trails.geojson, almanac, country silhouettes, the land files) in the one order that produces correct output. Use after adding or changing a hike, after replacing a GPX, or whenever a generated file is suspected stale. Also use when asked to "rebuild the data", "re-run the generators", or "regenerate trails/elevations/almanac", "make the land for this hike".
 ---
 
 # Rebuilding the Atlas's derived data
@@ -14,6 +14,7 @@ These files are **generated**. None may be hand-edited; all are committed.
 | `data/elevations.json` | `build-trails.py` | (same run) |
 | `data/tracks/<trail_id>.json` | `build-trails.py` | (same run) what each hike page draws from |
 | `data/almanac.json` | `build-almanac.py` | a hike is added, its GPX is replaced, or its date changes (**moved coordinates need flags, see below**) |
+| `data/lands/NN.land` | `build-lands.py` | a hike with a GPX is added; a GPX is **replaced**, or a hike gains a `gpx_skip` (**needs flags, see "The land"**) |
 | `assets/countries.json` | `build-countries.py` | a hike lands in a **new country** |
 | `assets/atlas-frame.json` | `build-countries.py` | (same run) |
 
@@ -32,13 +33,16 @@ If the hike is a summit, copy the new `high_ft` into `summit_elevation` afterwar
 
 ## The order is load-bearing
 
-Run these **in this order**. All are stdlib-only Python and run from the repo root.
+Run these **in this order**, from the repo root. All but the last two are stdlib-only Python; the land
+tools build their own private one the first time.
 
 ```
 python3 tools/correct-elevations.py     # 1. ask USGS what the ground truly is
 python3 tools/build-trails.py           # 2. GPX -> trails.json/.geojson + elevations.json + tracks/
 python3 tools/build-almanac.py          # 3. one Open-Meteo call per new hike
 python3 tools/build-countries.py        # 4. no-op unless a new country appeared
+python3 tools/build-lands.py            # 5. no-op unless a hike has no land; 1 to 9 minutes each
+python3 tools/check-lands.py            # 6. measures every land in Chrome, under a minute
 ```
 
 **Why 1 must precede 2:** a GPX's coordinates are accurate, but its `<ele>` is GPS altitude and
@@ -73,6 +77,34 @@ The US is deliberately excluded from the silhouettes (it is drawn state by state
 `assets/blank-us-map.svg`), but it *is* included in the atlas frame, because a dot in California
 has to land on something.
 
+**Step 5 needs 2 first, for the checking only.** The recipe reads the GPX itself, but step 6 compares the
+land with `data/tracks/` and `data/elevations.json`, so those must be fresh or it will accuse a good land.
+
+## The land
+
+`build-lands.py` makes whatever is missing. **It does not notice a replaced GPX**, because the piece of country was
+chosen for the old line. After one, or after adding a `gpx_skip`, and always after step 2:
+
+```
+python3 tools/build-lands.py --only tta_NN --force
+python3 tools/check-lands.py --only tta_NN
+```
+
+`check-lands.py` names a stale land itself ("its trail strays 82 m from the recorded line"), so running it on
+all of them is how to find one that was forgotten. It uses the workshop page on Danny's laptop, and says NOT CHECKED for
+a hike that page does not know; that is not a pass. `tta_87` is always printed as KNOWN and is not a failure.
+
+Traps already paid for, in full in `tools/land/README.md`:
+
+- Read a trail only through `track()` in `tools/land/common.py`. Any other reader joins pauses into false straight trails.
+- Never send the height server many requests at once: eight are refused, three or four pass, the tool sends one.
+- A trail walked twice takes its rock from the first walk. If you remake the **first** walk, remake the others after it.
+- A rock's age may only be borrowed from an entry with the same name.
+- Alaska, and frames wider than 1,500 m, use the USGS picture tiles, not NAIP. Canada has its own sources (`ca.py`).
+- Outside the United States and Canada there is no recipe. The tool says so; do not guess one.
+- Do not loosen the versions pinned in `tools/land/env.py`: an older Pillow packs visibly different photos.
+- If a service is down, the old land stays and the run exits 1. Run it again later; what arrived is kept.
+
 ## Flags
 
 - `correct-elevations.py` — incremental by default (only queries trails it hasn't seen, or whose recording changed).
@@ -82,6 +114,8 @@ has to land on something.
   checking each hike's clock against its own date and names any that are wrong. Open-Meteo applies
   the offset of the day you *ask*, so never store its `utc_offset_seconds` as it comes.
 - `build-trails.py` — takes no arguments; always rebuilds all its outputs, and leaves a track file alone when nothing in it changed.
+- `build-lands.py` — makes what is missing; `--only tta_NN` makes one again from the downloads already here, and adding
+  `--force` downloads its ground afresh. `check-lands.py` takes `--only` too.
 - `build-countries.py` — `--force`, and `--wide`. The first hike in a new country redraws the home
   page's small shared map too, re-centred and smaller, so **look at the home page after one**. It stops
   and says so when the walked countries span more than half the globe: how that should look is Danny's

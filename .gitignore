@@ -17,6 +17,12 @@ tools/cloudinary-credentials.json
 renders/
 tools/.render-venv/
 
+# The land recipe (tools/build-lands.py): its own Python, and what it downloads
+# to make a land (about 20 MB a hike) or photographs while checking one. Only the
+# finished files in data/lands/ are kept. All of it can be deleted at any time.
+tools/.land-venv/
+tools/land/.work/
+
 # Claude Code state. GOLDEN RULE: nothing specific to this machine is ever
 # published to the public repo. So this is DEFAULT-DENY — everything inside
 # .claude/ is ignored, and anything a future plugin or hook drops in there is

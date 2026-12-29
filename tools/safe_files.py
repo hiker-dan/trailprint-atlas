@@ -16,7 +16,7 @@ Two rules, kept here once so no tool can drift from them:
      step, so the real file is always either the whole old one or the whole
      new one, whatever happens halfway through.
 
-Stdlib only, like the rest of tools/.
+Stdlib only, so the plain tools can use it too.
 """
 
 import json
@@ -46,12 +46,23 @@ def read_json(path, missing=_REQUIRED):
 
 def write_json(path, data, newline=False, **dump_options):
     """Write `data` beside `path`, then swap it into place in one step."""
+    def fill(fh):
+        json.dump(data, fh, **dump_options)
+        if newline:
+            fh.write('\n')
+    _swap_in(path, fill, 'w', encoding='utf-8')
+
+
+def write_bytes(path, data):
+    """The same for a file that is not text, such as data/lands/NN.land."""
+    _swap_in(path, lambda fh: fh.write(data), 'wb')
+
+
+def _swap_in(path, fill, mode, **how):
     tmp = f'{path}.tmp'
     try:
-        with open(tmp, 'w', encoding='utf-8') as fh:
-            json.dump(data, fh, **dump_options)
-            if newline:
-                fh.write('\n')
+        with open(tmp, mode, **how) as fh:
+            fill(fh)
             fh.flush()
             os.fsync(fh.fileno())       # on the disk before it becomes the real file
         if os.path.exists(path):

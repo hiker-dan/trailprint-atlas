@@ -978,6 +978,19 @@ const VIDEO_SRCS = (() => {
 // visit waited three seconds longer for its first frame. The whole of it is
 // still in memory before it plays (see loadFilm).
 let filmPromise = null;
+// Is there a picture to show? REMEMBERED from when loadFilm() finished, not asked
+// of the player, whose readyState is about this instant and not about whether the
+// film is here: it sits at 2 once a film has finished in Firefox and Zen, and
+// drops to 1 in the middle of a seek, and every wrong answer put the parchment
+// dial back up and prepared a film that was already in memory.
+//
+// ANYTHING loadFilm() SETS IS DECLARED ABOVE THIS CALL. The boot stops further
+// down until the sheet's map has drawn its first frame, and a browser draws none
+// for a tab nobody is looking at. So on a page opened in a background tab the
+// film always arrives first, and when `filmHere` was declared down beside
+// loadFilm() the whole film failed on it: a title, a menu and no film.
+let filmHere = false;
+function hasPicture() { return LIVE_FLIGHT || (filmHere && !filmEl.error); }
 if (!FAST_FORWARD && !skipped()) loadFilm();
 // ---- THE FILM RECORD, and why the Atlas can keep growing ---------------------
 // `data/intro-film.json` is written by tools/render-intro.py at the moment the
@@ -2039,14 +2052,6 @@ const flightEl = LIVE_FLIGHT ? globeEl : filmEl;
 // where the film was deliberately never fetched. Memoised, so pressing Replay
 // twice does not pull it twice — but only a SUCCESS is remembered. A film that was
 // skipped or refused is forgotten, so that Replay can ask for it again.
-//
-// Is there a picture to show? REMEMBERED from when loadFilm() finished, not asked
-// of the player, whose readyState is about this instant and not about whether the
-// film is here: it sits at 2 once a film has finished in Firefox and Zen, and
-// drops to 1 in the middle of a seek, and every wrong answer put the parchment
-// dial back up and prepared a film that was already in memory.
-let filmHere = false;
-function hasPicture() { return LIVE_FLIGHT || (filmHere && !filmEl.error); }
 //
 // One home's copy, whole, as a Blob. Throws if it is refused, is not a video, or
 // (with `patience`) goes quiet. The last home is given no patience limit: there

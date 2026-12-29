@@ -211,6 +211,8 @@ h1 {
 /* a plate trail is only a mark at state scale — a round cap makes it read as
    a deliberate trailprint rather than a stray pixel */
 .plate-trail { fill: none; stroke-width: calc(3.4px / var(--ps, 1)); stroke-linecap: round; stroke-linejoin: round; }
+/* and each outing's dot, landing as the sheet's do */
+.plate-dot { stroke: #fffdf6; transform-box: fill-box; transform-origin: center; transform: scale(0); }
 /* an unwalked plate is cut and labelled but holds no ink yet — quieter, so it
    reads as country waiting rather than country missing */
 .inset-plate.is-unwalked { box-shadow: 0 0 0 3px rgba(226,215,187,0.4), 0 0 0 4px rgba(122,104,70,0.2), 0 4px 12px rgba(60,50,30,0.14); }
@@ -287,8 +289,9 @@ h1 {
                 opacity 0.5s ease; }
 .hero-title.show h1 span { clip-path: inset(0 -12% -30% 0); opacity: 1; }
 /* Landing without the film — a repeat visit, or reduced motion — should not
-   perform. The name is simply already written. */
-.intro-fast-forward .hero-title h1 span,
+   perform. The name is simply already written. The film says so each time it
+   lands (.no-anim). Never hang this on the page's own .intro-fast-forward: that
+   class outlives a Skip, and it made the name snap on at the end of a Replay. */
 .hero-title.no-anim h1 span { transition: none; }
 
 .scroll-hint { position: absolute; z-index: 500; left: 0; right: 0; bottom: 26px; text-align: center;

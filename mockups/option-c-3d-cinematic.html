@@ -100,7 +100,7 @@ body { margin: 0; background: #0b1013; font-family: var(--font-body); overflow: 
     const inFlight = d.FILM ? d.FILM.inked.length : d.SCHED.anf.length + 1;
     $('note').innerHTML = `${inFlight} trails inked in the flight` +
         `${d.FILM ? ' (from the record)' : ' (live cut)'}<br>` +
-        `${d.natOrder.length} trailprints nationwide`;
+        `${d.places.length} places nationwide`;
 
     await film.ready;
     $('boot').classList.add('done');

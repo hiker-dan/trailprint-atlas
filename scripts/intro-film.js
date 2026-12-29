@@ -4,7 +4,8 @@
  * Two halves joined by a cloud. The first is a baked video: a 3D flight over the
  * San Gabriels with the PCT leg inking itself and the Angeles forest lighting up
  * around it. The second is a LIVE MapLibre map: the Atlas sheet, pulling back to
- * the whole country while the rest of the trailprints draw themselves in.
+ * the whole country while a line runs out from home to every place travelled to,
+ * in the order the journeys were taken, and each one lands as a dot.
  *
  * That split is the whole design. The flight needs real satellite imagery, real
  * terrain and 30 zoom levels of tiles — measured at ~30 MB and 2,200 requests to
@@ -580,7 +581,10 @@ const PLATE_DEFS = [
       holds: (la, lo) => la > 18 && la < 23 && lo > -161 && lo < -154,
       keepRing: () => true }
 ];
-PLATE_DEFS.forEach(pd => { pd.ids = []; });
+PLATE_DEFS.forEach(pd => {
+    pd.ids = [];                       // its trails, filled below
+    pd.outings = hikes.filter(h => pd.holds(h.latitude, h.longitude));   // and everywhere stood there
+});
 // ONE predicate, asked once — a second copy of these boxes is exactly the kind
 // of drift that would put a trail on the sheet AND on a plate.
 const plateFor = (la, lo) => PLATE_DEFS.find(p => p.holds(la, lo));
@@ -597,26 +601,54 @@ geo.features.forEach(f => {
 });
 const natFC = { type: 'FeatureCollection', features: natFeatures };
 
+// A trail's FOOTPRINT: the four corners of its bounding box, not its centre.
+// The gate asks "is this trail in frame yet?", and a centre point answers a
+// different question: the PCT leg is 9.4 km end to end, so its midpoint can be
+// comfortably inside the frame while a third of the line is still off the top.
+// Watching a trail write itself out of the edge of the picture is exactly the
+// fault Danny kept catching, and it is not a timing bug, it is the gate being
+// asked about the wrong shape. Corners are enough: a line never leaves its own
+// bounding box, so if all four corners are in frame the whole trail is.
+const footOf = f => {
+    const segs = f.geometry.type === 'LineString' ? [f.geometry.coordinates] : f.geometry.coordinates;
+    let w = 180, e = -180, s = 90, n = -90;
+    segs.forEach(sg => sg.forEach(c => {
+        if (c[0] < w) w = c[0]; if (c[0] > e) e = c[0];
+        if (c[1] < s) s = c[1]; if (c[1] > n) n = c[1];
+    }));
+    return [[w, s], [e, s], [e, n], [w, n]];
+};
+
+// ===== One place per outing =================================================
 // Learned building mockup A, and it applies unchanged here: at country scale
 // most trails are a fraction of a pixel long, and a WIDE line drawn over one
 // stacks its own overlapping round caps until the alpha accumulates into an
-// opaque SQUARE. So there is no line halo on the sheet — each trail also gets a
-// point at its centre, and the round dot does the glowing.
-const natPointsFC = {
-    type: 'FeatureCollection',
-    features: natFeatures.map(f => {
-        const g = f.geometry, segs = g.type === 'LineString' ? [g.coordinates] : g.coordinates;
-        let w = 180, e = -180, s = 90, n = -90;
-        segs.forEach(sg => sg.forEach(c => {
-            if (c[0] < w) w = c[0]; if (c[0] > e) e = c[0];
-            if (c[1] < s) s = c[1]; if (c[1] > n) n = c[1];
-        }));
-        return {
-            type: 'Feature', id: f.id, properties: { color: f.properties.color },
-            geometry: { type: 'Point', coordinates: [(w + e) / 2, (s + n) / 2] }
-        };
-    })
-};
+// opaque SQUARE. So there is no line halo on the sheet. Each outing gets a
+// point instead, and the round dot does the glowing.
+//
+// The VIEWPOINTS are in this list too (December 2026). They have no recording,
+// and the film used to be built from the recordings alone, so all ten of them,
+// the Grand Canyon and Sedona included, were simply never on the map.
+//
+// `lon` is unwrapped the short way round from home: Japan lies WEST of
+// California, and a line drawn there by its plain longitude would run east
+// across the whole country instead.
+const shortWay = lon => lon + 360 * Math.round((ANCHOR[0] - lon) / 360);
+const outing = h => ({ h, n: +h.trail_id.slice(4), color: yearColor(yearOf(h.trail_id)) });
+const PLACES = natFeatures.map((f, k) => {
+    const foot = footOf(f);
+    return Object.assign(outing(byId[f.properties.trail_id]), { trail: k, foot,
+        p: [shortWay((foot[0][0] + foot[1][0]) / 2), (foot[0][1] + foot[2][1]) / 2] });
+}).concat(hikes.filter(h => !featOf[h.trail_id] && Number.isFinite(h.latitude)
+                            && !plateFor(h.latitude, h.longitude)).map(h =>
+    Object.assign(outing(h), { trail: -1, foot: [[h.longitude, h.latitude]],
+        p: [shortWay(h.longitude), h.latitude] })));
+PLACES.forEach((r, i) => { r.id = i; });
+// The country the sheet itself holds: the lower 48 and southern Canada. One far
+// hike may not stretch the frame. With Dublin counted, the landing pulled back
+// until the United States was a corner of it and a third of the picture was
+// bare parchment, because the relief stops at the edges of the continent.
+const onSheet = ([lon, lat]) => lon > -130 && lon < -60 && lat > 24 && lat < 56;
 
 // Every tile URL either map asks for while `collecting` is on. See warmFlight().
 const flightUrls = [], seenUrl = new Set();
@@ -656,8 +688,7 @@ const atlasMap = new maplibregl.Map({
                 tileSize: 256, maxzoom: RELIEF_MAX, bounds: US_BOUNDS
             },
             states: { type: 'geojson', data: statesFC },
-            nat: { type: 'geojson', data: natFC, tolerance: 0 },
-            natpt: { type: 'geojson', data: natPointsFC, tolerance: 0 }
+            nat: { type: 'geojson', data: natFC, tolerance: 0 }
         },
         layers: [
             // ---- THE PARCHMENT IS PAINTED IN THE SHADER, NOT BLENDED ON TOP ----
@@ -696,13 +727,9 @@ const atlasMap = new maplibregl.Map({
             { id: 'nat-core', type: 'line', source: 'nat',
               layout: { 'line-cap': 'round', 'line-join': 'round' },
               paint: { 'line-color': ['get', 'color'], 'line-width': 2,
-                       'line-opacity': ['case', ['boolean', ['feature-state', 'on'], false], 1, 0] } },
-            { id: 'nat-halo', type: 'circle', source: 'natpt',
-              paint: { 'circle-color': ['get', 'color'], 'circle-blur': 1, 'circle-opacity': 0.32,
-                       'circle-radius': ['case', ['boolean', ['feature-state', 'on'], false], 5.5, 0] } },
-            { id: 'nat-dot', type: 'circle', source: 'natpt',
-              paint: { 'circle-color': ['get', 'color'],
-                       'circle-radius': ['case', ['boolean', ['feature-state', 'on'], false], 1.5, 0] } }
+                       'line-opacity': ['case', ['boolean', ['feature-state', 'on'], false], 1, 0] } }
+            // (the journeys and the dots go on top, in "The ending", once the
+            // sheet's camera exists to time them by)
         ]
     }
 });
@@ -759,43 +786,17 @@ setSheetDetail(true);
 // paint properties above, where it costs nothing — see the note on the
 // `parchment` layer for why a blend over a moving map is so expensive.)
 
-// Order the national reveal outward from the HERO TRAIL — the same point the
-// flight spiralled around, not a hardcoded downtown LA that no longer means
-// anything now the film opens on the PCT.
-//
-// And critically, the sheet must OPEN with everything the satellite half already
-// inked already inked. Starting the count at zero made the hero and all 33
-// Angeles trails wink out as the cloud lifted and then draw themselves a second
-// time, which reads as the film forgetting what it had just shown you.
-// PRE_LIT is that carried-over set; the reveal begins from there and expands.
+// The sheet must OPEN with everything the satellite half already inked already
+// inked. Starting from nothing made the hero and all the Angeles trails wink out
+// as the cloud lifted and then draw themselves a second time, which reads as the
+// film forgetting what it had just shown you. That carried-over set is each
+// place's `pre`, read off the film record (see SCHED).
 const centroidOf = f => {
     const segs = f.geometry.type === 'LineString' ? [f.geometry.coordinates] : f.geometry.coordinates;
     let sx = 0, sy = 0, n = 0;
     segs.forEach(s => s.forEach(c => { sx += c[0]; sy += c[1]; n++; }));
     return [sx / n, sy / n];
 };
-// A trail's FOOTPRINT — the four corners of its bounding box — not its centre.
-// The gate asks "is this trail in frame yet?", and a centre point answers a
-// different question: the PCT leg is 9.4 km end to end, so its midpoint can be
-// comfortably inside the frame while a third of the line is still off the top.
-// Watching a trail write itself out of the edge of the picture is exactly the
-// fault Danny kept catching, and it is not a timing bug — it is the gate being
-// asked about the wrong shape. Corners are enough: a line never leaves its own
-// bounding box, so if all four corners are in frame the whole trail is.
-const footOf = f => {
-    const segs = f.geometry.type === 'LineString' ? [f.geometry.coordinates] : f.geometry.coordinates;
-    let w = 180, e = -180, s = 90, n = -90;
-    segs.forEach(sg => sg.forEach(c => {
-        if (c[0] < w) w = c[0]; if (c[0] > e) e = c[0];
-        if (c[1] < s) s = c[1]; if (c[1] > n) n = c[1];
-    }));
-    return [[w, s], [e, s], [e, n], [w, n]];
-};
-const natCentroid = natFeatures.map(centroidOf);
-const natFoot = natFeatures.map(footOf);
-// natOrder is built further down, once the sheet's camera exists — the order is
-// decided by WHEN EACH TRAIL ENTERS THE FRAME, which cannot be known here.
-
 // ===== The 3D world (the flight) ============================================
 // Every tile URL the film asks for while `collecting` is on. See warmFlight().
 // (declared above atlasMap so BOTH maps can be hooked — the sheet now travels
@@ -994,12 +995,12 @@ if (!FAST_FORWARD && !skipped()) loadFilm();
 //
 // Without the record it would go wrong in two ways, and both are silent:
 //
-//  1. **A new Angeles hike would be claimed by the flight.** PRE_LIT used to be
-//     re-derived by walking the flight's camera and asking which trails came
-//     into frame. A new hike near the hero would clear that gate, the sheet
-//     would open already carrying it — and the video never drew it. A trail
-//     that appears out of nowhere under the cloud is exactly the fault this
-//     whole schedule exists to prevent.
+//  1. **A new Angeles hike would be claimed by the flight.** What the sheet
+//     inherits used to be re-derived by walking the flight's camera and asking
+//     which trails came into frame. A new hike near the hero would clear that
+//     gate, the sheet would open already carrying it, and the video never drew
+//     it. A trail that appears out of nowhere under the cloud is exactly the
+//     fault this whole schedule exists to prevent.
 //  2. **A new hike outside the current bounds would desync the video.** The
 //     landing frame is fitted to the trails, so one hike in Florida widens it,
 //     which changes the ramp's span, which changes the zoom at every moment of
@@ -1336,22 +1337,24 @@ applyPin();
 // and atlasStart is also from the record, so the handover is untouched.
 // `?pad=` to compare landings live.
 const PAD = (v => v === null ? 0.12 : +v)(new URLSearchParams(location.search).get('pad'));
-const atlasEnd = (() => {
+//
+// A FUNCTION, because the answer belongs to one window size and windows change
+// (see refit). `atlasEnd` itself is only ever UPDATED, never replaced: the zoom
+// curve and the measuring harness both hold on to the object.
+function landingFrame() {
     let w = 180, e = -180, s = 90, n = -90;
-    natFeatures.forEach(f => {
-        const g = f.geometry, segs = g.type === 'LineString' ? [g.coordinates] : g.coordinates;
-        segs.forEach(sg => sg.forEach(c => {
-            if (c[0] < w) w = c[0]; if (c[0] > e) e = c[0];
-            if (c[1] < s) s = c[1]; if (c[1] > n) n = c[1];
-        }));
-    });
+    PLACES.filter(r => onSheet(r.p)).forEach(r => r.foot.forEach(c => {
+        if (c[0] < w) w = c[0]; if (c[0] > e) e = c[0];
+        if (c[1] < s) s = c[1]; if (c[1] > n) n = c[1];
+    }));
     // Leaflet's `bounds.pad(0.18)`, which is what home.js calls: grow the box by
     // 18% of its own width and height on EACH side.
     const px = (e - w) * PAD, py = (n - s) * PAD;
     const cam = atlasMap.cameraForBounds([[w - px, s - py], [e + px, n + py]], { padding: 0 });
     return cam ? { center: [cam.center.lng, cam.center.lat], zoom: cam.zoom }
                : { center: [-98.58, 39.82], zoom: 3.9 };
-})();
+}
+const atlasEnd = landingFrame();
 
 // ---- Cutting the plates -----------------------------------------------------
 // Each plate is its own little sheet: its own projection, its own scale, a
@@ -1361,7 +1364,7 @@ const atlasEnd = (() => {
 // whatever size it is cut at.
 const SVGNS = 'http://www.w3.org/2000/svg';
 const PLATE_MAX_W = 150, PLATE_MAX_H = 136;
-const plateItems = [];
+const plateItems = [], plateDots = [];
 {
     const K = 4096;
     const pr = ([lo, la]) => {
@@ -1376,7 +1379,7 @@ const plateItems = [];
         holders[c] = el;
     });
     PLATE_DEFS.forEach(pd => {
-        if (!pd.ids.length && !pd.reserved) return;
+        if (!pd.outings.length && !pd.reserved) return;
         let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
         const grow = ([x, y]) => { if (x < x0) x0 = x; if (x > x1) x1 = x;
                                    if (y < y0) y0 = y; if (y > y1) y1 = y; };
@@ -1404,7 +1407,7 @@ const plateItems = [];
         const sc = Math.min(PLATE_MAX_W / pw, PLATE_MAX_H / ph);
 
         const box = document.createElement('div');
-        box.className = 'inset-plate' + (pd.ids.length ? '' : ' is-unwalked');
+        box.className = 'inset-plate' + (pd.outings.length ? '' : ' is-unwalked');
         box.style.width = Math.round(pw * sc) + 'px';
         box.style.height = Math.round(ph * sc) + 'px';
         const psvg = document.createElementNS(SVGNS, 'svg');
@@ -1436,6 +1439,14 @@ const plateItems = [];
             // after the plate has been laid down (see revealPlates).
             plateItems.push({ p: path });
         });
+        // The same dots as the sheet, viewpoints included, newest on top.
+        pd.outings.slice().sort((a, b) => +a.trail_id.slice(4) - +b.trail_id.slice(4)).forEach(h => {
+            const [cx, cy] = pr([h.longitude, h.latitude]);
+            const dot = svgEl('circle', { class: 'plate-dot', cx, cy, r: 3.6 / sc,
+                'stroke-width': 1.4 / sc, fill: yearColor(yearOf(h.trail_id)) });
+            psvg.appendChild(dot);
+            plateDots.push(dot);
+        });
         const label = document.createElement('div');
         label.className = 'ip-label';
         label.textContent = pd.label;
@@ -1452,11 +1463,14 @@ const plateHolders = Array.from(document.querySelectorAll('.inset-plates'));
 // them in over a country still pulling back reads as a card floating on a moving
 // map; the film lands, and only then does a plate settle into its corner and
 // take its ink.
-const primePlates = () => plateItems.forEach(o => {
-    o.p.style.transition = 'none';
-    o.p.style.strokeDasharray = o.len;
-    o.p.style.strokeDashoffset = o.len;
-});
+const primePlates = () => {
+    plateItems.forEach(o => {
+        o.p.style.transition = 'none';
+        o.p.style.strokeDasharray = o.len;
+        o.p.style.strokeDashoffset = o.len;
+    });
+    plateDots.forEach(c => { c.style.transition = 'none'; c.style.transform = 'scale(0)'; });
+};
 let plateTimer = null;
 function revealPlates(animated) {
     clearTimeout(plateTimer);
@@ -1468,6 +1482,11 @@ function revealPlates(animated) {
         o.p.style.strokeDashoffset = '0';
     });
     if (animated) plateTimer = setTimeout(ink, 820); else ink();
+    plateDots.forEach((c, i) => {
+        c.style.transition = animated
+            ? `transform 0.5s cubic-bezier(0.3, 1.7, 0.5, 1) ${900 + i * 110}ms` : 'none';
+        c.style.transform = 'scale(1)';
+    });
 }
 function hidePlates() {
     clearTimeout(plateTimer);
@@ -1602,6 +1621,10 @@ inkHero(0);
 // (see RAMP_R0) — which, because the ramp's total distance is fixed, makes the
 // opening brisker AND the later stretch gentler in one move. It is still one
 // monotonic ramp; no part of it ever slows down and speeds up again.
+//
+// It is the SCALE the flight was cut on, and no longer the film's length: the
+// film ends at QEND, about 34 s. Do not "correct" this number to match. Every
+// moment of the recorded flight is a fraction of it.
 const D = 42000;
 // S1 is no longer a boundary the camera cares about — the spiral is continuous —
 // but the film still needs to know when the trail stops being the subject and
@@ -1764,9 +1787,13 @@ function setAtlasView(zoom) {
 // (hidden burst)–decelerate–stop. Every one of those joints is a place the eye
 // reads a new shot starting. Smooth pieces do not add up to a smooth whole.
 //
-// So there is now exactly ONE zoom curve for the entire film, and the two maps
-// each render their stretch of it. The cloud does not interrupt the zoom; it
-// merely happens to be passing while the zoom continues underneath.
+// So the zoom is one curve, and the cloud does not interrupt it: it merely
+// happens to be passing while the widening continues underneath.
+//
+// Since December 2026 this curve is the FLIGHT's alone. The sheet used to ride
+// its second half, and now has a shorter one of its own (see "The ending's
+// clock"). The rule survives the change: the sheet is already moving when it
+// takes over inside the white, gathers speed once, and settles once.
 //
 // The curve is a RAMP, in Danny's word: the rate of widening rises steadily and
 // monotonically from start to finish, never falling. Written as rate(x) =
@@ -1840,18 +1867,6 @@ const rampSolve = P => {
 // the cloud in the wrong place — which is exactly the sort of drift that put a
 // half-transparent veil over the ugliest four seconds of the last cut.
 const S2 = rampSolve((Z_START - HANDOFF_Z) / Z_SPAN);
-// How far through the ramp the hand-off happens. The SHEET rides the rest of
-// that same curve — same shape, same taper, same lack of any joint — stretched
-// onto whatever distance today's data actually asks for.
-//
-// Written this way it is algebraically IDENTICAL to the old
-// `zoomOf(q) - Z_OFFSET` whenever Z_SPAN is the live one (both are linear in
-// rampAt(q) through the same two points, atlasStart.zoom at R2 and atlasEnd.zoom
-// at 1) — so nothing about the film changes. What it buys is that the sheet can
-// now land somewhere the video knows nothing about.
-const R2 = rampAt(S2);
-const sheetZoom = q =>
-    atlasStart.zoom - (atlasStart.zoom - atlasEnd.zoom) * clamp01((rampAt(q) - R2) / (1 - R2));
 // Tightened hard: the whole cloud is now 6.5s rather than 14.2s, of which only
 // ~1.1s is the full white-out. The mask does not need longer than that — the
 // swap underneath it is a single frame — and every extra second was time spent
@@ -1867,6 +1882,46 @@ const S4 = S2 + 0.015;           // the swap, inside the hold, invisible
 // sheet was arriving with more on it than the satellite view had shown.
 const SHROUD_IN  = CLOUD_IN + 0.5 * (CLOUD_FULL - CLOUD_IN);
 const SHROUD_OUT = CLOUD_HOLD + 0.5 * (CLOUD_OUT - CLOUD_HOLD);
+
+// ===== The ending's clock ===================================================
+// Danny, December 2026, from four endings played side by side: JOURNEYS FROM
+// HOME. The sheet used to ride the rest of the flight's own ramp, which meant 17
+// seconds of pulling back over a mostly empty map while the trails shrank to
+// specks. It now takes about nine, and the empty country is filled by a line
+// running out to each place he travelled to hike.
+//
+// The clock is seconds since the cut at S4, and NOTHING BEFORE S4 MAY LEARN OF
+// IT. q goes on meaning "seconds / 42", because the video was cut on that scale
+// and its zoom, its ink and its cloud are all read off it. So the film now ends
+// at QEND (33.7 s), short of 1, and everything past QEND is the landed sheet:
+// seek(1) and renderAt(1) still mean "finished". Safe to retune without
+// recording anything again.
+const TAIL_S = 11.4;
+const QEND = S4 + TAIL_S / (D / 1000);
+const tailSecs = q => (q - S4) * D / 1000;
+const TAIL_OPEN = tailSecs(SHROUD_OUT);      // the cloud is thin enough to see through
+// The pull-back gathers speed until RISE and starts to settle at FALL, both as
+// fractions of the tail. It opens at 45% of full speed rather than from rest,
+// because a veil that lifts onto a stationary map reads as a cut. Integrated
+// into a table and normalised, like the ramp, so it always lands exactly.
+const TAIL_RISE = 0.26, TAIL_FALL = 0.32;
+const smooth = s => s * s * (3 - 2 * s);
+const tailLUT = (() => {
+    const c = new Float64Array(RAMP_N + 1);
+    const rate = x => (0.45 + 0.55 * smooth(clamp01(x / TAIL_RISE)))
+                    * (1 - smooth(clamp01((x - TAIL_FALL) / (1 - TAIL_FALL))));
+    for (let i = 1; i <= RAMP_N; i++)
+        c[i] = c[i - 1] + (rate((i - 1) / RAMP_N) + rate(i / RAMP_N)) / 2;
+    return c.map(v => v / c[RAMP_N]);
+})();
+// Both ends are read when asked, never copied: atlasEnd moves with the window,
+// and atlasStart is wherever the video's last frame stands.
+const tailZoom = t => {
+    const x = clamp01(t / TAIL_S) * RAMP_N, i = Math.min(RAMP_N - 1, Math.floor(x));
+    const done = tailLUT[i] + (tailLUT[i + 1] - tailLUT[i]) * (x - i);
+    return atlasStart.zoom - (atlasStart.zoom - atlasEnd.zoom) * done;
+};
+const sheetZoom = q => tailZoom(tailSecs(q));
 // Late and gentle: it is depth, not a mask. It used to start at 0.22 and reach
 // full at 0.40, which is when the film's own cloud is still 5 seconds away —
 // and a thickening white sky that early reads as arriving at the cloud early.
@@ -1959,7 +2014,7 @@ const bez = (p0, p1, p2, t) => {
             m * m * p0[1] + 2 * m * t * p1[1] + t * t * p2[1]];
 };
 
-let raf = null, running = false, t0 = 0, anfLit = 0, natLit = 0, globeParked = false;
+let raf = null, running = false, t0 = 0, anfLit = 0, globeParked = false;
 // (titleEl / btn / hintEl / creditEl and the layer elements are all built or
 // adopted up in "The stage", before any of the film exists.)
 // Whichever surface is carrying the flight. Everything downstream crossfades
@@ -1985,10 +2040,13 @@ const flightEl = LIVE_FLIGHT ? globeEl : filmEl;
 // twice does not pull it twice — but only a SUCCESS is remembered. A film that was
 // skipped or refused is forgotten, so that Replay can ask for it again.
 //
-// Is there a picture to show? 2, "a frame is decoded", and not 3: a film that
-// has finished sits at 2 in Firefox and Zen, and asking for 3 made every Replay
-// there fetch it afresh.
-function hasPicture() { return LIVE_FLIGHT || (!filmEl.error && filmEl.readyState >= 2); }
+// Is there a picture to show? REMEMBERED from when loadFilm() finished, not asked
+// of the player, whose readyState is about this instant and not about whether the
+// film is here: it sits at 2 once a film has finished in Firefox and Zen, and
+// drops to 1 in the middle of a seek, and every wrong answer put the parchment
+// dial back up and prepared a film that was already in memory.
+let filmHere = false;
+function hasPicture() { return LIVE_FLIGHT || (filmHere && !filmEl.error); }
 //
 // One home's copy, whole, as a Blob. Throws if it is refused, is not a video, or
 // (with `patience`) goes quiet. The last home is given no patience limit: there
@@ -2065,7 +2123,9 @@ function loadFilm() {
             filmEl.addEventListener('error', go, { once: true });
             setTimeout(go, 8000);
         });
-        if (!hasPicture()) filmPromise = null;
+        // 2, "a frame is decoded", and not 3: Firefox may never claim more.
+        filmHere = !filmEl.error && filmEl.readyState >= 2;
+        if (!filmHere) filmPromise = null;
     })();
     return filmPromise;
 }
@@ -2303,31 +2363,18 @@ function penIdle(map, pen) {
     pen.layers.forEach(lid => map.setPaintProperty(lid, 'line-opacity', 0));
 }
 
-function setNatLit(n) {
-    if (n === natLit) return;
-    const from = Math.min(natLit, n), to = Math.max(natLit, n);
-    for (let i = from; i < to; i++) {
-        const st = { on: n > natLit };
-        atlasMap.setFeatureState({ source: 'nat', id: natOrder[i].id }, st);
-        atlasMap.setFeatureState({ source: 'natpt', id: natOrder[i].id }, st);
-    }
-    natLit = n;
-}
-
 // ===== The reveal schedule ==================================================
-// When each trail starts being written, and how long its stroke takes. Both
-// halves are gated the same way now: Danny's note was that the Angeles trails
-// were fully inked before the camera had pulled back far enough to show them,
-// which is the same fault the sheet had.
+// When each Angeles trail starts being written, and how long its stroke takes.
+// This is the FLIGHT's, so it is only worked out when the flight is really being
+// flown, and in video mode all it hands on is `inked`: what the video drew. The
+// sheet keeps its own time, in "The ending". Danny's note was that the Angeles
+// trails were fully inked before the camera had pulled back far enough to show
+// them, hence the gate.
 // A stroke takes ~0.7s, in film units. It is deliberately brisk: 32 Angeles
 // trails have to be written between the moment the frame reaches them and the
 // moment the cloud closes, and a longer stroke needs either more pens running at
 // once or a queue that overruns the cloud — which is where a slower one landed.
 const DRAW_Q = 0.7 / (D / 1000);
-// Below this sheet zoom a trail is a handful of pixels and drawing it is pixels
-// nobody can read, so it simply arrives as its dot. Chosen from the arithmetic:
-// at z7 a typical 5 km outing is about 10 screen px, and by z6 it is 5.
-const DOT_Z = 6.3;
 // trail_id per anfFC feature index, so the schedule can name which ones inked
 const ANF_DRAWN_IDS = ANF_IDS.filter(id => id !== HERO_ID);
 const anfCentroid = anfFC.features.map(centroidOf);
@@ -2343,11 +2390,18 @@ const footIn = (map, pts, cx, cy, frac) => {
     return true;
 };
 const SCHED = (() => {
-    const ac = atlasMap.getCanvas(), gc = globe ? globe.getCanvas() : ac;
+    // WHAT THE SHEET INHERITS IS A FACT ABOUT THE VIDEO, not a conclusion drawn
+    // from today's data. In video mode it is read straight off the film record;
+    // only a live cut re-derives it, and the renderer then writes down what this
+    // cut actually drew. Getting this from the schedule instead is what would
+    // break the first time a hike was added near the hero: it would clear the
+    // flight's gate, the sheet would open already carrying it, and the video
+    // would never have drawn it.
+    if (!LIVE_FLIGHT) return { anf: [], inked: (FILM && FILM.inked) || [HERO_ID] };
+
+    const gc = globe.getCanvas();
     const gx = gc.clientWidth / 2, gy = gc.clientHeight / 2;
-    const ax = ac.clientWidth / 2, ay = ac.clientHeight / 2;
     const anfIn = new Array(anfCentroid.length).fill(null);
-    const natIn = new Array(natCentroid.length).fill(null);
     const N = 240;
 
     // ---- pass 1: when does each trail come comfortably into frame? ----------
@@ -2373,31 +2427,14 @@ const SCHED = (() => {
     for (let i = 0; i <= N; i++) {
         const q = i / N;
         cameraAt(q);
-        // In video mode the flight is a finished picture and its gates are a
-        // matter of record, not of derivation — so this half of the walk is
-        // skipped outright, which also takes it off the boot.
-        if (LIVE_FLIGHT && q < S2) for (let k = 0; k < anfFoot.length; k++) {
+        if (q < S2) for (let k = 0; k < anfFoot.length; k++) {
             if (anfIn[k] !== null) continue;
             // Genuinely on screen, WHOLE, with room to be watched rather than
             // glimpsed at the edge as it goes past.
             if (footIn(globe, anfFoot[k], gx, gy, 0.82)) anfIn[k] = q;
         }
-        if (q >= S4) {
-            // The buffer opens up as the sheet widens — early on the frame is
-            // tight and a trail needs real room to be read, late on the country
-            // is full of them and the corners are usable. But it never reaches
-            // 1: at 1 the gate says "any part of the edge will do", which is the
-            // same as having no buffer at all, and a trail would be free to ink
-            // itself in the outermost pixel of the picture.
-            const buf = lerp(0.68, 0.90, (q - S4) / (1 - S4));
-            for (let k = 0; k < natFoot.length; k++) {
-                if (natIn[k] !== null) continue;
-                if (footIn(atlasMap, natFoot[k], ax, ay, buf)) natIn[k] = q;
-            }
-        }
     }
     if (terrain) { globe.setTerrain(terrain); applyPin(); }
-    for (let k = 0; k < natIn.length; k++) if (natIn[k] === null) natIn[k] = 1;
 
     // ---- pass 2: the flight's cascade --------------------------------------
     // The clock paces the fill, the gate stops it running ahead of the camera,
@@ -2461,45 +2498,7 @@ const SCHED = (() => {
     // identical to the flight's closing one.
     const anfKept = anfRows.filter(r => r.start + DRAW_Q <= SHROUD_IN);
 
-    // ---- pass 3: the sheet -------------------------------------------------
-    // WHAT THE SHEET INHERITS IS A FACT ABOUT THE VIDEO, not a conclusion drawn
-    // from today's data. In video mode it is read straight off the film record;
-    // only a live cut re-derives it, and the renderer then writes down what this
-    // cut actually drew. Getting this from the schedule instead is what would
-    // break the first time a hike was added near the hero: it would clear the
-    // flight's gate, the sheet would open already carrying it, and the video
-    // would never have drawn it.
-    const inked = (FILM && FILM.inked)
-        ? new Set(FILM.inked)
-        : new Set([HERO_ID, ...anfKept.map(r => ANF_DRAWN_IDS[r.k])]);
-    const natRows = natIn.map((qq, k) => ({ k, gate: qq, pre: inked.has(natFeatures[k].properties.trail_id) }))
-                         .sort((a, b) => (b.pre - a.pre) || (a.gate - b.gate));
-    const preN = natRows.filter(r => r.pre).length;
-    const N_GAP = Math.max(DRAW_Q / (aPens.length * 0.8),
-                           // two strokes' margin, so the last trail lands with
-                           // room rather than being cut off by the final frame
-                           (1 - SHROUD_OUT - 2 * DRAW_Q) / Math.max(1, natRows.length - preN));
-    let ni = preN, nLast = -9;
-    for (let i = 0; i <= N * 3; i++) {
-        const q = i / (N * 3);
-        // Nothing new on the sheet until the veil has thinned enough to watch it
-        // happen. The sheet takes over at S4, deep inside the cloud, and any
-        // trail released between there and here would draw itself unseen.
-        if (q < SHROUD_OUT) continue;
-        const nu = ease(clamp01((q - SHROUD_OUT) / (1 - SHROUD_OUT)), 1.25, 1.4);
-        while (ni < natRows.length && ni < preN + Math.round(nu * (natRows.length - preN))
-               && natRows[ni].gate <= q) {
-            nLast = Math.max(q, nLast + N_GAP);
-            natRows[ni++].start = nLast;
-        }
-    }
-    natRows.forEach(r => { if (r.start === undefined) r.start = r.pre ? 0 : 1; });
-    // Anything the flight already inked is simply THERE when the sheet appears.
-    natRows.forEach(r => { if (r.pre) r.start = 0; });
-
-    // A sheet trail only earns a pen if it is still big enough to read when its
-    // turn comes; otherwise its stroke is zero-length and it arrives as a dot.
-    natRows.forEach(r => { r.draw = (!r.pre && sheetZoom(r.start) > DOT_Z) ? DRAW_Q : 0; });
+    const inked = [HERO_ID, ...anfKept.map(r => ANF_DRAWN_IDS[r.k])];
     anfKept.forEach(r => { r.draw = DRAW_Q; });
 
     // Ordered by when each FINISHES, so "done" stays a prefix and the static
@@ -2510,23 +2509,233 @@ const SCHED = (() => {
                      case: anfFC.features[r.k].properties.case,
                      body: anfFC.features[r.k].properties.body,
                      geom: anfFC.features[r.k] }));
-    const nat = natRows.slice().sort((a, b) => (b.pre - a.pre) ||
-                                     ((a.start + a.draw) - (b.start + b.draw)))
-        .map(r => ({ id: natFeatures[r.k].id, start: r.start, draw: r.draw, pre: r.pre, gate: r.gate, k: r.k,
-                     color: natFeatures[r.k].properties.color,
-                     geom: natFeatures[r.k] }));
-    return { anf, nat, preN, inked: [...inked],
+    return { anf, inked,
              // for the harness: how many the flight COULD have told vs did
              diag: { gated: anfRows.length, kept: anfKept.length, aFirstGate,
                      starts: anfRows.map(r => +r.start.toFixed(4)) } };
 })();
-const PRE_LIT = SCHED.preN;
+{
+    const inked = new Set(SCHED.inked);
+    PLACES.forEach(r => { r.pre = inked.has(r.h.trail_id); });
+}
 
 // The live flight's box holds nothing in video mode, so it leaves the page's
 // layers altogether.
 if (!LIVE_FLIGHT) globeEl.style.display = 'none';
 const anfOrder = SCHED.anf;      // setAnfLit lights a prefix of this
-const natOrder = SCHED.nat;      // setNatLit lights a prefix of this
+
+// ===== The ending: journeys from home =======================================
+// What happens on the sheet, in three parts that overlap:
+//
+//   · the rest of the home trails finish writing themselves, nearest first;
+//   · a line in the year's ink runs out from the hero's trailhead to every place
+//     travelled to, one per journey, in the order they were taken;
+//   · each outing lands as a DOT, the way the interactive map draws one, and a
+//     trail folds into its dot as it gets too small to read.
+//
+// The lines are plain curves, not the roads. Everything is worked out from
+// hikes.json, so a trip logged tomorrow draws its own line in its own turn, and
+// everything is a function of t (seconds since the cut), so seeking lands on
+// exactly the right picture, as it does in the flight.
+//
+// `ANCHOR` stands for home on purpose. It is a public trailhead.
+const FAR_KM = 110;                    // past every day hike from home (Malibu, 97 km), just short of Red Rock Canyon
+const SAME_PLACE_KM = 60;              // one dot-sized spot at country scale: one stop on a journey
+const kmApart = (a, b) => Math.hypot(
+    (b[0] - a[0]) * 111.32 * Math.cos((a[1] + b[1]) / 2 * Math.PI / 180), (b[1] - a[1]) * 111.32);
+// atlas-data.js's compareHikesChrono by another road: the cutting room does not
+// load that file. Same-day outings go in the order they were numbered.
+const inOrder = (a, b) => a.h.date_completed < b.h.date_completed ? -1
+                        : a.h.date_completed > b.h.date_completed ? 1 : a.n - b.n;
+PLACES.forEach(r => { r.far = kmApart(ANCHOR, r.p); r.away = !r.pre && r.far >= FAR_KM; });
+
+// ---- the journeys, which owe nothing to the window's size -------------------
+const journeys = (() => {
+    const home = PLACES.filter(r => !r.away).sort(inOrder);
+    // Alaska's outings live on their own plate, but the journey there is still a
+    // journey: its line leaves the sheet, and the plate answers it at the end.
+    const away = PLACES.filter(r => r.away).concat(...PLATE_DEFS.map(pd => pd.outings.map(h =>
+        Object.assign(outing(h), { p: [shortWay(h.longitude), h.latitude] })))).sort(inOrder);
+    const trips = new Map();
+    away.forEach(r => {
+        const key = r.h.trip_tag || r.h.trail_id;
+        if (trips.has(key)) trips.get(key).push(r); else trips.set(key, [r]);
+    });
+
+    const reached = [], out = [], returns = [];
+    trips.forEach(rows => {
+        const stops = [];
+        rows.forEach(r => {
+            const s = stops.find(q => kmApart(q.p, r.p) < SAME_PLACE_KM);
+            if (s) s.rows.push(r); else stops.push({ p: r.p, rows: [r] });
+        });
+        // Joshua Tree has been visited over and over. One line, not a dozen.
+        if (stops.every(s => reached.some(p => kmApart(p, s.p) < SAME_PLACE_KM))) { returns.push(rows); return; }
+        stops.forEach(s => reached.push(s.p));
+        // Off the sheet one stop is as good as five: nobody can see the others.
+        const drawn = stops.filter((s, i) => onSheet(s.p) || !i || onSheet(stops[i - 1].p));
+        // Before the first hike at home, the road ran TOWARD home.
+        const inbound = home.length > 0 && inOrder(rows[0], home[0]) < 0;
+        const path = drawn.map(s => s.p);
+        if (inbound) path.push(ANCHOR); else path.unshift(ANCHOR);
+
+        // each leg bows a little, always the same way up, 48 steps to a leg
+        const pts = [], ends = [0];
+        for (let i = 1; i < path.length; i++) {
+            const a = [mx(path[i - 1][0]), my(path[i - 1][1])], b = [mx(path[i][0]), my(path[i][1])];
+            const dx = b[0] - a[0], dy = b[1] - a[1], bow = dx >= 0 ? 0.16 : -0.16;
+            const m = [(a[0] + b[0]) / 2 + dy * bow, (a[1] + b[1]) / 2 - dx * bow];
+            for (let j = i > 1 ? 1 : 0; j <= 48; j++) pts.push(bez(a, m, b, j / 48));
+            ends.push(pts.length - 1);
+        }
+        const run = [0];
+        for (let i = 1; i < pts.length; i++)
+            run.push(run[i - 1] + Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]));
+        out.push({ rows, stops, drawn, inbound, ends, run, color: rows[0].color,
+                   line: pts.map(q => [imx(q[0]), imy(q[1])]) });
+    });
+
+    // They set out evenly spaced and overlap. A longer road takes longer, but
+    // nothing like in proportion, or Vermont would still be going at the title.
+    const first = TAIL_OPEN + 0.7, gap = (TAIL_S - 2.3 - first) / Math.max(1, out.length - 1);
+    out.forEach((g, k) => {
+        const whole = g.run[g.run.length - 1];
+        g.from = first + k * gap;
+        g.takes = 0.55 + Math.min(1.15, whole * 7);
+        // When does the tip reach a point `f` of the way along? smooth(), undone.
+        const when = f => {
+            let lo = 0, hi = 1;
+            for (let i = 0; i < 24; i++) { const m = (lo + hi) / 2; if (smooth(m) < f) lo = m; else hi = m; }
+            return g.from + g.takes * hi;
+        };
+        g.stops.forEach(s => {
+            const i = g.drawn.indexOf(s);
+            const at = i < 0 ? g.from + g.takes : when(g.run[g.ends[g.inbound ? i : i + 1]] / whole);
+            s.rows.forEach((r, j) => { r.lands = at + j * 0.05; });
+        });
+    });
+    // A return lands on the dot already there, half a second after it.
+    returns.forEach(rows => rows.forEach((r, i) => {
+        const before = away.filter(q => q.lands !== undefined && kmApart(q.p, r.p) < SAME_PLACE_KM);
+        r.lands = Math.min(...before.map(q => q.lands)) + 0.5 + i * 0.05;
+    }));
+    return out;
+})();
+
+// ---- when each outing lands, for the window as it stands ---------------------
+const STROKE_S = 0.55;                 // a trail big enough to read is written first
+const HOME_BY = 5.4;                   // seconds after the cut: the home trails are done
+function planEnding() {
+    const W = atlasEl.clientWidth, H = atlasEl.clientHeight;
+    const inFrame = (t, foot) => {
+        const z = tailZoom(t), c = sheetView(z), k = 512 * Math.pow(2, z);
+        return foot.every(p => Math.abs((mx(p[0]) - c.x) * k) < W * 0.47
+                            && Math.abs((my(p[1]) - c.y) * k) < H * 0.47);
+    };
+    // Nothing starts under the cloud, and nothing before the frame holds all of
+    // it: a trail nobody could see drawn should not have been drawn.
+    const gate = foot => {
+        for (let t = TAIL_OPEN; t < TAIL_S - 1.2; t += 0.05) if (inFrame(t, foot)) return t;
+        return TAIL_S - 1.2;
+    };
+    const fresh = PLACES.filter(r => !r.pre).sort(inOrder);
+    const near = fresh.filter(r => !r.away);
+    PLACES.forEach(r => { r.pen = -1; r.start = r.pre ? 0 : r.lands; });
+    near.forEach(r => { r.gate = gate(r.foot); });
+    near.sort((a, b) => a.gate - b.gate || a.far - b.far).forEach((r, i) => {
+        r.start = Math.max(r.gate, TAIL_OPEN + (HOME_BY - TAIL_OPEN) * i / near.length);
+    });
+    const freeAt = aPens.map(() => -9);
+    fresh.sort((a, b) => a.start - b.start).forEach(r => {
+        r.start = Math.min(r.start, TAIL_S - 0.75);
+        if (r.trail < 0 || tailZoom(r.start) < 7.2) return;      // too small to read: just its dot
+        const pen = freeAt.findIndex(free => free <= r.start);
+        if (pen < 0) return;                                     // every pen is busy: just its dot
+        freeAt[pen] = r.start + STROKE_S;
+        r.pen = pen;
+        r.start += STROKE_S;                                     // the dot lands as the stroke ends
+    });
+}
+planEnding();
+
+// ---- its layers, over the trails ----------------------------------------------
+journeys.forEach((g, k) => {
+    g.id = 'journey-' + k;
+    atlasMap.addSource(g.id, { type: 'geojson', lineMetrics: true, tolerance: 0,
+        data: { type: 'Feature', properties: {}, geometry: { type: 'LineString', coordinates: g.line } } });
+    const lay = (id, color, width) => atlasMap.addLayer({ id, type: 'line', source: g.id,
+        layout: { 'line-cap': 'round', 'line-join': 'round' },
+        paint: { 'line-width': width, 'line-opacity': 0, 'line-gradient': grad(color, 0) } });
+    lay(g.id + '-case', '#fffdf6', 4.4);       // a sliver of paper under the ink, so crossings read
+    lay(g.id, g.color, 1.9);
+});
+atlasMap.addSource('places', { type: 'geojson', data: { type: 'FeatureCollection', features: PLACES.map(r => ({
+    type: 'Feature', id: r.id, properties: { color: r.color, n: r.n },
+    geometry: { type: 'Point', coordinates: r.p } })) } });
+{
+    // `s` is the dot's size as it lands (0, a little past 1, then 1) and `r` is
+    // how far its ring has spread (1 is gone). Both are set in drawEnding.
+    const S = ['coalesce', ['feature-state', 's'], 0], R = ['coalesce', ['feature-state', 'r'], 1];
+    const DOT = 5;                     // the interactive map's dot, near enough, cream ring and all
+    const byZoom = f => ['interpolate', ['linear'], ['zoom'], 4, f(1), 6.2, f(0.95), 7.4, f(0.78), 8.5, f(0)];
+    const dots = (id, paint) => atlasMap.addLayer({ id, type: 'circle', source: 'places',
+        layout: { 'circle-sort-key': ['get', 'n'] }, paint });      // newest on top
+    dots('place-glow', { 'circle-color': ['get', 'color'], 'circle-blur': 1, 'circle-opacity': 0.34,
+        'circle-radius': byZoom(k => ['*', DOT * 3.1 * k, S]) });
+    dots('place-ring', { 'circle-opacity': 0, 'circle-stroke-color': ['get', 'color'],
+        'circle-stroke-opacity': ['*', 0.85, ['-', 1, R]],
+        'circle-stroke-width': byZoom(k => ['*', 2.2 * k, ['-', 1, R]]),
+        'circle-radius': byZoom(k => ['*', k, ['+', DOT, ['*', 22, R]]]) });
+    dots('place-dot', { 'circle-color': ['get', 'color'], 'circle-radius': byZoom(k => ['*', DOT * k, S]),
+        'circle-stroke-color': '#fffdf6', 'circle-stroke-width': byZoom(k => ['*', 1.5 * k, ['min', 1, S]]) });
+}
+
+// ---- and the picture at t ----------------------------------------------------
+// Called on every frame of the film, the video half included (with t = -1, which
+// is "only what the flight inked"). So nothing is sent to the map unless it has
+// CHANGED: any call at all repaints the sheet, and for the first 22 seconds the
+// sheet is behind the video.
+const landing = u => u <= 0 ? 0 : u >= 1 ? 1 : 1 + 2.4 * Math.pow(u - 1, 3) + 1.4 * Math.pow(u - 1, 2);
+const inFull = color => ['interpolate', ['linear'], ['line-progress'], 0, color, 1, color];
+const pensBusy = new Set();
+function drawEnding(t) {
+    pensBusy.clear();
+    PLACES.forEach(r => {
+        const u = t - r.start, there = r.pre || u >= 0;
+        const s = r.pre ? 1 : landing(u / 0.42), ring = r.pre || u < 0 ? 1 : clamp01(u / 0.8);
+        if (r.s !== s || r.ring !== ring) {
+            r.s = s; r.ring = ring;
+            atlasMap.setFeatureState({ source: 'places', id: r.id }, { s, r: ring });
+        }
+        if (r.trail >= 0 && r.on !== there) {
+            r.on = there;
+            atlasMap.setFeatureState({ source: 'nat', id: r.trail }, { on: there });
+        }
+        if (r.pen >= 0 && u < 0 && u > -STROKE_S) {
+            pensBusy.add(r.pen);
+            penHold(atlasMap, aPens[r.pen], { id: r.trail, geom: natFeatures[r.trail] });
+            penDraw(atlasMap, aPens[r.pen], r, 1 + u / STROKE_S, false);
+        }
+    });
+    aPens.forEach((pen, i) => { if (!pensBusy.has(i)) penIdle(atlasMap, pen); });
+    journeys.forEach(g => {
+        const p = smooth(clamp01((t - g.from) / g.takes));
+        // Once everyone has arrived the lines sink behind the dots, and the title
+        // is written over a quiet map.
+        const op = p <= 0 ? 0 : 1 - 0.55 * smooth(clamp01((t - (TAIL_S - 1.2)) / 1.2));
+        if (g.p !== p) {
+            g.p = p;
+            [[g.id, g.color], [g.id + '-case', '#fffdf6']].forEach(([id, color]) =>
+                atlasMap.setPaintProperty(id, 'line-gradient', p >= 1 ? inFull(color) : grad(color, p, 0.012, color)));
+        }
+        if (g.op !== op) {
+            g.op = op;
+            atlasMap.setPaintProperty(g.id, 'line-opacity', op);
+            atlasMap.setPaintProperty(g.id + '-case', 'line-opacity', op * 0.55);
+        }
+    });
+}
+
 
 // Run the pens for whichever trails are mid-stroke at this instant. Recomputed
 // from q every frame rather than remembered, so seeking to any moment of the
@@ -2698,9 +2907,6 @@ function renderAt(q) {
     // well before the cloud thins enough to show it — a veil that lifts onto a
     // STATIONARY map reads as a cut no matter how well the scales are matched.
     if (q >= S4) {
-        // The sheet simply CONTINUES the ramp (see cameraAt). No easing of its
-        // own, no catching up: the same curve the satellite was on, shifted by
-        // the pitched-vs-flat offset — the zoom never learns the medium changed.
         atlasEl.style.opacity = 1;
         // In video mode the flight surface is the <video>, and once the cut is
         // made it is finished (the file ends at S2, well before S4). Taking it
@@ -2709,17 +2915,13 @@ function renderAt(q) {
         // surface is the globe, which must keep its box — see setOp.
         if (LIVE_FLIGHT) flightEl.style.opacity = 1 - clamp01((q - S4) / 0.05);
         else setOp(flightEl, 1 - live);
-        // Starts at PRE_LIT, the trails the flight already inked, and grows on
-        // the schedule — clock-paced, frame-gated, and each stroke drawn.
-        setNatLit(doneCount(SCHED.nat, q, PRE_LIT));
-        runPens(atlasMap, aPens, SCHED.nat, q, false);
+        drawEnding(tailSecs(q));
         creditEl.classList.add('dark');
         setCredit('Terrain: Esri World Shaded Relief');
     } else {
         atlasEl.style.opacity = 0;
         if (LIVE_FLIGHT) flightEl.style.opacity = 1; else setOp(flightEl, 1);
-        setNatLit(PRE_LIT);
-        runPens(atlasMap, aPens, SCHED.nat, -1, false);
+        drawEnding(-1);                // only what the flight already inked
         creditEl.classList.remove('dark');
         // Restored, not merely un-darkened. The credit used to be set on the
         // way INTO the sheet and never set back, so once the film had passed
@@ -2918,12 +3120,62 @@ function filmQ(now) {
     return (ct + Math.min(still, VIDEO_FRAME_MS) / 1000) / secs;
 }
 
+// ===== Scrolled past =========================================================
+// A reader who scrolls on down while the film plays was still paying for all of
+// it, thousands of pixels above them: 144 ms of work a second against 6. So once
+// it has been wholly off the screen for a second it finishes where it is, and
+// the menu arrives (Danny, December 2026: scrolling back up finds the finished
+// map and a Replay button). Landing, never pausing: the video is the clock, and
+// a stopped clock is the one thing this film must not have. Only where there is
+// an intro to land, so the cutting room is left alone.
+const GONE_MS = 1000;
+let goneAt = 0;                        // when it left the screen; 0 while any of it shows
+if (Intro && 'IntersectionObserver' in window) new IntersectionObserver(seen => {
+    goneAt = seen[seen.length - 1].isIntersecting ? 0 : performance.now();
+}).observe(host);
+
 function frame(now) {
     onFrame(now);                      // the cutting room's instruments, if any
-    const q = Math.min(1, filmQ(now));
+    if (goneAt && now - goneAt > GONE_MS) { finishInstantly(); return; }
+    const q = Math.min(QEND, filmQ(now));
     renderAt(q);
-    if (q < 1) raf = requestAnimationFrame(frame); else land();
+    if (q < QEND) raf = requestAnimationFrame(frame); else land();
 }
+
+// ===== When the window changes shape ========================================
+// The landing frame is worked out for one window size. MapLibre stretches its
+// canvas to a new one but goes on standing where it was put, so a small window
+// made bigger kept a small country with a bare strip down its right-hand side,
+// and one made narrower lost trails off the edges.
+//
+// A map someone is watching MOVE is never re-framed under them: once the sheet
+// is on screen the new frame waits for the landing. Before that it is behind the
+// video, so it is simply put right, and the film lands correctly the first time.
+let refitTimer = 0, refitOwed = false;
+function refit() {
+    refitOwed = false;
+    atlasMap.resize();
+    Object.assign(atlasEnd, landingFrame());
+    atlasViewZ = NaN;                  // same zoom or not, the view must be issued again
+    planEnding();
+    if (!LIVE_FLIGHT) listSheetTiles();
+    if (running) setSheetDetail(false);
+}
+window.addEventListener('resize', () => {
+    clearTimeout(refitTimer);
+    refitTimer = setTimeout(() => {
+        if (running && atlasEl.style.opacity === '1') { refitOwed = true; return; }
+        refit();
+        if (!running && titleEl.classList.contains('show')) setAtlasView(atlasEnd.zoom);
+    }, 200);
+});
+
+// What this machine had shown and dropped when the present showing began. The
+// browser only keeps running totals, so one bad showing used to be counted again
+// at every landing after it, and a machine once marked slow never recovered.
+let sharpTimer = 0, shownBefore = 0, droppedBefore = 0;
+const pictureCounts = () => (!LIVE_FLIGHT && filmEl.getVideoPlaybackQuality)
+    ? filmEl.getVideoPlaybackQuality() : { totalVideoFrames: 0, droppedVideoFrames: 0 };
 
 function land(animated) {
     running = false;
@@ -2934,15 +3186,14 @@ function land(animated) {
     // know is to have watched. A showing that dropped more than a tenth of its
     // frames buys a smaller cut next visit (see introDemotion). Guarded on a
     // real sample so a Skip, which lands after a handful of frames, says nothing.
-    if (!LIVE_FLIGHT && filmEl.getVideoPlaybackQuality) {
-        const seen = filmEl.getVideoPlaybackQuality();
-        if (seen.totalVideoFrames > 60
-            && seen.droppedVideoFrames / seen.totalVideoFrames > 0.10) noteStruggle();
-    }
+    const counts = pictureCounts();
+    const seen = counts.totalVideoFrames - shownBefore, dropped = counts.droppedVideoFrames - droppedBefore;
+    if (seen > 60 && dropped / seen > 0.10) noteStruggle();
+    if (refitOwed) refit();
     // The title's own ink-on goes FIRST, before any of the heavier landing work
-    // below. `renderAt(1)` repaints the whole sheet at its final state and
-    // `setNatLit` restyles every trail on it — real work, right on the frame
-    // the title's clip-path transition needs to start cleanly on. Letting the
+    // below. `renderAt(1)` repaints the whole sheet at its final state, which is
+    // real work, right on the frame the title's clip-path transition needs to
+    // start cleanly on. Letting the
     // title's class change land on its own tick first, THEN doing the rest,
     // means the transition is never competing with the heaviest paint of the
     // whole film for the one frame that mattered most.
@@ -2954,14 +3205,14 @@ function land(animated) {
     atlasEl.style.opacity = 1;
     if (LIVE_FLIGHT) flightEl.style.opacity = 0; else setOp(flightEl, 0);
     cloudsEl.style.opacity = 0;
-    setNatLit(natOrder.length);
     // The plates come last of all, onto a sheet that has stopped moving.
     revealPlates(animated !== false);
     // And the sheet takes its full resolution back, now that nothing is moving
     // and there is no frame budget left to protect. Deferred a beat rather than
     // done inline: setPixelRatio resizes the canvas and forces a full repaint,
     // and the one frame that must stay clean is the one the title inks on.
-    setTimeout(() => setSheetDetail(true), 900);
+    clearTimeout(sharpTimer);
+    sharpTimer = setTimeout(() => setSheetDetail(true), 900);
     if (hintEl) hintEl.classList.add('show');
     if (btn) btn.textContent = '\u21bb Replay';
     // The film has had its turn this session. A later Escape is a no-op, and a
@@ -2984,15 +3235,19 @@ function run() {
     titleEl.classList.remove('show', 'no-anim');
     // Forces the removal above to actually commit to layout before anything
     // else runs, so there is no way for the browser to coalesce it with the
-    // class add ~42s from now at land() and skip the transition entirely.
+    // class add half a minute from now at land() and skip the transition entirely.
     // Belt and suspenders — the two are already far enough apart in time not
     // to need this — but it costs nothing and removes the possibility outright.
     void titleEl.offsetWidth;
     if (hintEl) hintEl.classList.remove('show');
     hidePlates();
-    setNatLit(PRE_LIT); setAnfLit(0);
-    // Down to the moving budget before a frame is drawn (see setSheetDetail).
+    setAnfLit(0);
+    // Down to the moving budget before a frame is drawn (see setSheetDetail), and
+    // it stays there: a Replay pressed within a second of landing used to meet
+    // the last landing's own timer, and play at the heavy resting sharpness.
+    clearTimeout(sharpTimer);
     setSheetDetail(false);
+    ({ totalVideoFrames: shownBefore, droppedVideoFrames: droppedBefore } = pictureCounts());
     t0 = performance.now();
     // Hand the clock to the picture. vClockT starts at -1 so the first read
     // anchors even though currentTime is legitimately 0.
@@ -3044,13 +3299,14 @@ const seek = q => {
     cancelAnimationFrame(raf); running = false; renderAt(clamp01(q));
     // Seeking to the very end is standing on the landed sheet, so the plates
     // belong there — laid, not animated, because nothing led up to it.
-    if (q >= 1) { setNatLit(natOrder.length); revealPlates(false); } else hidePlates();
+    if (q >= QEND) revealPlates(false); else hidePlates();
 };
-const DBG = { S2, S4, D, Z_OFFSET, Z_SPAN, PRE_LIT, HANDOFF_Z, PITCH0, SWEEP,
+const DBG = { S2, S4, D, QEND, TAIL_S, Z_OFFSET, Z_SPAN, HANDOFF_Z, PITCH0, SWEEP,
                  INKED_IDS: SCHED.inked, sheetZoom, FILM,
                  CLOUD_IN, CLOUD_FULL, CLOUD_HOLD, CLOUD_OUT,
-                 zoomOf, ease, natOrder, atlasStart, atlasEnd, SCHED, DRAW_Q, DOT_Z,
-                 anfCentroid, natCentroid, SHROUD_IN, SHROUD_OUT };
+                 zoomOf, ease, places: PLACES, journeys, atlasStart, atlasEnd, SCHED, DRAW_Q,
+                 PRE_LIT: PLACES.filter(r => r.pre).length,
+                 anfCentroid, SHROUD_IN, SHROUD_OUT };
 
 // ===== What the film offers the page it stands in ==========================
 // One object, published once. `tools/render-intro.py` drives the film through
@@ -3092,7 +3348,7 @@ const API = {
         if (!credit && creditEl) creditEl.style.display = 'none';
         onDress();                     // the host strips its own furniture
     },
-    duration: D,
+    duration: QEND * D,
     // Resolves once the film is loaded, warmed and standing on its first frame.
     ready,
     // The cutting room's instruments hang off these; the homepage sets none.

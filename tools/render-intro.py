@@ -259,7 +259,7 @@ DBG_JS = """() => ({
     CLOUD_IN: __dbg.CLOUD_IN, CLOUD_FULL: __dbg.CLOUD_FULL,
     CLOUD_HOLD: __dbg.CLOUD_HOLD, CLOUD_OUT: __dbg.CLOUD_OUT,
     HANDOFF_Z: __dbg.HANDOFF_Z, PRE_LIT: __dbg.PRE_LIT,
-    anf: __dbg.SCHED.anf.length, nat: __dbg.SCHED.nat.length,
+    anf: __dbg.SCHED.anf.length, nat: __dbg.places.length,
     dpr: window.devicePixelRatio
 })"""
 

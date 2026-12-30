@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """
-build-almanac.py — bakes each hike's weather into data/almanac.json.
+build-almanac.py — bakes each hike's weather into data/almanac.json, and the
+same day hour by hour into data/skies.json.
 
 WHY THIS EXISTS
 ---------------
@@ -30,6 +31,17 @@ and doing it here means the page has nothing left to work out:
     sunset_f / _code       temperature and conditions at last light
     utc_offset             seconds, so the GPX's UTC clock can be read locally
     tz                     the trailhead's zone name, so the offset can be checked
+
+data/skies.json is the raw material for one thing only: the light on a hike
+page's standing land, and the words beside its sun. Twenty-four values each, one
+for every hour of the day on the TRAIL's clock:
+
+    cloud   how much of the sky is covered, in percent, low cloud counting most
+    f, mph  temperature and wind
+    mm      rain, and `snow` (0 to 1, falling or lying). Left out of a dry day
+
+It is a file of its own because every hike page waits for almanac.json, and only
+the land needs this. Viewpoints have no land, so they are not in it.
 
 USAGE
 -----
@@ -78,6 +90,7 @@ _spec.loader.exec_module(_ctc)
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 HIKES = os.path.join(REPO, 'data', 'hikes.json')
 OUT = os.path.join(REPO, 'data', 'almanac.json')
+SKIES = os.path.join(REPO, 'data', 'skies.json')
 
 # TWO days requested, not one, and that fixes a real bug rather than padding the
 # data. Above the Arctic-ish latitudes this Atlas now reaches, a midsummer sun
@@ -89,8 +102,9 @@ OUT = os.path.join(REPO, 'data', 'almanac.json')
 API = ('https://archive-api.open-meteo.com/v1/archive'
        '?latitude={lat}&longitude={lon}&start_date={d}&end_date={d2}'
        '&daily=temperature_2m_max,sunrise,sunset'
-       '&hourly=weathercode,temperature_2m'
-       '&temperature_unit=fahrenheit&timezone=auto')
+       '&hourly=weathercode,temperature_2m,cloudcover_low,cloudcover_mid,cloudcover_high'
+       ',precipitation,windspeed_10m,snowfall,snow_depth'
+       '&temperature_unit=fahrenheit&windspeed_unit=mph&timezone=auto')
 
 
 def fetch(lat, lon, date, tries=3):
@@ -220,6 +234,39 @@ def condense(data):
     return out
 
 
+def condense_sky(data):
+    """The day hour by hour, on the trail's own clock. None if the day is thin.
+
+    The hours are looked up by their stamp and moved by the same `slip` as every
+    time in condense(). Taken straight from the array instead, a summer day asked
+    for in winter comes out an hour early.
+    """
+    hourly = data['hourly']
+    index = {t[:13]: i for i, t in enumerate(hourly['time'])}
+    day = data['daily']['time'][0]
+    slip = true_offset(data['timezone'], day) - data['utc_offset_seconds']
+    rows = []
+    for h in range(24):
+        i = index.get(shift(f'{day}T{h:02d}:00', -slip)[:13])
+        rows.append(None if i is None or hourly['temperature_2m'][i] is None
+                    else {k: v[i] or 0 for k, v in hourly.items() if k != 'time'})
+    known = [r for r in rows if r]
+    if len(known) < 20:
+        return None
+    # the first hour or two can fall outside what was asked for: nobody is on a trail then
+    rows = [r or known[0] for r in rows]
+    sky = {
+        'date': day,
+        'cloud': [round(min(100, r['cloudcover_low'] * .95 + r['cloudcover_mid'] * .7
+                            + r['cloudcover_high'] * .25)) for r in rows],
+        'f': [round(r['temperature_2m']) for r in rows],
+        'mph': [round(r['windspeed_10m']) for r in rows],
+        'mm': [round(r['precipitation'], 1) for r in rows],
+        'snow': [round(min(1, r['snowfall'] / .3 + (.6 if r['snow_depth'] > .03 else 0)), 1) for r in rows],
+    }
+    return {k: v for k, v in sky.items() if k not in ('mm', 'snow') or any(v)}
+
+
 def on_trail_window(hike):
     """The day's boots-on/boots-off window, in UTC, or None.
 
@@ -279,10 +326,12 @@ def refresh_windows(cache, hikes):
     return changed, unreadable
 
 
-def save(cache):
-    """In trail_id order, so the file diffs cleanly when one hike is re-fetched."""
-    ordered = {k: cache[k] for k in sorted(cache, key=lambda s: int(s.split('_')[1]))}
-    write_json(OUT, ordered, newline=True, indent=1)
+def save(cache, skies):
+    """In trail_id order, so the files diff cleanly when one hike is re-fetched."""
+    def in_order(rows):
+        return {k: rows[k] for k in sorted(rows, key=lambda s: int(s.split('_')[1]))}
+    write_json(OUT, in_order(cache), newline=True, indent=1)
+    write_json(SKIES, in_order(skies), newline=True, separators=(',', ':'))
 
 
 def main():
@@ -305,6 +354,8 @@ def main():
     if retired:
         print(f"  dropping {', '.join(retired)}: no longer in hikes.json")
 
+    skies = {tid: sky for tid, sky in read_json(SKIES, missing={}).items() if tid in logged}
+
     wanted = set(args.only.split(',')) if args.only else None
 
     todo = []
@@ -314,17 +365,19 @@ def main():
             continue
         if not h.get('latitude') or not h.get('longitude') or not h.get('date_completed'):
             continue
-        if tid in cache and not args.force:
-            # A row for a different day than the hike's is stale, not cached.
-            if cache[tid]['sunrise'][:10] == h['date_completed']:
-                continue
+        # A row for a different day than the hike's is stale, not cached.
+        row_good = tid in cache and cache[tid]['sunrise'][:10] == h['date_completed']
+        sky_good = not h.get('gpx_file') or skies.get(tid, {}).get('date') == h['date_completed']
+        if row_good and sky_good and not args.force:
+            continue
+        if tid in cache and not row_good:
             print(f"  {tid}: its date is now {h['date_completed']}, asking again")
         todo.append(h)
 
     if not todo:
         rewound, unreadable = refresh_windows(cache, hikes)
         if retired or rewound:
-            save(cache)
+            save(cache, skies)
         if rewound:
             print(f"  walking hours updated: {', '.join(rewound)}")
         print(f"almanac.json: no weather to fetch ({len(cache)} already cached)")
@@ -337,18 +390,27 @@ def main():
     fetched = 0
     for i, h in enumerate(todo, 1):
         tid = h['trail_id']
+        row = sky = None
         try:
-            row = condense(fetch(h['latitude'], h['longitude'], h['date_completed']))
+            day = fetch(h['latitude'], h['longitude'], h['date_completed'])
+            row = condense(day)
+            sky = condense_sky(day) if row and h.get('gpx_file') else None
         except Exception as exc:
             row = None
             print(f"  {i:3d}/{len(todo)}  {tid}  FAILED  {str(exc)[:60]}")
+        if sky:
+            skies[tid] = sky
+        # A hike asked about only for its sky keeps the row it has: the archive is
+        # revised now and then, and a page should not change because of that.
+        if row and not args.force and cache.get(tid, {}).get('sunrise', '')[:10] == h['date_completed']:
+            row = cache[tid]
         if row:
             # Carried over, then re-read with every other hike's at the end.
             row['on_trail'] = cache.get(tid, {}).get('on_trail')
             cache[tid] = row
             fetched += 1
             if fetched % 10 == 0:
-                save(cache)      # a run cut short keeps what it already has
+                save(cache, skies)      # a run cut short keeps what it already has
             print(f"  {i:3d}/{len(todo)}  {tid}  {h['date_completed']}  "
                   f"{row['apex_f']}°F  sunrise {row['sunrise'].split('T')[1]}")
         else:
@@ -357,8 +419,9 @@ def main():
 
     rewound, unreadable = refresh_windows(cache, hikes)
     if fetched or retired or rewound:
-        save(cache)
-        print(f"\nalmanac.json: {len(cache)} days ({os.path.getsize(OUT) / 1024:.0f} KB)")
+        save(cache, skies)
+        print(f"\nalmanac.json: {len(cache)} days ({os.path.getsize(OUT) / 1024:.0f} KB), "
+              f"skies.json: {len(skies)} ({os.path.getsize(SKIES) / 1024:.0f} KB)")
     else:
         print(f"\nalmanac.json: left exactly as it was ({len(cache)} days)")
 
@@ -370,6 +433,9 @@ def main():
         print(f"  FAILED, old row kept: {', '.join(kept)}")
     if absent:
         print(f"  FAILED, no row yet: {', '.join(absent)}  (the page falls back to the live API)")
+    skyless = [h['trail_id'] for h in hikes if h.get('gpx_file') and h['trail_id'] not in skies]
+    if skyless:
+        print(f"  no hourly sky: {', '.join(skyless)}  (their land stands under a clear one)")
     if failed:
         print("  Re-run the same command to retry.")
     clocks_right = check_clocks(cache, hikes)

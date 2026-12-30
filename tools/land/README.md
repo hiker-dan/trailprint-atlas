@@ -31,7 +31,9 @@ gzipped), the photo (AVIF), tree heights over water (AVIF), land cover (WebP). H
 - `t`: the trail, as steps from point to point, in 1/16384 of the frame.
 - `b`: **where a new piece of trail begins**, counted in points. It is there only when the recorder was paused. Whatever draws
   the trail must not join a piece to the one before it, must count no distance across the gap, and must not smooth across it.
-  The workshop's `js/unpack.js` turns it into `run`, a list of `[first, last]` pieces, and draws them one at a time.
+  `scripts/land-unpack.js` turns it into `runs`, a list of `[first, last]` pieces, and the page draws them one at a time.
+  Eleven of the first lands were packed before this existed. On December 29, 2026 their trails were written again by
+  `walk()` in `pack.py`, and nothing else in those files was touched.
 - `g`: the rock. `cut`: 1 when the finest level of height was left out, because a small walk has no finer survey than that.
 
 ## Traps already paid for
@@ -52,9 +54,9 @@ gzipped), the photo (AVIF), tree heights over water (AVIF), land cover (WebP). H
 
 ## The checker
 
-It asks the page that draws the land, not the recipe: is the whole trail on the ground, how much of it can be seen from the
-opening view, do its heights agree with `data/elevations.json`, did anything fail, and do two walks of one trail share a rock.
-The limits are the worst of the 113 lands approved in December 2026, with a little room.
+It asks the page that draws the land, not the recipe: it opens each hike page, stands the land up, and measures it. Is the whole
+trail on the ground, how much of it can be seen from the opening view, do its heights agree with `data/elevations.json`, does the
+trail fall on the flat map's own line when it lies down, is the window full of map on the way, did anything fail, and do two walks
+of one trail share a rock. The limits are the worst of the 113 lands approved in December 2026, with a little room.
 
-No page of the site draws the land yet, so it still uses the workshop page, `mockups/three-pitches/`, which is on Danny's laptop
-only and knows only the hikes it was made with. When the hike page can stand its map up, point `PAGE` in `check-lands.py` at it.
+Every hike with a track in a country named by `LAND_COUNTRIES` in `scripts/config.js` can stand up. Keep that list the same as `COVERED` in `common.py`.

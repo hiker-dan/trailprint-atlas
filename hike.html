@@ -26,7 +26,7 @@
     <!-- Leaflet CSS -->
     <link rel="stylesheet" href="assets/vendor/leaflet-1.9.4/leaflet.css"/>
     <link rel="stylesheet" href="styles/base.css?v=aa26e0af"/>
-    <link rel="stylesheet" href="styles/hike.css?v=54b58d6e"/>
+    <link rel="stylesheet" href="styles/hike.css?v=e9b8815f"/>
     <!-- Asked for at once, while the scripts are still arriving, instead of after
          the last one has run. Each address must match its fetch exactly or the
          file downloads twice, and these stay BELOW the stylesheets, which must
@@ -62,6 +62,13 @@
             <!-- The sheet -->
             <div class="sheet-col">
                 <div class="sheet" id="sheet">
+                    <!-- How the sheet lies, on the left; what is printed on it, on
+                         the right. The left pair is only on hikes whose land can
+                         stand (hike-detail.js, seatPose). -->
+                    <div class="tabs pose" id="pose-tabs" role="group" aria-label="How the map lies" hidden>
+                        <button class="tab on" id="tab-flat">FLAT</button>
+                        <button class="tab" id="tab-standing"><svg class="climb" viewBox="0 0 34 11" aria-hidden="true"><path/></svg>STANDING</button>
+                    </div>
                     <div class="tabs" id="tabs">
                         <button class="tab on" id="tab-topo">TOPO</button>
                         <button class="tab" id="tab-aerial">AERIAL</button>
@@ -134,6 +141,8 @@
                         </div>
                     </div>
                 </div>
+                <!-- Shown only while the land stands: these are its sources -->
+                <p class="land-credits" id="land-credits" hidden>Heights and aerial photos: U.S. Geological Survey. In Canada, heights: Natural Resources Canada, and ground color: contains modified Copernicus Sentinel data. Tree heights: Meta and World Resources Institute, CC BY 4.0. Woods and water: &copy; ESA WorldCover 2021, CC BY 4.0. Rock names and ages: Macrostrat, CC BY 4.0. Roads and place names: &copy; OpenStreetMap contributors. Past weather: Open-Meteo.com. The two flat maps: &copy; Esri and its data partners.</p>
             </div>
 
             <!-- The paperwork -->
@@ -161,7 +170,8 @@
                          in a line, which is better than an unexplained gap. -->
                     <div class="ontrail" id="ontrail-card">
                         <div class="alm-row"><span class="lbl">On the trail</span><span class="val ontrail-times" id="ontrail-times">&mdash;</span></div>
-                        <div class="ontrail-ribbon" id="ontrail-ribbon"><div class="ontrail-band" id="ontrail-band"></div></div>
+                        <!-- while the land stands, this row is the sun's own slider -->
+                        <div class="sunrow" id="sunrow"><div class="ontrail-ribbon" id="ontrail-ribbon"><div class="ontrail-band" id="ontrail-band"></div></div></div>
                         <div class="alm-note" id="ontrail-duration"></div>
                     </div>
                 </section>
@@ -206,14 +216,25 @@
     <!-- Leaflet JS -->
     <script src="assets/vendor/leaflet-1.9.4/leaflet.js"></script>
     <!-- Shared Atlas config + data layer (must load before other Atlas scripts) -->
-    <script src="scripts/config.js?v=ddb218c9"></script>
+    <script src="scripts/config.js?v=611e0680"></script>
     <script src="scripts/atlas-data.js?v=673e1ec4"></script>
     <!-- Shared trail renderer (formatHikeText) -->
     <script src="scripts/trail-renderer.js?v=bb2b1194"></script>
     <!-- The Shape of the Day elevation profile -->
-    <script src="scripts/shape-of-day.js?v=0baa5704"></script>
+    <script src="scripts/shape-of-day.js?v=3526fbda"></script>
+    <!-- The standing land. A template keeps these from loading with the page:
+         hike-detail.js asks for them once everything else has settled, and only
+         on a hike that has a land. They stand here so the stamper sees them. -->
+    <template id="land-scripts">
+        <script src="scripts/land-ground.js?v=7cdd45e4"></script>
+        <script src="scripts/land-maps.js?v=f80e7fe1"></script>
+        <script src="scripts/land-light.js?v=94f6fd1e"></script>
+        <script src="scripts/land-hand.js?v=d38c2b59"></script>
+        <script src="scripts/land.js?v=0f2fa0ec"></script>
+        <script src="scripts/land-unpack.js?v=c68ad0f1" data-worker></script>
+    </template>
     <!-- The light table -->
-    <script src="scripts/hike-detail.js?v=a9adf96d"></script>
+    <script src="scripts/hike-detail.js?v=4d7fc2d2"></script>
     <!-- Shared script: active-page highlight (+ the credits slideshow) -->
     <script src="scripts/nav-updater.js?v=4dbeb428"></script>
 </body>

@@ -1,6 +1,6 @@
 ---
 name: new-hike
-description: Add a hike to the Atlas end to end — run the entry wizard, then finish the four things it deliberately leaves owed (USGS elevation correction, summit_elevation, the almanac, and the drafted field-guide prose). Use when Danny has dropped a GPX and photos into intake/, or asks to "add a hike", "log a hike", "enter the new hike", or when a record is missing its description.
+description: Add a hike to the Atlas end to end — run the entry wizard, then finish the five things it deliberately leaves owed (USGS elevation correction, summit_elevation, the almanac, the land its page stands up, and the drafted field-guide prose). Use when Danny has dropped a GPX and photos into intake/, or asks to "add a hike", "log a hike", "enter the new hike", or when a record is missing its description.
 ---
 
 # Adding a hike to the Atlas
@@ -67,7 +67,12 @@ true, and it reads "High Point" through `summitLabel()`.
 ```bash
 python3 tools/build-almanac.py               # weather + sunrise/sunset + on-trail window
 python3 tools/build-countries.py             # self-guarding; catches a new country for free
+python3 tools/build-lands.py                 # the ground its page stands up; 1 to 9 minutes, mostly waiting
+python3 tools/check-lands.py --only tta_NN   # stands it up in Chrome and measures it
 ```
+
+**Do not skip the land.** Every hike with a track in the United States or Canada shows the FLAT and STANDING
+tabs, and without its file in `data/lands/` they appear for a moment and then go.
 
 See the `rebuild-data` skill for why `build-countries.py` belongs in every run rather than only
 when you think a new country appeared.

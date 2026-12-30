@@ -6,8 +6,11 @@
  * right. Spec mockup: mockups/hike-light-table-v2.html
  *
  * Two structural rules (both deliberate, both easy to break by accident):
- *   1. The maps NEVER pan or zoom. This page shows one GPX framed as large
- *      as the sheet allows; roaming belongs to map.html.
+ *   1. The flat maps NEVER pan or zoom. This page shows one GPX framed as large
+ *      as the sheet allows; roaming belongs to map.html. What the sheet CAN do
+ *      is stand up: STANDING raises the very ground under the trail out of the
+ *      map (scripts/land.js, December 2026), and what stands may be turned and
+ *      looked at from close by (scripts/land-hand.js). The page always opens flat.
  *   2. The acetate is inside the sheet, under the map, so scrubbing the
  *      day's shape always happens with the trail in view.
  *
@@ -27,6 +30,8 @@ document.addEventListener('DOMContentLoaded', async () => {
     let currentMediaIndex = 0;
     let currentTrack = null;  // the day's samples; the acetate redraws from it on resize
     let currentInk = null;
+    let land = null;          // the standing land, once it is ready to be raised
+    let early = null;         // what to do when STANDING is pressed before it is ready
 
     // The acetate is a fixed height on this page. The map is the point, so the
     // profile never grows to swallow it — the gridline step adapts instead.
@@ -221,6 +226,9 @@ document.addEventListener('DOMContentLoaded', async () => {
      * Now the ledger is ruled and present from first paint, holding its own
      * space, and both sources are settled before a single value is written. The
      * ink then fades on. Nothing below it ever moves.
+     *
+     * Hands back the day's hours for the standing land's sun, { rise, set, walked },
+     * or nothing when they are not known.
      */
     async function renderAlmanac(hike, trackPromise) {
         const section = $('almanac-section');
@@ -272,11 +280,12 @@ document.addEventListener('DOMContentLoaded', async () => {
             const clock = window_
                 ? { startTime: new Date(window_.start), endTime: new Date(window_.end) }
                 : null;
-            renderOnTrailCard(clock, wx.utc_offset,
-                              minutesOfDay(wx.sunrise), minutesOfDay(wx.sunset));
+            const rise = minutesOfDay(wx.sunrise), set = minutesOfDay(wx.sunset);
+            const walked = renderOnTrailCard(clock, wx.utc_offset, rise, set);
 
             // One class, one frame: every value inks on together.
             section.classList.add('written');
+            return { rise: rise / 60, set: set / 60, walked };
         } catch (err) {
             console.error('Could not load the hike almanac:', err);
         }
@@ -295,9 +304,25 @@ document.addEventListener('DOMContentLoaded', async () => {
      * The daylight ribbon says the rest without words: the trail-green band is
      * the walk, laid over that day's actual night-day-night — a band that
      * starts in the dark IS the alpine start.
+     *
+     * Hands back the two hours, 0 to 24, or null when there is no clock.
      */
     function renderOnTrailCard(track, utcOffsetSeconds, sunriseMin, sunsetMin) {
         const card = $('ontrail-card');
+
+        // one bar = that day, midnight to midnight
+        // sunrise/sunset arrive already reduced to minutes past local midnight.
+        // IN AN ALASKAN JUNE THE SUN SETS AFTER MIDNIGHT — Savage Alpine's is
+        // stamped 00:21 the following day, which reduces to 21 and would draw a
+        // ribbon whose night begins before its dawn. On such a day the light
+        // simply does not run out, so the band runs to the end of the bar.
+        if (sunsetMin <= sunriseMin) sunsetMin = 1440;
+        const pct = m => (m / 1440) * 100;
+        $('ontrail-ribbon').style.background = `linear-gradient(90deg,
+            #2c3e50 0%, #2c3e50 ${pct(sunriseMin) - 1.5}%,
+            #f2e3bb ${pct(sunriseMin) + 1.5}%, #f2e3bb ${pct(sunsetMin) - 1.5}%,
+            #2c3e50 ${pct(sunsetMin) + 1.5}%, #2c3e50 100%)`;
+
         // A day with no usable clock says so, rather than leaving the ledger
         // with a silent gap where its last entry should be. Forty-four tracks
         // are AllTrails route downloads that never carried timestamps, and a
@@ -306,6 +331,7 @@ document.addEventListener('DOMContentLoaded', async () => {
             card.classList.add('no-clock');
             $('ontrail-times').innerHTML = '&mdash;';
             $('ontrail-duration').textContent = 'This track carries no clock';
+            return null;
         };
         if (!track || !track.startTime || !track.endTime) return withoutClock();
 
@@ -335,25 +361,13 @@ document.addEventListener('DOMContentLoaded', async () => {
         $('ontrail-duration').textContent =
             hrs > 0 ? `${hrs}h ${mins}m on the trail` : `${mins} minutes on the trail`;
 
-        // one bar = that day, midnight to midnight
         const minuteOfDay = d => d.getUTCHours() * 60 + d.getUTCMinutes();
-        // sunrise/sunset arrive already reduced to minutes past local midnight.
-        // IN AN ALASKAN JUNE THE SUN SETS AFTER MIDNIGHT — Savage Alpine's is
-        // stamped 00:21 the following day, which reduces to 21 and would draw a
-        // ribbon whose night begins before its dawn. On such a day the light
-        // simply does not run out, so the band runs to the end of the bar.
-        if (sunsetMin <= sunriseMin) sunsetMin = 1440;
-        const pct = m => (m / 1440) * 100;
-
-        $('ontrail-ribbon').style.background = `linear-gradient(90deg,
-            #2c3e50 0%, #2c3e50 ${pct(sunriseMin) - 1.5}%,
-            #f2e3bb ${pct(sunriseMin) + 1.5}%, #f2e3bb ${pct(sunsetMin) - 1.5}%,
-            #2c3e50 ${pct(sunsetMin) + 1.5}%, #2c3e50 100%)`;
-
+        const on = minuteOfDay(wallStart), off = minuteOfDay(wallEnd);
         const band = $('ontrail-band');
-        band.style.left = `${pct(minuteOfDay(wallStart))}%`;
-        band.style.width = `${Math.max(pct(minuteOfDay(wallEnd)) - pct(minuteOfDay(wallStart)), 0.8)}%`;
+        band.style.left = `${pct(on)}%`;
+        band.style.width = `${Math.max(pct(off) - pct(on), 0.8)}%`;
         card.classList.remove('no-clock');
+        return [on / 60, off / 60];
     }
 
     /* ===================== the fire memorial ===================== */
@@ -529,19 +543,31 @@ document.addEventListener('DOMContentLoaded', async () => {
      * changes — otherwise entering full-sheet would stretch it.
      */
     function drawAcetate() {
-        const chart = $('shape-chart');
+        const chart = $('shape-chart'), kept = land?.up ? land.along : null;
         if (!currentTrack || !chart.clientWidth) return;
         chart.__atlasShapeClear?.();
         AtlasShape.render(chart, currentTrack, {
             plotHeight: ACETATE_PLOT_PX,
             // the profile is drawn in this year's ink, on film
             palette: { line: currentInk, fill: currentInk, label: '#43597a', grid: 'rgba(90,110,140,0.18)', tick: 'rgba(90,110,140,0.35)' },
-            onScrub: (sample) => walkers.forEach(w => {
-                w.setLatLng([sample.lat, sample.lon]);
-                w.setStyle({ opacity: 1, fillOpacity: 1 });
-            }),
-            onLeave: () => walkers.forEach(w => w.setStyle({ opacity: 0, fillOpacity: 0 }))
+            onScrub: (sample) => {
+                walkers.forEach(w => {
+                    w.setLatLng([sample.lat, sample.lon]);
+                    w.setStyle({ opacity: 1, fillOpacity: 1 });
+                });
+                land?.walkTo(sample.mi / currentTrack.totalMiles);
+            },
+            onLeave: () => {
+                walkers.forEach(w => w.setStyle({ opacity: 0, fillOpacity: 0 }));
+                land?.walkTo(null);
+            },
+            // standing, the hour stays where it was left, and so do the marks that say so
+            stays: () => !!land?.up
         });
+        if (kept !== null) {
+            chart.__atlasShapeMark(kept);
+            land.walkTo(kept);
+        }
     }
 
     function relayout() {
@@ -575,11 +601,13 @@ document.addEventListener('DOMContentLoaded', async () => {
         const nice = NICE.reduce((a, b) => Math.abs(b - target) < Math.abs(a - target) ? b : a);
         const bar = document.querySelector('.scale-bar .bar');
         bar.style.width = `${Math.round(nice / milesPerPx)}px`;
-        $('scale-t').textContent = `0 — ${nice < 1 ? nice : nice.toLocaleString()} MI`;
+        // standing, near is bigger than far and no bar can be true: land.js has this line then
+        if (!land?.up) $('scale-t').textContent = `0 — ${nice < 1 ? nice : nice.toLocaleString()} MI`;
     }
 
     /* ----- the brass rail ----- */
     let railX = 58;   // percent from the left; >50 favours the survey
+    let railOwned = false;   // true once a visitor has moved it: from then on nothing else may
     function applyRail() {
         const split = $('split');
         const topoWrap = $('topo-wrap');
@@ -587,10 +615,13 @@ document.addEventListener('DOMContentLoaded', async () => {
         topoWrap.style.clipPath = `inset(0 ${100 - railX}% 0 0)`;
         $('lab-l').style.left = `${railX / 2}%`;
         $('lab-r').style.left = `${(100 + railX) / 2}%`;
-        $('lab-l').style.opacity = railX > 20 ? 1 : 0;
-        $('lab-r').style.opacity = railX < 80 ? 1 : 0;
+        // standing, a side that fills the window needs no name, and the rock's is written there
+        const oneSided = land?.up && (railX <= 20 || railX >= 80);
+        $('lab-l').style.opacity = railX > 20 && !oneSided ? 1 : 0;
+        $('lab-r').style.opacity = railX < 80 && !oneSided ? 1 : 0;
         $('tab-topo').classList.toggle('on', railX >= 50);
         $('tab-aerial').classList.toggle('on', railX < 50);
+        land?.railMoved();
     }
     function sweepRail(to) {
         const split = $('split');
@@ -601,18 +632,25 @@ document.addEventListener('DOMContentLoaded', async () => {
         applyRail();
         setTimeout(() => { split.classList.remove('snap'); topoWrap.classList.remove('snap'); }, 760);
     }
-    $('tab-topo').addEventListener('click', () => sweepRail(96));
-    $('tab-aerial').addEventListener('click', () => sweepRail(4));
+    // While the land is up it sweeps the rail itself, in step with its own picture
+    const pullTab = to => {
+        railOwned = true;
+        if (land?.covers) land.sweepTo(to); else sweepRail(to);
+    };
+    $('tab-topo').addEventListener('click', () => pullTab(96));
+    $('tab-aerial').addEventListener('click', () => pullTab(4));
     $('split').addEventListener('pointerdown', (e) => {
         e.preventDefault();
         const split = $('split');
         split.setPointerCapture(e.pointerId);
         split.classList.remove('snap');
         $('topo-wrap').classList.remove('snap');
+        railOwned = true;
         const move = (ev) => {
             const r = $('stage').getBoundingClientRect();
-            const limit = RAIL_TRAVEL_MIN * 100;
+            const limit = RAIL_TRAVEL_MIN * 100, from = railX;
             railX = Math.min(100 - limit, Math.max(limit, ((ev.clientX - r.left) / r.width) * 100));
+            land?.railPulled(railX - from);
             applyRail();
         };
         const up = () => { split.removeEventListener('pointermove', move); split.removeEventListener('pointerup', up); };
@@ -620,18 +658,61 @@ document.addEventListener('DOMContentLoaded', async () => {
         split.addEventListener('pointerup', up);
     });
 
+    /* ----- FLAT and STANDING ----- */
+    // The tabs are on the page from the first moment, though the land behind them
+    // takes a few seconds to make ready (Danny asked why he had to wait for them,
+    // December 2026). Pressed before then, the brass rail clears the map aside at
+    // once, the land's work goes to the front of the queue, and it rises as soon as
+    // it can. Should it turn out that it cannot, the tabs go, and nothing is said.
+    const standTab = $('tab-standing');
+    let waiting = 0;         // when the rail will be out of the way, for a press that came early
+    function showPose(up) {
+        [[$('tab-flat'), !up], [standTab, up]].forEach(([tab, on]) => {
+            tab.classList.toggle('on', on);
+            tab.setAttribute('aria-pressed', on);
+        });
+        standTab.classList.remove('nudge');
+    }
+    function pose(up) {
+        if (land) { land.stand(up); return; }
+        if (up === !!waiting) return;
+        waiting = up ? performance.now() + 760 : 0;
+        showPose(up);
+        standTab.classList.toggle('waiting', up);
+        if (!railOwned) sweepRail(up ? 4 : 58);
+        if (up) early?.();
+    }
+    $('tab-flat').addEventListener('click', () => pose(false));
+    standTab.addEventListener('click', () => pose(true));
+    /** The tabs for a hike that can stand, all of them flat again; none for one that cannot. */
+    function seatPose(canStand) {
+        if (waiting) pose(false);
+        showPose(false);
+        $('pose-tabs').hidden = !canStand;
+        standTab.querySelector('path').removeAttribute('d');
+    }
+
+    /** Can this computer draw the land at all? Asked once, and only on a page that has one. */
+    let draws = null;
+    function canDraw() {
+        if (draws === null) {
+            const gl = document.createElement('canvas').getContext('webgl2', { failIfMajorPerformanceCaveat: true });
+            draws = !!gl;
+            gl?.getExtension('WEBGL_lose_context')?.loseContext();
+        }
+        return draws;
+    }
+
     let behindSheet = [];   // what the full sheet has switched off
-    function toggleFullSheet() {
-        // the pointer may never fire a leave across the layout change, so the
-        // readout and the trail walker are cleared by hand
-        $('shape-chart').__atlasShapeClear?.();
+    /** One of the two layouts to the other, at once and in full. */
+    function layFullSheet() {
         const full = document.body.classList.toggle('sheet-full');
 
         // the tab-pulls join the collar's row, and go back to the sheet's edge
         // after. Moving an element drops its focus, so hand that back.
-        const tabs = $('tabs');
-        const held = tabs.contains(document.activeElement) ? document.activeElement : null;
-        (full ? document.querySelector('.ct-right') : $('sheet')).prepend(tabs);
+        const tabs = [$('pose-tabs'), $('tabs')];
+        const held = tabs.some(t => t.contains(document.activeElement)) ? document.activeElement : null;
+        (full ? document.querySelector('.ct-right') : $('sheet')).prepend(...tabs);
         held?.focus({ preventScroll: true });
 
         // Everything the sheet covers is switched off, or the Tab key wanders
@@ -644,9 +725,69 @@ document.addEventListener('DOMContentLoaded', async () => {
             }
             behindSheet.forEach(el => { el.inert = true; });
         }
-        setTimeout(relayout, 60);
+        relayout();
+        land?.fit();
+    }
+
+    /**
+     * The sheet grows to fill the table and shrinks back (Danny, December 2026: it
+     * used to click in and out). The browser does the moving: it takes a picture of
+     * each part before and after (named in hike.css) and slides one into the other,
+     * so nothing is laid out sixty times a second. A browser that cannot, or a
+     * reader who wants no motion, gets the plain change.
+     */
+    let turning = null;
+    const mapsDrawn = () => Promise.all([mapTopo, mapSat].map(map => new Promise(resolve => {
+        const loading = [];
+        map?.eachLayer(layer => { if (layer.isLoading?.()) loading.push(layer); });
+        if (!loading.length) resolve(); else loading.forEach(layer => layer.once('load', resolve));
+    })));
+    function toggleFullSheet() {
+        if (!document.startViewTransition || matchMedia('(prefers-reduced-motion: reduce)').matches) { layFullSheet(); return; }
+        document.body.classList.add('sheet-turning');
+        land?.hush(true);
+        const mine = turning = document.startViewTransition(async () => {
+            layFullSheet();
+            // the new size may want other map tiles: a third of a second for them, no more
+            if (!land?.covers) await Promise.race([mapsDrawn(), pause(330)]);
+        });
+        const over = () => {
+            if (turning !== mine) return;       // pressed again on the way: that one will see to it
+            document.body.classList.remove('sheet-turning');
+            land?.hush(false);
+        };
+        mine.finished.then(over, over);
     }
     $('full-btn').addEventListener('click', toggleFullSheet);
+
+    /**
+     * The tiles the full table will want, asked for as the pointer comes to its
+     * button, so that they are here by the press. The size is a good guess: the
+     * sheet keeps all it has round the map and gives the map the rest.
+     */
+    let warmed = '';
+    function warmFullSheet() {
+        if (!mapTopo?._loaded || !routeBounds || land?.covers || document.body.classList.contains('sheet-full')) return;
+        const w = innerWidth - 70, h = innerHeight - 28 - ($('sheet').clientHeight - $('stage').offsetHeight), key = `${currentInk}${w}x${h}`;
+        if (h < 180 || warmed === key) return;
+        warmed = key;
+        const a = mapTopo.project(routeBounds.getNorthWest(), 0), b = mapTopo.project(routeBounds.getSouthEast(), 0);
+        const room = 2 * Math.max(26, w * RAIL_TRAVEL_MIN + KNOB_RADIUS + 14);
+        const zoom = Math.log2(Math.min((w - room) / Math.max(1e-9, b.x - a.x), (h - 52) / Math.max(1e-9, b.y - a.y)));
+        const z = Math.min(19, Math.round(zoom)), dots = 2 ** z, half = [w, h].map(c => c / 2 * 2 ** (z - zoom));
+        const [x, y] = [(a.x + b.x) / 2 * dots, (a.y + b.y) / 2 * dots];
+        [mapTopo, mapSat].forEach(map => map.eachLayer(layer => {
+            if (!layer.getTileUrl || !layer._url) return;
+            for (let i = Math.floor((x - half[0]) / 256); i <= Math.floor((x + half[0]) / 256); i++) {
+                for (let j = Math.floor((y - half[1]) / 256); j <= Math.floor((y + half[1]) / 256); j++) {
+                    const image = new Image();
+                    if (layer.options.crossOrigin !== false) image.crossOrigin = layer.options.crossOrigin;
+                    image.src = L.Util.template(layer._url, { s: layer._getSubdomain({ x: i, y: j }), x: i, y: j, z });
+                }
+            }
+        }));
+    }
+    ['pointerenter', 'focus'].forEach(type => $('full-btn').addEventListener(type, warmFullSheet));
 
     /* ===================== the main render ===================== */
 
@@ -727,6 +868,8 @@ document.addEventListener('DOMContentLoaded', async () => {
         renderFireMemorial(hike);
 
         /* ----- the two glasses ----- */
+        land?.close();
+        land = null;
         if (mapTopo) { mapTopo.remove(); mapTopo = null; }
         if (mapSat) { mapSat.remove(); mapSat = null; }
         walkers = [];
@@ -743,14 +886,12 @@ document.addEventListener('DOMContentLoaded', async () => {
         };
         mapTopo = L.map('map-topo', LOCKED);
         mapSat = L.map('map-sat', LOCKED);
-        L.tileLayer(esriTileUrl('World_Topo_Map'), {
-            subdomains: ATLAS_CONFIG.ESRI_HOSTS, maxZoom: 19,
-            attribution: 'Tiles &copy; Esri — Esri, DeLorme, NAVTEQ, TomTom, USGS, NPS'
-        }).addTo(mapTopo);
-        L.tileLayer(esriTileUrl('World_Imagery'), {
-            subdomains: ATLAS_CONFIG.ESRI_HOSTS, maxZoom: 19,
-            attribution: 'Tiles &copy; Esri — Source: Esri, i-cubed, USDA, USGS, AEX, GeoEye, Getmapping, Aerogrid, IGN, IGP, UPR-EGP'
-        }).addTo(mapSat);
+        const canStand = hasLand(hike) && canDraw();
+        seatPose(canStand);
+        const sheets = [
+            printSheet(mapTopo, 'World_Topo_Map', 'Tiles &copy; Esri — Esri, DeLorme, NAVTEQ, TomTom, USGS, NPS', canStand),
+            printSheet(mapSat, 'World_Imagery', 'Tiles &copy; Esri — Source: Esri, i-cubed, USDA, USGS, AEX, GeoEye, Getmapping, Aerogrid, IGN, IGP, UPR-EGP', canStand)
+        ];
 
         // Leaflet refuses to add layers (or report bounds) to a map that has
         // never been positioned, so a hike with no track gets a view straight
@@ -817,7 +958,8 @@ document.addEventListener('DOMContentLoaded', async () => {
         renderSlip($('fauna-annotation'), 'Fauna · field sighting', hike.fauna);
 
         renderLogbook(hike, hikes);
-        renderAlmanac(hike, trackPromise);
+        const dayPromise = renderAlmanac(hike, trackPromise);
+        if (canStand) raiseLand(hike, ink, sheets, trackPromise, dayPromise);
 
         // everything is in its place: show the desk whole (hike.css hides it till now)
         $('light-table').classList.add('ready');
@@ -832,6 +974,135 @@ document.addEventListener('DOMContentLoaded', async () => {
             document.fonts.ready.then(fitCollar);
         });
     }
+
+    /* ----- the standing land ----- */
+
+    /** The ten viewpoints have no trail and so no land. */
+    const hasLand = hike => !!hike.gpx_file && !isViewpoint(hike) && ATLAS_CONFIG.LAND_COUNTRIES.includes(hikeCountry(hike));
+
+    /**
+     * One flat map's tiles. The land lies down into this very map, so where a land
+     * can stand its tiles are kept hold of as they arrive, and asked for with
+     * crossOrigin, without which a browser will not let a picture be copied.
+     */
+    function printSheet(map, name, attribution, forLand) {
+        const url = esriTileUrl(name), tiles = new Map();
+        const layer = L.tileLayer(url, {
+            subdomains: ATLAS_CONFIG.ESRI_HOSTS, maxZoom: 19, attribution, crossOrigin: forLand ? '' : false
+        });
+        if (forLand) {
+            layer.on('tileload', e => tiles.set(e.tile, e.coords));
+            layer.on('tileunload', e => tiles.delete(e.tile));
+            // Should that ever be what stops a tile, the map comes first: ask again
+            // without it, and this hike stays flat.
+            layer.on('tileerror', () => {
+                if (tiles.size || layer.options.crossOrigin === false) return;
+                layer.options.crossOrigin = false;
+                layer.redraw();
+            });
+        }
+        return { map, layer: layer.addTo(map), tiles, url };
+    }
+
+    const pause = ms => new Promise(resolve => setTimeout(resolve, ms));
+
+    /** Waits until all a visitor came for is on the page: both maps, and every slide in sight. Twenty seconds is long enough. */
+    async function settled(sheets) {
+        for (let i = 0; i < 80; i++) {
+            await pause(250);
+            if (sheets.every(s => s.tiles.size && !s.layer.isLoading()) &&
+                !document.querySelector('.slide.in-view:not(.loaded)')) return;
+        }
+    }
+
+    /** The land's own scripts, from the template at the foot of the page. */
+    let landScripts = null;
+    const landTags = [...$('land-scripts').content.querySelectorAll('script')];
+    const loadLandScripts = () => landScripts ||= Promise.all(landTags.filter(tag => !('worker' in tag.dataset)).map(tag =>
+        new Promise((resolve, reject) => {
+            const script = document.createElement('script');
+            Object.assign(script, { async: false, onload: resolve, onerror: () => reject(new Error(`${tag.getAttribute('src')} did not load`)) });
+            script.src = tag.getAttribute('src');
+            document.head.append(script);
+        })));
+
+    /**
+     * Gets the ground under this trail ready to stand up, behind a page that is
+     * already whole. If anything at all goes wrong the tabs go, and the page is the
+     * flat one it always was.
+     */
+    async function raiseLand(hike, ink, sheets, trackPromise, dayPromise, again = true) {
+        const wanted = () => mapTopo === sheets[0].map;
+        const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
+        const pressed = new Promise(resolve => { early = resolve; if (waiting) resolve(); });
+        // the trail is still drawing itself in (see drawRoute), and nothing heavy may trip it
+        const inkDry = trackPromise.then(() => again && !calm && pause(2800));
+        const orPressed = promise => Promise.race([promise, pressed]);
+        trackPromise.then(track => { if (track && wanted()) drawClimb(track, ink); });
+        try {
+            const [track, times] = await Promise.all([trackPromise, dayPromise, orPressed(settled(sheets))]);
+            if (!wanted()) return;
+            if (!track || !times || sheets.some(s => s.layer.options.crossOrigin === false)) throw new Error('something it needs is missing');
+            const [, skies] = await Promise.all([loadLandScripts(), orElse(fetchRecord('data/skies.json'), {})]);
+            const raised = await AtlasLand.open({
+                hike, track, ink, times, sheets, wanted, inkDry: orPressed(inkDry),
+                hurry: () => !!waiting,
+                pose: showPose,
+                letGo: () => $('shape-chart').__atlasShapeClear?.(),
+                sky: skies[hike.trail_id] || null,
+                worker: landTags.find(tag => 'worker' in tag.dataset).getAttribute('src'),
+                scale: paintScaleBar,
+                rail: {
+                    at: () => railX,
+                    owned: () => railOwned,
+                    sweep: sweepRail,
+                    set: to => {
+                        $('split').classList.remove('snap');
+                        $('topo-wrap').classList.remove('snap');
+                        railX = to;
+                        applyRail();
+                    }
+                },
+                // a laptop can take the graphics chip away, after a long sleep for one: try once more
+                lost: () => {
+                    land = null;
+                    applyRail();
+                    if (again) setTimeout(() => wanted() && raiseLand(hike, ink, sheets, trackPromise, dayPromise, false), 4000);
+                    else $('pose-tabs').hidden = true;
+                }
+            });
+            if (waiting) await pause(waiting - performance.now());      // the rail is still on its way across
+            if (!wanted()) { raised.close(); return; }
+            land = raised;
+            const now = !!waiting;
+            waiting = 0;
+            standTab.classList.remove('waiting');
+            if (now) land.stand(true); else if (!calm) greet();
+        } catch (error) {
+            console.warn('The map stays flat:', error);
+            if (wanted()) seatPose(false);
+        }
+    }
+
+    /** STANDING wears this hike's own climb, in its year's ink. */
+    function drawClimb({ heights }, ink) {
+        const low = Math.min(...heights), tall = Math.max(150, Math.max(...heights) - low);
+        standTab.querySelector('path').setAttribute('d', 'M0 11' + Array.from({ length: 25 }, (_, k) => {
+            const at = heights[Math.round(k / 24 * (heights.length - 1))];
+            return `L${(k / 24 * 34).toFixed(1)} ${(10.4 - (at - low) / tall * 10).toFixed(1)}`;
+        }).join('') + 'L34 11Z');
+        standTab.style.setProperty('--ink', ink);
+    }
+
+    /** On the first hike of a visit the tab lifts once, as if somebody had touched it. */
+    function greet() {
+        try {
+            if (sessionStorage.getItem('atlas-land-seen')) return;
+            sessionStorage.setItem('atlas-land-seen', '1');
+        } catch { return; /* a private window may refuse */ }
+        setTimeout(() => { if (land && !land.up) standTab.classList.add('nudge'); }, 400);
+    }
+    standTab.addEventListener('animationend', event => { if (event.animationName === 'land-nudge') standTab.classList.remove('nudge'); });
 
     /**
      * Lets one stroke draw itself in, the way ink does on the map page: hidden

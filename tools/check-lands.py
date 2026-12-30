@@ -1,24 +1,25 @@
 #!/usr/bin/env python3
-"""check-lands.py — opens every hike's land in a real browser and measures it.
+"""check-lands.py — opens every hike's page in a real browser, stands its land up, and measures it.
 
     python3 tools/check-lands.py                  # all of them, about a minute
     python3 tools/check-lands.py --only tta_60    # just these (commas between them)
 
 First it lays the trail in each file over the recorded line in data/tracks/. This is the
 strictest test: it is what catches a pause drawn as a straight line, and a GPX replaced
-without its land being made again. Then it asks the page that draws the land:
+without its land being made again. Then it opens hike.html and asks the page itself:
   - is the whole trail on the ground;
   - how much of it can be seen from where the view opens;
   - do the heights under it agree with data/elevations.json (what the climb chart draws);
+  - lying down, does the land's trail fall on the very dots the flat map draws it on;
+  - is the window full of map at every moment of lying down;
   - did anything go wrong while it loaded;
   - does a trail walked twice stand on the same rock both times.
 Any hike that fails is named in one plain sentence, and the run exits 1. It leaves
 two photographs of each (map and block) and the numbers in tools/land/.work/check/.
 
-THE PAGE IS STILL THE WORKSHOP'S, mockups/three-pitches/, because no page of the site
-draws the land yet. That folder is on Danny's laptop only, and it knows only the hikes
-it was made with. When hike.html can stand its map up, point PAGE at it and delete the
-two stand-ins in `serve()`. Needs Google Chrome.
+Map tiles and photographs are stand-ins, one flat colour each: where they go is what is
+measured, not what is on them, and 113 pages of real ones is a lot to ask of a free
+service. Needs Google Chrome, and no network.
 """
 import argparse
 import base64
@@ -43,7 +44,7 @@ from playwright.sync_api import sync_playwright  # noqa: E402
 from common import HK, IDS, LANDS, ROOT, Frame, head  # noqa: E402
 from safe_files import read_json, write_bytes, write_json  # noqa: E402
 
-PAGE = "mockups/three-pitches/"
+PAGE = "hike.html"
 OUT = os.path.join(HERE, "land", ".work", "check", "")
 BROWSERS = 4        # at once; more only makes them wait for the same graphics chip
 
@@ -55,16 +56,92 @@ SEEN = 0.80         # share of the trail visible when the view opens
 HEIGHT_FT = 15      # middle gap to the climb chart...
 TENTH_FT = 60       # ...the gap that only a tenth of the trail goes past...
 PEAK_FT = 100       # ...and how far its highest point may stand above the chart's
+FIT_PX = 3          # furthest the land's trail may lie from the flat map's own, in dots of the screen
+BARE = 0.002        # share of the window that may show bare paper while the land lies down
 
 # Looked at, understood, and not a fault of the land. Always printed, never a failure.
 KNOWN = {"tta_87": "deep in the Zion Narrows the phone's position drifted onto the canyon wall in about "
                    "eleven places, so the trail touches the wall there. The climb chart leaves those out. "
                    "Making this land again would not change it"}
 
-MEASURE = """async([id,looks])=>{const L=PITCH.land,cv=document.querySelector('#land canvas.gl'),t0=performance.now();
-await L.go(id);const w=()=>new Promise(r=>setTimeout(r,30));let g=0;while(L.s.i!==id&&g++<200)await w();
-if(L.s.i!==id)return{fault:L.s.err||'did not load'};const ms=Math.round(performance.now()-t0),pictures={};
-for(const l of looks){L.set({look:l,t:99,hold:1});pictures[l]=cv.toDataURL('image/png')}return{ms,pictures,found:L.check()}}"""
+MEASURE = """async chart => {
+  const L = AtlasLand.shown, { land, maps, camera } = L.parts, { walk, heights, runs } = land;
+  const gl = document.querySelector('.land-gl').getContext('webgl2'), n = walk.length / 4, out = {};
+  const feet = k => (walk[k * 4 + 1] * land.metresPerUnit + land.low) * 3.28084;
+  const picture = () => gl.canvas.toDataURL('image/png');
+  await maps.ready(async () => {});
+
+  // the opening view: how much of the trail is on the ground, and how much of it the eye can see
+  L.hold({ v: 1, rail: 1 });
+  out.pictures = { map: picture() };
+  L.hold({ v: 1, rail: 0 });
+  out.pictures.block = picture();
+  const eye = camera().at;
+  let on = 0, seen = 0, all = 0;
+  for (let k = 0; k < n; k += 4, all++) {
+    const p = [walk[k * 4], walk[k * 4 + 1] + 0.004, walk[k * 4 + 2]], d = p.map((c, i) => eye[i] - c);
+    if (Math.abs(p[0]) < 0.992 && Math.abs(p[2]) < 0.496) on++;
+    let clear = 1;
+    for (let i = 1; i < 160 && clear; i++) {
+      const f = i / 160 * 0.75, [x, y, z] = p.map((c, j) => c + d[j] * f);
+      if (Math.abs(x) >= 1 || Math.abs(z) >= 0.5) break;
+      if (heights[Math.floor((z + 0.5) * 1024) * 2048 + Math.floor((x * 0.5 + 0.5) * 2048)] > y + 0.001) clear = 0;
+    }
+    seen += clear;
+  }
+  out.inside = +(on / all).toFixed(3);
+  out.seen = +(seen / all).toFixed(3);
+
+  // its heights against the climb chart's, letting the two slip along the trail by up to 3%
+  const gaps = chart.map((ft, i) => {
+    let least = 1e9;
+    for (let k = 0; k < n; k++) {
+      if (Math.abs(walk[k * 4 + 3] - i / (chart.length - 1)) <= 0.03) least = Math.min(least, Math.abs(feet(k) - ft));
+    }
+    return least;
+  }).sort((a, b) => a - b);
+  out.near = Math.round(gaps[gaps.length >> 1]);
+  out.near90 = Math.round(gaps[Math.floor(gaps.length * 0.9)]);
+  let top = -1e9;
+  for (let k = 0; k < n; k++) top = Math.max(top, feet(k));
+  out.top = Math.round(top - Math.max(...chart));
+
+  // lying flat: every spot of the land's trail, against the line the page's own map draws
+  const m = camera(0).matrix, { W, H } = L.state, legs = [];
+  maps.map.eachLayer(layer => {
+    if (!(layer instanceof L_.Polyline)) return;
+    const q = layer.getLatLngs().map(at => maps.map.latLngToContainerPoint(at));
+    for (let i = 1; i < q.length; i++) legs.push([q[i - 1].x, q[i - 1].y, q[i].x - q[i - 1].x, q[i].y - q[i - 1].y]);
+  });
+  let worst = 0;
+  for (const [first, last] of runs) {
+    for (let k = first; k <= last; k++) {
+      const x = walk[k * 4], z = walk[k * 4 + 2], w = m[3] * x + m[11] * z + m[15];
+      const px = ((m[0] * x + m[8] * z + m[12]) / w * 0.5 + 0.5) * W, py = (0.5 - (m[1] * x + m[9] * z + m[13]) / w * 0.5) * H;
+      let near = 1e9;
+      for (const [a, b, dx, dy] of legs) {
+        const f = Math.min(1, Math.max(0, ((px - a) * dx + (py - b) * dy) / (dx * dx + dy * dy || 1)));
+        near = Math.min(near, Math.hypot(px - a - dx * f, py - b - dy * f));
+      }
+      worst = Math.max(worst, near);
+    }
+  }
+  out.fit = +worst.toFixed(2);
+
+  // on the way down: how much of the window is bare paper, on either side of the rail
+  const dots = new Uint8Array(gl.canvas.width * gl.canvas.height * 4), like = (i, c) => c.every((v, j) => Math.abs(dots[i + j] - v) < 3);
+  out.bare = [0.5, 0.4, 0.3, 0.2, 0.1, 0.04].map(v => {
+    L.hold({ v, rail: 0.5 });
+    gl.readPixels(0, 0, gl.canvas.width, gl.canvas.height, gl.RGBA, gl.UNSIGNED_BYTE, dots);
+    let bare = 0;
+    for (let i = 0; i < dots.length; i += 4) if (like(i, [251, 246, 232]) || like(i, [236, 227, 206])) bare++;
+    return +(bare / dots.length * 4).toFixed(4);
+  });
+  return out;
+}""".replace("L_.", "window.L.")
+
+# one flat colour that is nowhere near the page's paper
+TILE = base64.b64decode("iVBORw0KGgoAAAANSUhEUgAAAQAAAAEACAIAAADTED8xAAACAElEQVR42u3TQQ0AAAjEsJOKDJSglzcaaFIFS5bqgbciAQYAA4ABwABgADAAGAAMAAYAA4ABwABgADAAGAAMAAYAA4ABwABgADAAGAAMAAYAA4ABwABgADAAGAAMAAYAA4ABwABgADAAGAAMAAYAA4ABwABgADAAGAAMAAYAA4ABMIAKGAAMAAYAA4ABwABgADAAGAAMAAYAA4ABwABgADAAGAAMAAYAA4ABwABgADAAGAAMAAYAA4ABwABgADAAGAAMAAYAA4ABwABgADAAGAAMAAYAA4ABwABgADAAGAAMAAbAAGAAMAAYAAwABgADgAHAAGAAMAAYAAwABgADgAHAAGAAMAAYAAwABgADgAHAAGAAMAAYAAwABgADgAHAAGAAMAAYAAwABgADgAHAAGAAMAAYAAwABgADgAHAAGAAMAAGUAEDgAHAAGAAMAAYAAwABgADgAHAAGAAMAAYAAwABgADgAHAAGAAMAAYAAwABgADgAHAAGAAMAAYAAwABgADgAHAAGAAMAAYAAwABgADgAHAAGAAMAAYAAwABgADgAHAABgADAAGAAOAAcAAYAAwABgADAAGAAOAAcAAYAAwABgADAAGAAOAAcAAYAAwABgADAAGAAOAAcAAYAAwABgADAAGAAOAAcAAYAAwABgADAAGAAOAAcAAYAAwAFwLmjwVcy1pXX4AAAAASUVORK5CYII=")
 
 
 class Quiet(http.server.SimpleHTTPRequestHandler):
@@ -72,42 +149,36 @@ class Quiet(http.server.SimpleHTTPRequestHandler):
         pass
 
 
-def serve(page):
-    """The workshop page keeps its own older copies of two things. Hand it the real ones."""
-    metas = read_json(f"{ROOT}{PAGE}land/meta.json")
-    heights = read_json(f"{ROOT}data/elevations.json")
-    for m in metas:
-        m["e"] = heights[m["i"]]
-
-    def land(route):
-        with open(LANDS + route.request.url.rsplit("/", 1)[1].split("?")[0], "rb") as fh:
-            route.fulfill(body=fh.read(), content_type="application/octet-stream")
-    page.route("**/lands/*.land", land)
-    page.route("**/land/meta.json", lambda route: route.fulfill(json=metas))
-
-
 def measure(ids):
     server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), functools.partial(Quiet, directory=ROOT))
     threading.Thread(target=server.serve_forever, daemon=True).start()
+    charts = read_json(f"{ROOT}data/elevations.json")
     with sync_playwright() as p:
         browser = p.chromium.launch(channel="chrome", headless=True, args=[
             "--use-angle=metal", "--enable-gpu", "--ignore-gpu-blocklist"])
-        page = browser.new_page(viewport={"width": 1100, "height": 700}, device_scale_factor=1)
+        # less motion: the page is then ready without waiting for the trail to draw itself
+        page = browser.new_page(viewport={"width": 1512, "height": 900}, device_scale_factor=1, reduced_motion="reduce")
         errors = []
         page.on("pageerror", lambda e: errors.append(str(e)[:200]))
-        page.on("console", lambda m: errors.append(m.text[:200]) if m.type == "error" else None)
-        serve(page)
-        page.add_init_script("window.THUMB=1")       # the land alone, without the page around it
-        page.goto(f"http://127.0.0.1:{server.server_port}/{PAGE}index.html?land={ids[0]}", wait_until="load")
-        page.add_style_tag(content="#land canvas.gl{width:480px!important;height:300px!important;inset:0 auto auto 0!important}")
-        page.evaluate("document.getElementById('land').scrollIntoView({behavior:'instant'})")
-        page.wait_for_function("typeof PITCH==='object'&&PITCH.land&&PITCH.land.s.i", timeout=30000)
+        page.on("console", lambda m: errors.append(m.text[:200]) if m.type in ("error", "warning") else None)
+        page.route(lambda url: "://127.0.0.1" not in url, lambda route: route.fulfill(
+            body=TILE, content_type="image/png", headers={"Access-Control-Allow-Origin": "*"}))
         for i in ids:
             errors.clear()
-            got = page.evaluate(MEASURE, [i, ["map", "block"]])
-            for look, picture in got.pop("pictures", {}).items():
+            page.goto(f"http://127.0.0.1:{server.server_port}/{PAGE}?id={i}", wait_until="load")
+            found = {}
+            for _ in range(200):
+                if page.evaluate("typeof AtlasLand === 'object' && !!AtlasLand.shown"):
+                    found = page.evaluate(MEASURE, charts[i])
+                    break
+                flat = [e for e in errors if e.startswith("The map stays flat")]
+                if flat:
+                    found = {"fault": flat[0]}
+                    break
+                page.wait_for_timeout(100)
+            for look, picture in found.pop("pictures", {}).items():
                 write_bytes(f"{OUT}{i}-{look}.png", base64.b64decode(picture.split(",")[1]))
-            write_json(f"{OUT}{i}.json", {**got.pop("found", {}), **got, "err": errors[:3]})
+            write_json(f"{OUT}{i}.json", {**(found or {"fault": "its tabs never came"}), "err": errors[:3]})
         browser.close()
 
 
@@ -145,6 +216,12 @@ def stray(i):
     return float(worst)
 
 
+def pieces(i):
+    """How many pieces the recorded line comes in, and how many the land draws."""
+    line = [p for p in read_json(f"{ROOT}data/tracks/{i}.json")["line"] if any(q != p[0] for q in p)]
+    return len(line), len(head(f"{LANDS}{i[4:]}.land").get("b", [])) + 1
+
+
 def verdict(i, r):
     """What is wrong with one land, in words. An empty list is a pass."""
     if r.get("fault"):
@@ -153,6 +230,9 @@ def verdict(i, r):
     far = stray(i)
     if far > STRAY_M:
         out.append(f"its trail strays {round(far)} m from the recorded line")
+    want, has = pieces(i)
+    if want != has:
+        out.append(f"the recording comes in {want} pieces and the land draws {has}, so a pause is drawn as walked")
     if r["inside"] < 1:
         out.append(f"{round((1 - r['inside']) * 100, 1)}% of the trail runs off the edge of the ground")
     if r["seen"] < SEEN:
@@ -163,6 +243,10 @@ def verdict(i, r):
         out.append(f"a tenth of its heights are more than {r['near90']} ft away from the climb chart")
     if r["top"] > PEAK_FT and i not in KNOWN:
         out.append(f"its trail climbs {r['top']} ft higher than the climb chart")
+    if r["fit"] > FIT_PX:
+        out.append(f"lying down, its trail misses the flat map's by {r['fit']} dots")
+    if max(r["bare"]) > BARE:
+        out.append(f"{round(max(r['bare']) * 100, 1)}% of the window is bare paper while it lies down")
     if r["err"]:
         out.append(f"the page reported an error: {r['err'][0]}")
     first = next(j for j in IDS if HK[j]["trail_name"] == HK[i]["trail_name"])
@@ -181,13 +265,9 @@ def main():
         measure(args.part.split(","))
         return 0
 
-    if not os.path.exists(f"{ROOT}{PAGE}index.html"):
-        sys.exit(f"STOPPED: the page that draws the land ({PAGE}) is not on this computer. Nothing was checked.")
     ids = args.only.split(",") if args.only else IDS
-    known = {m["i"] for m in read_json(f"{ROOT}{PAGE}land/meta.json")}
     none = [i for i in ids if not os.path.exists(f"{LANDS}{i[4:]}.land")]
-    strange = [i for i in ids if i not in none and i not in known]
-    ids = [i for i in ids if i not in none and i not in strange]
+    ids = [i for i in ids if i not in none]
 
     os.makedirs(OUT, exist_ok=True)
     for i in ids:                                           # last time's numbers must not pass for today's
@@ -211,14 +291,13 @@ def main():
             print(f"KNOWN: {i} {HK[i]['trail_name']}: {KNOWN[i]}.")
     for i in none:
         print(f"NO LAND: {i} {HK[i]['trail_name']}. Make it with tools/build-lands.py.")
-    for i in strange:
-        print(f"NOT CHECKED: {i} {HK[i]['trail_name']}. The workshop page does not know this hike.")
     good = [r for i, r in results.items() if not wrong[i]]
     if good:
         gaps = sorted(r["near"] for r in good)
         print(f"{len(good)} of {len(results)} lands pass. Middle gap to the climb chart: {gaps[len(gaps) // 2]} ft, "
-              f"worst {gaps[-1]} ft. Least trail seen: {round(min(r['seen'] for r in good) * 100)}%.")
-    return 0 if len(good) == len(results) and not none and not strange else 1
+              f"worst {gaps[-1]} ft. Least trail seen: {round(min(r['seen'] for r in good) * 100)}%. "
+              f"Lying down, the trail falls within {max(r['fit'] for r in good)} dots of the flat map's.")
+    return 0 if len(good) == len(results) and not none else 1
 
 
 if __name__ == "__main__":

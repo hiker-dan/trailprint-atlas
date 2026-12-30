@@ -4,7 +4,7 @@
 #
 # Do NOT add a .nojekyll file: it switches this list off.
 # Never list data/tracks (the hike page draws from it), data/lands (the ground the
-# hike page will stand up), data/intro-film.json or data/local-loop here.
+# hike page stands up), data/intro-film.json or data/local-loop here.
 exclude:
   - docs
   - mockups

@@ -112,13 +112,14 @@ const AtlasShape = (() => {
     /**
      * Draws the profile into `el` (replacing any previous chart) and wires the
      * hover scrubbing. onScrub(sample) fires as the mouse moves along the
-     * terrain; onLeave() when it steps off.
+     * terrain; onLeave() when it steps off, unless stays() says the mark is to
+     * be left where it is.
      *
      * `plotHeight` fixes the plot's height in pixels instead of scaling it to
      * the climb — the hike page wants every chart the same size so the map
      * above it never gets squeezed. Omit it for the honest, comparable scale.
      */
-    function render(el, track, { onScrub = null, onLeave = null, palette = {}, plotHeight = null } = {}) {
+    function render(el, track, { onScrub = null, onLeave = null, stays = null, palette = {}, plotHeight = null } = {}) {
         const { samples, totalMiles } = track;
 
         // Palette straight from base.css so the chart never drifts off-brand.
@@ -252,6 +253,10 @@ const AtlasShape = (() => {
             const svgX = ((e.clientX - rect.left) / rect.width) * W;
             const frac = Math.min(1, Math.max(0, (svgX - padL) / (W - padL - padR)));
             const s = samples[Math.round(frac * (SAMPLE_COUNT - 1))];
+            mark(s);
+            if (onScrub) onScrub(s);
+        });
+        const mark = s => {
             crosshair.setAttribute('x1', x(s.mi));
             crosshair.setAttribute('x2', x(s.mi));
             crosshair.setAttribute('opacity', 1);
@@ -259,9 +264,8 @@ const AtlasShape = (() => {
             hoverDot.setAttribute('cy', y(s.ele));
             hoverDot.setAttribute('opacity', 1);
             readout.innerHTML = `${Math.round(s.ele).toLocaleString()} ft <span class="ro-mile">&middot; mile ${s.mi.toFixed(1)}</span>`;
-            readout.style.left = `${(x(s.mi) / W) * rect.width}px`;
-            if (onScrub) onScrub(s);
-        });
+            readout.style.left = `${(x(s.mi) / W) * svg.getBoundingClientRect().width}px`;
+        };
         // Clearing the readout is part of leaving, not decoration: it is
         // absolutely positioned from a pixel offset, so a stale one strands
         // itself mid-page the moment the chart changes width.
@@ -271,9 +275,11 @@ const AtlasShape = (() => {
             readout.innerHTML = '';
             if (onLeave) onLeave();
         };
-        svg.addEventListener('mouseleave', clear);
-        el.addEventListener('pointerleave', clear);
+        const leave = () => { if (!stays || !stays()) clear(); };
+        svg.addEventListener('mouseleave', leave);
+        el.addEventListener('pointerleave', leave);
         el.__atlasShapeClear = clear;   // so the page can force it on layout changes
+        el.__atlasShapeMark = share => mark(samples[Math.round(share * (SAMPLE_COUNT - 1))]);
     }
 
     return { fromTrack, render };

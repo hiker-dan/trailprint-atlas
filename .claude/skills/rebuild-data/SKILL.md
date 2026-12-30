@@ -14,6 +14,7 @@ These files are **generated**. None may be hand-edited; all are committed.
 | `data/elevations.json` | `build-trails.py` | (same run) |
 | `data/tracks/<trail_id>.json` | `build-trails.py` | (same run) what each hike page draws from |
 | `data/almanac.json` | `build-almanac.py` | a hike is added, its GPX is replaced, or its date changes (**moved coordinates need flags, see below**) |
+| `data/skies.json` | `build-almanac.py` | (same run) that day's weather hour by hour, for the light on a standing land |
 | `data/lands/NN.land` | `build-lands.py` | a hike with a GPX is added; a GPX is **replaced**, or a hike gains a `gpx_skip` (**needs flags, see "The land"**) |
 | `assets/countries.json` | `build-countries.py` | a hike lands in a **new country** |
 | `assets/atlas-frame.json` | `build-countries.py` | (same run) |
@@ -42,7 +43,7 @@ python3 tools/build-trails.py           # 2. GPX -> trails.json/.geojson + eleva
 python3 tools/build-almanac.py          # 3. one Open-Meteo call per new hike
 python3 tools/build-countries.py        # 4. no-op unless a new country appeared
 python3 tools/build-lands.py            # 5. no-op unless a hike has no land; 1 to 9 minutes each
-python3 tools/check-lands.py            # 6. measures every land in Chrome, under a minute
+python3 tools/check-lands.py            # 6. stands every land up on its hike page in Chrome, about a minute
 ```
 
 **Why 1 must precede 2:** a GPX's coordinates are accurate, but its `<ele>` is GPS altitude and
@@ -91,8 +92,8 @@ python3 tools/check-lands.py --only tta_NN
 ```
 
 `check-lands.py` names a stale land itself ("its trail strays 82 m from the recorded line"), so running it on
-all of them is how to find one that was forgotten. It uses the workshop page on Danny's laptop, and says NOT CHECKED for
-a hike that page does not know; that is not a pass. `tta_87` is always printed as KNOWN and is not a failure.
+all of them is how to find one that was forgotten. It opens the real hike page. `tta_87` is always printed as KNOWN and is
+not a failure.
 
 Traps already paid for, in full in `tools/land/README.md`:
 

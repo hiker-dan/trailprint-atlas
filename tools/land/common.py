@@ -13,7 +13,7 @@ HK={h['trail_id']:h for h in read_json(ROOT+'data/hikes.json')}
 IDS=sorted((i for i in HK if HK[i].get('gpx_file')),key=lambda i:(HK[i]['date_completed'],int(i[4:])))
 CA=lambda i:HK[i]['country']=='Canada'
 AK=lambda i:HK[i]['region'].endswith('AK')
-COVERED=('United States','Canada')   # nobody has found ground this sharp for anywhere else yet
+COVERED=('United States','Canada')   # nobody has found ground this sharp for anywhere else yet; LAND_COUNTRIES in scripts/config.js must agree
 R=6378137.0
 mx=lambda lo:lo*math.pi/180*R
 my=lambda la:math.log(math.tan((90+la)*math.pi/360))*R

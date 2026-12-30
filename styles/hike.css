@@ -6,9 +6,10 @@
    acetate bolted beneath it (centre), and the paperwork (right).
 
    Two rules that are load-bearing, not decoration:
-   1. The map NEVER pans or zooms. It is a display of the GPX
-      framed as large as the sheet allows, deliberately not a
-      second copy of map.html's interactivity.
+   1. The flat map NEVER pans or zooms. It is a display of the
+      GPX framed as large as the sheet allows, deliberately not a
+      second copy of map.html's interactivity. It can stand up as
+      the real ground, though: see THE STANDING LAND, below.
    2. The acetate lives inside the sheet, directly under the map,
       so scrubbing the day's shape can never happen off-screen
       from the trail it describes.
@@ -578,8 +579,10 @@ body.sheet-full .sheet {
        left rather than the collar falling off the bottom of the screen */
     display: flex;
     flex-direction: column;
-    box-shadow: 0 0 0 100vmax rgba(30,22,12,0.86), 0 20px 60px rgba(0,0,0,0.6);
+    box-shadow: 0 20px 60px rgba(0,0,0,0.6);
 }
+/* the dark behind it is a layer of its own, so it can come and go by itself */
+body.sheet-full::before { content: ''; position: fixed; inset: 0; z-index: 2999; background: rgba(30,22,12,0.86); }
 body.sheet-full .sheet::before, body.sheet-full .sheet::after { display: none; }
 body.sheet-full .collar-top,
 body.sheet-full .vitals,
@@ -591,6 +594,40 @@ body.sheet-full .stage { flex: 1 1 auto; height: auto; min-height: 180px; }
    over it: pinned, they covered the ways out. */
 body.sheet-full .ct-right .tabs { position: static; transform: none; margin-right: 6px; }
 body.sheet-full .tab { border-bottom: 1px solid var(--lt-paper-edge); border-radius: 6px; transform: none; }
+
+/* The way there and back (toggleFullSheet). Each part of the sheet has a name only
+   while it is on its way, so the browser can carry it from its old place to its new
+   one. Lettering travels at its own true size, held by whichever side it hangs from:
+   stretched, every word left a ghost of itself. The paper and the shape of the day
+   do stretch, and the map keeps pace with its height, as its framing does. */
+body.sheet-turning .sheet { view-transition-name: sheet; view-transition-class: sheet-fill; }
+body.sheet-turning .acetate { view-transition-name: sheet-acetate; view-transition-class: sheet-fill; }
+body.sheet-turning .stage { view-transition-name: sheet-stage; }
+body.sheet-turning .split { view-transition-name: sheet-rail; view-transition-class: sheet-fill; }
+body.sheet-turning .stage:not(.land-lying) .land-slip { view-transition-name: sheet-slip; view-transition-class: sheet-right; }
+body.sheet-turning .ct-left { view-transition-name: sheet-title; view-transition-class: sheet-left; }
+body.sheet-turning .legend { view-transition-name: sheet-legend; view-transition-class: sheet-left; }
+body.sheet-turning .tabs.pose { view-transition-name: sheet-pose; view-transition-class: sheet-left; }
+body.sheet-turning .tabs:not(.pose) { view-transition-name: sheet-pulls; view-transition-class: sheet-right; }
+body.sheet-turning .ct-right { view-transition-name: sheet-doors; view-transition-class: sheet-right; }
+body.sheet-turning .scale-bar { view-transition-name: sheet-scale; view-transition-class: sheet-right; }
+body.sheet-turning .vital { view-transition-class: sheet-middle; }
+body.sheet-turning .vital:nth-child(1) { view-transition-name: sheet-vital-1; }
+body.sheet-turning .vital:nth-child(2) { view-transition-name: sheet-vital-2; }
+body.sheet-turning .vital:nth-child(3) { view-transition-name: sheet-vital-3; }
+body.sheet-turning .vital:nth-child(4) { view-transition-name: sheet-vital-4; }
+::view-transition-group(*) { animation-duration: 0.6s; animation-timing-function: cubic-bezier(.45, 0, .1, 1); }
+::view-transition-old(*), ::view-transition-new(*) { animation-duration: 0.4s; animation-timing-function: ease; }
+::view-transition-old(.sheet-fill), ::view-transition-new(.sheet-fill) { width: 100%; height: 100%; }
+::view-transition-old(.sheet-left), ::view-transition-new(.sheet-left) { width: auto; height: auto; left: 0; }
+::view-transition-old(.sheet-right), ::view-transition-new(.sheet-right) { width: auto; height: auto; left: auto; right: 0; }
+::view-transition-old(.sheet-middle), ::view-transition-new(.sheet-middle) { width: auto; height: auto; left: 50%; translate: -50%; }
+/* the new map comes in over the old one: fading both let the paper show through */
+::view-transition-image-pair(sheet-stage) { overflow: clip; }
+::view-transition-old(sheet-stage), ::view-transition-new(sheet-stage) { width: auto; height: 100%; left: 50%; translate: -50%; mix-blend-mode: normal; }
+::view-transition-old(sheet-stage) { animation: none; }
+::view-transition-new(sheet-stage) { animation: sheet-map-in 0.4s ease both; }
+@keyframes sheet-map-in { from { opacity: 0; } }
 
 /* ============================================================
    THE PAPERWORK — the day's cards on the desk
@@ -895,6 +932,119 @@ a.log-entry:hover { background: #f7f0dc; }
 .media-dot.video { display: flex; align-items: center; justify-content: center; }
 .media-dot.video::after { content: '▶'; font-size: 10px; color: #e8dcbe; }
 
+/* ============================================================
+   THE STANDING LAND — scripts/land.js
+   ------------------------------------------------------------
+   Two tabs on the left, and three sheets over the maps: the land
+   itself, its words, and a copy of the flat map's own ink that
+   fades as the land leaves the paper. Lying flat, all three are
+   hidden and the page is exactly the flat one.
+   ============================================================ */
+.tabs[hidden] { display: none; }
+.tabs.pose { right: auto; left: 30px; }
+/* STANDING wears this hike's own climb, in its year's ink, and lifts once */
+.tab .climb { display: inline-block; vertical-align: -1px; width: 34px; height: 11px; margin: 0 8px 0 -4px; overflow: visible; }
+.tab .climb path { fill: var(--ink); }
+.tabs.pose .tab.nudge:not(.on) { animation: land-nudge 1.1s cubic-bezier(.4, 0, .3, 1); }
+/* pressed before the land is ready, its climb breathes until it is */
+.tab.waiting .climb { animation: land-waiting 1.1s ease-in-out infinite alternate; }
+@keyframes land-waiting { to { opacity: 0.35; } }
+@keyframes land-nudge { 0%, 100% { transform: translateY(6px); } 40% { transform: translateY(-3px); } }
+.tab:focus-visible { outline: 2px solid var(--lt-ink); outline-offset: 2px; }
+/* on a small screen's full table, two pairs would crowd the title out of its row */
+@media (max-width: 1360px) {
+    body.sheet-full .tabs.pose:not([hidden]) .tab,
+    body.sheet-full .tabs.pose:not([hidden]) + .tabs .tab { padding: 7px 9px 5px; letter-spacing: 0.1em; }
+    body.sheet-full .tabs.pose:not([hidden]) .climb { margin: 0 6px 0 0; }
+}
+
+.stage canvas.land-gl, .stage canvas.land-words, .land-over { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.stage canvas.land-gl { z-index: 5; touch-action: pan-y; }
+.stage canvas.land-words, .land-over { z-index: 6; pointer-events: none; }
+.land-over { overflow: hidden; }
+.stage.land-lying canvas, .stage.land-lying .land-slip, .stage.land-lying .land-lesson { visibility: hidden; }
+.stage.land-up canvas.land-gl { cursor: grab; }
+.stage.land-held canvas.land-gl { cursor: grabbing; }
+
+/* The hand that shows, once, that the land wants holding: paper, ink and brass, like the
+   slip in the corner and the rail (Danny, December 2026: a white glove looked out of place) */
+.land-lesson { position: absolute; left: 0; top: 0; z-index: 7; width: 44px; height: 44px; margin: -22px 0 0 -22px; opacity: 0; pointer-events: none; color: #24401f; --slip: rgba(255,253,246,0.94); }
+.land-lesson.night { color: #fbf4e2; --slip: rgba(24,32,48,0.88); }
+.land-lesson svg { display: block; width: 100%; height: 100%; fill: none; stroke: currentColor; stroke-width: 1.4; stroke-linecap: round; stroke-linejoin: round; filter: drop-shadow(0 1px 2px rgba(40,30,10,0.35)); }
+.land-lesson .face { fill: var(--slip); stroke-width: 1.2; }
+.land-lesson .ring { stroke: #c39a4c; stroke-width: 1.5; }
+
+/* The slip in the corner: minus and plus, how high the eye stands, and the way back
+   once there is one. It is quiet until a hand comes near (Danny, December 2026, who
+   found it overpowering), and each button answers a little beyond its own edge. */
+.land-slip { position: absolute; z-index: 7; display: flex; align-items: center; gap: 8px; color: #24401f; --slip: rgba(255,253,246,0.8); --over: #fffdf6; }
+.land-slip.night { color: #fbf4e2; --slip: rgba(24,32,48,0.66); --over: rgba(60,72,98,0.95); }
+.land-slip button { position: relative; padding: 0; border: 0; background: none; color: inherit; cursor: pointer; display: block; }
+.land-slip svg { display: block; width: 39px; height: 39px; stroke: currentColor; stroke-width: 1.2; fill: none; }
+.land-slip > * { opacity: 0.82; transition: opacity 0.25s; }
+.land-slip:hover > *, .land-slip:focus-within > * { opacity: 1; }
+.ls-zoom { display: flex; border: 1px solid color-mix(in srgb, currentColor 80%, transparent); border-radius: 15px; background: var(--slip); }
+.ls-zoom button { width: 29px; height: 27px; transition: background 0.2s; }
+.ls-zoom button:first-child { border-radius: 14px 0 0 14px; }
+.ls-zoom button:last-child { border-radius: 0 14px 14px 0; }
+.ls-zoom button::after { content: ''; position: absolute; inset: -7px 0; }
+.ls-zoom button + button { border-left: 1px solid color-mix(in srgb, currentColor 22%, transparent); }
+.ls-zoom svg { width: 28px; height: 27px; stroke-width: 2; stroke-linecap: round; }
+.ls-zoom button:hover { background: var(--over); }
+.ls-eye, .ls-back { border-radius: 50%; }
+.land-slip .face { fill: var(--slip); stroke-opacity: 0.8; transition: fill 0.2s; }
+.ls-eye:hover .face, .ls-back:hover .face { fill: var(--over); }
+.ls-eye { cursor: ns-resize; touch-action: none; }
+.ls-eye .arc { stroke-width: 1.3; stroke-dasharray: 1.5 2.6; }
+.ls-eye .hill { fill: currentColor; stroke: none; }
+.ls-eye .sight { stroke-width: 0.9; opacity: 0.45; }
+.ls-eye .bead { fill: #c39a4c; }
+.ls-back svg { stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.ls-back .face { stroke-width: 1.2; }
+.land-slip .ls-back:disabled { opacity: 0; pointer-events: none; }
+.land-slip button:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
+.stage canvas.land-gl:focus-visible { outline: 2px solid var(--lt-ink); outline-offset: -3px; }
+
+.scale-bar .bar { transition: opacity 0.4s; }
+.scale-bar.off .bar { opacity: 0; }
+
+/* While something stands in its light, the daylight ribbon is the sun's slider.
+   The sun and its line of words lie over what is already there, so the card
+   never changes height. */
+.ontrail { position: relative; }
+.sunrow { position: relative; }
+.sunk {
+    position: absolute;
+    left: 0;
+    top: 50%;
+    width: 14px;
+    height: 14px;
+    margin: -7px 0 0 -7px;
+    will-change: translate;
+    border-radius: 50%;
+    background: radial-gradient(circle at 38% 32%, #ffeebb, #f0c666 62%, #d9ab54);
+    box-shadow: 0 0 0 1px rgba(255,253,246,0.9), 0 1px 3px rgba(60,40,10,0.35);
+}
+/* The green band that marks the walk stays, and the sun is small enough to leave it
+   showing. A bigger one hid it, let it out again in slivers, and cost it its place. */
+.sunsay { position: absolute; left: 0; right: 0; bottom: 0; font-size: 12.5px; color: var(--lt-stone); white-space: nowrap; }
+.sunk, .sunsay { opacity: 0; pointer-events: none; transition: opacity 0.5s, scale 0.18s, box-shadow 0.18s; }
+.land-up .sunk, .land-up .sunsay { opacity: 1; }
+.ontrail.land-up #ontrail-duration { opacity: 0; }
+/* a hand needs more to aim at than a ribbon nine dots high */
+.land-up .sunrow { cursor: grab; touch-action: none; outline: 0; }
+.land-up .sunrow::after { content: ''; position: absolute; inset: -9px -12px; }
+.ontrail.land-up { user-select: none; -webkit-user-select: none; }
+.land-up .sunrow:hover .sunk { scale: 1.1; }
+.sun-held .sunrow { cursor: grabbing; }
+.sun-held .sunrow .sunk { scale: 1.22; box-shadow: 0 0 0 1px #fffdf6, 0 0 10px 2px rgba(240,189,76,0.45), 0 1px 5px rgba(60,40,10,0.4); }
+.land-up .sunrow:focus-visible .sunk { box-shadow: 0 0 0 2px #fffdf6, 0 0 0 4px var(--lt-ink); }
+/* a day with no recorded clock still has a sun to drag, but no walk to mark */
+.ontrail.no-clock.land-up .ontrail-ribbon { visibility: visible; }
+.ontrail.no-clock .ontrail-band { display: none; }
+
+.land-credits { margin: 14px 4px 0; font-size: 11.5px; font-style: italic; line-height: 1.45; color: #5a5440; }
+
 /* ===== the empty state: a hike id that doesn't exist ===== */
 .sheet-empty { padding: 60px 20px; text-align: center; }
 .sheet-empty h1 {
@@ -908,6 +1058,6 @@ a.log-entry:hover { background: #f7f0dc; }
 .sheet-empty .atlas-door { margin-top: 26px; }
 
 @media (prefers-reduced-motion: reduce) {
-    .slide, .slide img, .split, .glass-pane, .lb-frame img, .tab { transition: none !important; }
+    .slide, .slide img, .split, .glass-pane, .lb-frame img, .tab, .sunk, .sunsay { transition: none !important; }
     .slide::after { animation: none; }
 }

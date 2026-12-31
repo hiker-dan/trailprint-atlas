@@ -32,7 +32,7 @@ const asked = args.filter(a => !a.startsWith('--'));
 
 const hikes = JSON.parse(fs.readFileSync(path.join(ROOT, 'data/hikes.json'), 'utf8'));
 const trip = encodeURIComponent(hikes.find(h => h.trip_tag).trip_tag);
-const PAGES = asked.length ? asked : ['index.html', 'map.html', 'hike.html?id=tta_47', `trip.html?tag=${trip}`,
+const PAGES = asked.length ? asked : ['index.html', 'map.html', 'film.html', 'hike.html?id=tta_47', `trip.html?tag=${trip}`,
     'echoes.html', 'crew.html', 'crew-member.html?name=Will%20R.', 'credits.html', '404.html'];
 
 const sleep = ms => new Promise(r => setTimeout(r, ms));

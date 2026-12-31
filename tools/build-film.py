@@ -10,7 +10,7 @@ WHAT IT STORES, AND WHAT IT DOES NOT
 ------------------------------------
 Names, dates, miles, climbs, company, sunrise, weather and trip stars are already
 on the site, so The Film reads them where they are (the list is in CLAUDE.md, in
-the row for data/film.json). Only four things had no home:
+the row for data/film.json). Only six things had no home:
 
     stops            the hikes The Film stops for, in the order walked
     hikes.<id>.sky   the skyline behind that trail: four ranges, far to near, 64
@@ -21,6 +21,10 @@ the row for data/film.json). Only four things had no home:
     hikes.<id>.hours [when the walk began, how many hours], on the trail's clock,
                      read from the photographs. Only for a hike whose recording
                      carries no believable clock. 0 hours means a single moment
+    hikes.<id>.beside what really grows beside that trail, as the shapes The Film
+                     can draw and how much of each: see film_plants.py. {"house": 1}
+                     among them means houses stand along it
+    hikes.<id>.named the one of those shapes that the hike's own flora note names
 
 A HIKE IS IN THE FILM WHEN IT HAS A ROW HERE. One that is still owed its skyline
 has none, so the page leaves it out until the next run, and nothing breaks.
@@ -62,6 +66,7 @@ import sys
 import tempfile
 from concurrent.futures import ThreadPoolExecutor
 
+import film_plants
 from gpx_track import fingerprint, segments
 from safe_files import read_json, write_bytes
 
@@ -379,7 +384,7 @@ def choose_stops(hikes, stars, heights, added, dropped):
 def as_text(film):
     """One hike to a line, always in the same order, so a change to one hike is one changed line."""
     def line(row):
-        return json.dumps({k: row[k] for k in ("gpx", "rise", "photo", "hours", "sky") if k in row},
+        return json.dumps({k: row[k] for k in ("gpx", "rise", "photo", "hours", "beside", "named", "sky") if k in row},
                           separators=(",", ":"))
 
     rows = ",\n".join(f'"{i}":{line(film["hikes"][i])}' for i in sorted(film["hikes"], key=number))
@@ -438,6 +443,32 @@ def main():
                     continue
                 rows[i] = {"gpx": recording[i], **drawn}
                 print(f"  {i}  {h['trail_name'][:44]:44}  skyline drawn, {drawn['rise']} m of country", flush=True)
+
+    # --- what grows there -------------------------------------------------------
+    # Asked once a hike, slowly, because the service asks for that. Danny, December 2026: it must be true,
+    # so a hike nobody could be asked about shows shrubs, grass and rock and no tree at all.
+    for i, row in rows.items():
+        if "beside" in row or args.check:
+            continue
+        h, was = by_id[i], film["hikes"].get(i, {}).get("beside")
+        points = [p for piece in segments(os.path.join(ROOT, "data", "trails", h["gpx_file"]), h) for p in piece]
+        try:
+            found = film_plants.beside(points, h)
+            if h["primary_geography"] == "Urban Edge" and film_plants.houses(points):
+                found["house"] = 1
+            row["beside"] = found
+            print(f"  {i}  {h['trail_name'][:44]:44}  beside it: {', '.join(found) or 'nothing taller than a shrub'}", flush=True)
+        except (OSError, KeyError, IndexError) as exc:
+            if was is not None:
+                row["beside"] = was
+            owed.append(f"{called(h)}: could not ask what grows there, because {exc}. Run this again later."
+                        + ("" if was is None else " It keeps the plants it had."))
+
+    for i, row in rows.items():                             # every time, because a flora note is often written later
+        shape = film_plants.noted(by_id[i])
+        row.pop("named", None)
+        if shape in row.get("beside", {}):
+            row["named"] = shape
 
     # --- the photograph -------------------------------------------------------
     added, dropped, chosen, puzzles = his_list(hikes)

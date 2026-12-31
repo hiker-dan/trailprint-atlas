@@ -76,6 +76,10 @@ is not in The Film yet. Tell Danny whether it did, and pass on any line that say
 it otherwise, that is one line in `data/film-stops.txt` (the file explains itself) and the same command again. Commit
 `data/film.json` with the hike.
 
+It also asks what really grows beside the trail, and The Film draws only that. Read the plants it prints against his photographs.
+If the `flora` note you draft later names a **planted** tree (an arboretum, a park), run `build-film.py --only tta_NN` once more,
+because the note is what makes it look for planted ones.
+
 ## Step 5 — The land its map stands up
 
 ```bash

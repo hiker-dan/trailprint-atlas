@@ -1,7 +1,8 @@
 /**
  * THE WINDING — the arithmetic of the trailprint, and nothing else. No page, no
  * canvas, no data file: hikes go in, curves come out. scripts/trailprint.js
- * draws what this works out.
+ * draws what this works out, and so does The Film (scripts/film.js), whose
+ * opening print is this same one.
  *
  * Every hike is laid end to end as one line, and the line is wound round a
  * spool from the middle out, in the order walked. A mile is always the same
@@ -173,5 +174,5 @@ const TrailprintWind = (() => {
     }
 
     return { NP, UPM, GAP, TMIN, TK, Q, TAU, YEAR_GAP, HOLE, STR,
-             clamp, lerp, smooth, unwrap, strands, swell, wind, resample, wire };
+             clamp, lerp, smooth, unwrap, strands, opening, swell, wind, resample, wire };
 })();

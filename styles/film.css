@@ -1,0 +1,124 @@
+/* =====================================================================
+   The Trailprint Atlas — THE FILM (December 2026)
+
+   One sheet of paper, and nothing on it that is not ink. The picture is
+   drawn by scripts/film.js; this sheet only places the words and the
+   buttons over it. There is no panel behind the caption: the paint itself
+   opens round it and leaves bare paper, so nothing floats on the picture.
+   ===================================================================== */
+
+body { margin: 0; font-family: var(--font-body); }
+/* the picture is the page, as on the map and trip pages */
+.atlas-footer { display: none; }
+
+#film {
+    --sheet: #f6eeda;                 /* the paper everything is painted on; film-paint.js draws the same one */
+    --edge-room: clamp(16px, 2.4vw, 40px);
+    --halo: 0 0 14px var(--sheet), 0 0 6px var(--sheet), 0 0 2px var(--sheet);
+    position: relative;
+    height: calc(100vh - 40px);
+    min-height: 580px;                /* a short window scrolls; it never clips */
+    overflow: hidden;
+    background: var(--sheet);
+    color: #4a4a3c;
+    -webkit-font-smoothing: antialiased;
+}
+.f-gl { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+
+/* nothing is offered before there is something to press it for */
+.f-deck, .f-card, .f-odo, .f-cap { visibility: hidden; }
+#film.is-ready :is(.f-deck, .f-card, .f-odo, .f-cap) { visibility: visible; }
+
+/* --- the first page, over the print --- */
+.f-card {
+    position: absolute; z-index: 4; left: 0; right: 0; bottom: 12.5%;
+    text-align: center; pointer-events: none;
+}
+.f-card h1 {
+    margin: 0; color: var(--ink-deep);
+    font: 600 clamp(34px, 4vw, 60px)/1.04 var(--font-display); letter-spacing: -0.01em;
+}
+.f-card p { margin: 8px 0 0; font-size: 20px; text-wrap: balance; }
+
+/* --- how far along --- */
+.f-odo {
+    position: absolute; z-index: 4; right: var(--edge-room); top: 9px; margin: 0;
+    display: flex; align-items: baseline; gap: 9px; pointer-events: none; opacity: 0;
+    text-shadow: var(--halo);
+}
+.f-odo b { font: 600 32px/1 var(--font-display); color: var(--ink-deep); font-variant-numeric: tabular-nums; }
+.f-odo span { font-size: 17px; }
+
+/* --- the day underfoot --- */
+.f-cap {
+    position: absolute; z-index: 4; left: var(--edge-room); right: 40px; bottom: 96px;
+    width: fit-content; max-width: min(760px, 60vw);
+    font-size: 19px; line-height: 1.35; pointer-events: none; text-shadow: var(--halo);
+    opacity: 0; transform: translateY(8px);
+    transition: opacity 0.7s, transform 0.7s cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+.f-cap.on { opacity: 1; transform: none; }
+.f-cap b {
+    display: block; margin-bottom: 7px; letter-spacing: -0.01em; text-wrap: balance;
+    /* a long trail name is set a little smaller rather than cut */
+    font: 600 clamp(24px, min(2.9vw, 102vw / var(--letters, 30)), 44px)/1.06 var(--font-display);
+}
+.f-cap span { display: block; color: #3f3f33; }
+
+/* --- the strip and the buttons --- */
+.f-deck {
+    position: absolute; z-index: 5; left: 0; right: 0; bottom: 0; height: 84px;
+    display: flex; align-items: center; gap: 22px; padding: 0 var(--edge-room) 10px;
+    box-sizing: border-box;
+}
+.f-deck button {
+    border: 1.5px solid var(--ink-deep); border-radius: 4px; padding: 8px 14px; cursor: pointer;
+    background: rgba(246, 238, 218, 0.7); color: var(--ink-deep);
+    font: 700 16px/1.45 var(--font-body); white-space: nowrap;
+    transition: background 0.2s, color 0.2s, opacity 0.2s;
+}
+.f-deck button:hover:not(:disabled) { background: #e3dcbd; }
+.f-deck button:disabled { opacity: 0.38; cursor: default; }
+#film :focus-visible { outline: 2.5px solid var(--brass-lo); outline-offset: 3px; }
+.f-keys, .f-cuts { display: flex; }
+.f-play { min-width: 118px; }
+.f-deck :is(.f-back, .f-on) { display: grid; place-items: center; padding: 0; width: 38px; margin-left: 6px; }
+.f-keys svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
+.f-deck .f-cuts button:first-child { border-radius: 4px 0 0 4px; border-right: 0; }
+.f-deck .f-cuts button:last-child { border-radius: 0 4px 4px 0; }
+.f-cuts i { margin-left: 3px; font-style: normal; font-weight: 400; }
+.f-deck button[aria-pressed="true"], .f-deck button[aria-pressed="true"]:hover { background: var(--ink-deep); color: var(--paper-cream); }
+
+.f-strip { position: relative; flex: 1; min-width: 0; height: 62px; cursor: pointer; touch-action: none; }
+.f-strip canvas { display: block; width: 100%; height: 100%; }
+.f-tip {
+    position: absolute; bottom: 62px; transform: translateX(-50%); padding: 2px 8px; border-radius: 3px;
+    white-space: nowrap; font-weight: 700; color: var(--ink-deep); background: var(--sheet);
+    opacity: 0; transition: opacity 0.2s; pointer-events: none;
+}
+
+/* --- when there can be no picture --- */
+.f-lost { position: absolute; inset: 0; z-index: 9; display: none; place-content: center; justify-items: center; gap: 22px; padding: 24px; text-align: center; font-size: 20px; }
+.f-lost p { margin: 0; max-width: 44ch; text-wrap: balance; }
+#film.is-lost .f-lost { display: grid; }
+
+/* a short, wide window keeps the date, the place and the company on one line */
+@media (max-height: 860px) and (min-width: 900px) {
+    .f-cap { font-size: 18px; line-height: 1.28; max-width: min(860px, 66vw); }
+    .f-cap .f-when, .f-cap .f-with { display: inline; }
+    .f-cap .f-when::after { content: ". "; }
+}
+@media (max-width: 899px) {
+    .f-cap { max-width: none; right: 16px; bottom: 172px; font-size: 17px; }
+    .f-card { bottom: 176px; padding-inline: 20px; }
+    .f-odo { top: 12px; gap: 6px; }
+    .f-odo b { font-size: 22px; }
+    .f-odo span { font-size: 14.5px; white-space: nowrap; }
+    .f-deck { flex-wrap: wrap; justify-content: space-between; height: auto; gap: 8px; padding-bottom: 14px; }
+    .f-strip { order: -1; flex: 1 0 100%; height: 44px; }
+    .f-tip { bottom: 44px; }
+    .f-play { min-width: 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+    .f-cap { transition: none; transform: none; }
+}

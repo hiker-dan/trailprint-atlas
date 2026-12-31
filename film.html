@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>The Film - The Trailprint Atlas</title>
+    <meta name="description" content="Every hike I have walked, joined into one line and walked from the first to the latest.">
+    <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
+    <link rel="icon" href="assets/favicon-32.png" type="image/png" sizes="32x32">
+    <link rel="apple-touch-icon" href="assets/apple-touch-icon.png">
+    <meta property="og:type" content="website">
+    <meta property="og:site_name" content="The Trailprint Atlas">
+    <meta property="og:title" content="The Film — The Trailprint Atlas">
+    <meta property="og:description" content="Every hike I have walked, joined into one line and walked from the first to the latest.">
+    <meta property="og:url" content="https://hiker-dan.github.io/trailprint-atlas/film.html">
+    <meta property="og:image" content="https://res.cloudinary.com/dgdniwosl/image/upload/w_1200,h_630,c_fill,q_auto,f_jpg/tta_119-mile-43-east-fork-river-tundra-off-trail-11">
+    <meta property="og:image:width" content="1200">
+    <meta property="og:image:height" content="630">
+    <meta name="twitter:card" content="summary_large_image">
+    <link rel="stylesheet" href="styles/base.css?v=aa26e0af"/>
+    <link rel="stylesheet" href="styles/film.css?v=84992096"/>
+    <!-- Asked for at once, while the scripts are still arriving. Each address must
+         match its fetch exactly or the file downloads twice, and these stay BELOW
+         the stylesheets, which must never have to share the line with them. -->
+    <link rel="preload" href="data/hikes.json" as="fetch" crossorigin>
+    <link rel="preload" href="data/film.json" as="fetch" crossorigin>
+    <link rel="preload" href="data/elevations.json" as="fetch" crossorigin>
+    <link rel="preload" href="data/almanac.json" as="fetch" crossorigin>
+    <link rel="preload" href="data/skies.json" as="fetch" crossorigin>
+</head>
+<body>
+    <!-- Shared nav: structure injected by scripts/nav.js (one copy for all pages) -->
+    <nav id="top-bar-container"></nav>
+    <script src="scripts/nav.js?v=67586c62"></script>
+
+    <!-- THE FILM: one sheet of paper, and nothing on it that is not ink.
+         scripts/film.js draws all of it. -->
+    <main id="film" aria-label="The Film">
+        <canvas class="f-gl" aria-hidden="true"></canvas>
+
+        <div class="f-card">
+            <h1>Pull the thread</h1>
+            <p>My trailprint is one line. Unroll it, and walk it from the start.</p>
+        </div>
+
+        <!-- the day underfoot. Read out when it is stepped to, never over a playing film. -->
+        <div class="f-cap" aria-live="off">
+            <b class="f-name"></b>
+            <span class="f-when"></span>
+            <span class="f-with"></span>
+            <span class="f-sky"></span>
+        </div>
+
+        <p class="f-odo" aria-hidden="true"><b></b><span></span></p>
+
+        <div class="f-deck">
+            <div class="f-keys">
+                <button type="button" class="f-play">Play</button>
+                <button type="button" class="f-back" aria-label="The hike before">
+                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14.5 5.5 8 12l6.5 6.5"/></svg>
+                </button>
+                <button type="button" class="f-on" aria-label="The next hike">
+                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9.5 5.5 16 12l-6.5 6.5"/></svg>
+                </button>
+            </div>
+            <div class="f-strip" tabindex="0" role="slider" aria-label="Every hike, in the order walked" aria-valuemin="0" aria-valuemax="0" aria-valuenow="0">
+                <canvas></canvas>
+                <span class="f-tip" aria-hidden="true"></span>
+            </div>
+            <div class="f-cuts" role="group" aria-label="Which days to stop for">
+                <button type="button" data-cut="best" aria-pressed="true">The best days <i></i></button>
+                <button type="button" data-cut="every" aria-pressed="false">Every hike <i></i></button>
+            </div>
+        </div>
+
+        <!-- a sentence, when there can be no picture -->
+        <div class="f-lost">
+            <p class="f-lost-words"></p>
+            <a class="atlas-door" href="map.html">
+                <svg class="ad-glyph" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4 3 6v14l6-2 6 2 6-2V4l-6 2-6-2Z"/><path d="M9 4v14M15 6v14"/></svg>
+                <span>See every trail on the map</span>
+                <svg class="ad-chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M10 6l6 6-6 6"/><path d="M4 4v16"/></svg>
+            </a>
+        </div>
+    </main>
+
+    <!-- Shared Atlas config (must load before other Atlas scripts) -->
+    <script src="scripts/config.js?v=23ef82a6"></script>
+    <!-- Shared data layer -->
+    <script src="scripts/atlas-data.js?v=1d9095c7"></script>
+    <!-- The Film: the print's own sums, then the plants, the days, the paint, and the walk -->
+    <script src="scripts/trailprint-wind.js?v=96983c87"></script>
+    <script src="scripts/film-ink.js?v=eed96e70"></script>
+    <script src="scripts/film-day.js?v=a2492181"></script>
+    <script src="scripts/film-paint.js?v=c0064546"></script>
+    <script src="scripts/film.js?v=939a357d"></script>
+    <!-- Shared script: active-page highlight (+ the credits slideshow) -->
+    <script src="scripts/nav-updater.js?v=4dbeb428"></script>
+</body>
+</html>

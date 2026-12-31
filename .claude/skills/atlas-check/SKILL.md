@@ -71,6 +71,7 @@ A full console sweep means all of these, not just the one that changed:
 ```
 /index.html                          the volume + the film
 /map.html                            the land        (?state=CA, ?country=Canada, ?trip=<tag>)
+/film.html                           The Film        (?day=tta_47 walks into that day and waits)
 /hike.html?id=tta_47                 the day
 /trip.html?tag=<trip_tag>            the chapter
 /echoes.html                         the present tense

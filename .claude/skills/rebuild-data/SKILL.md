@@ -34,7 +34,7 @@ Each row in `ground-elevations.json` keeps a short fingerprint of the recording 
 Swap a GPX, or add a `gpx_skip` to a hike, and the plain command asks for that trail's heights again.
 `build-almanac.py` re-reads every hike's walking hours on every run, and asks for the weather again
 when a hike's date has changed. `build-lands.py` takes the STANDING tab off that hike at once and makes its land
-again, and `build-film.py` draws its skyline again. The one thing none of them can see is a moved position on the record:
+again, and `build-film.py` draws its skyline again and asks again what grows there. The one thing none of them can see is a moved position on the record:
 `--only tta_NN --force`, on the first two tools for a viewpoint, on the almanac for a trailhead.
 
 If the hike is a summit, copy the new `high_ft` into `summit_elevation` afterwards. No tool does.
@@ -49,7 +49,7 @@ python3 tools/correct-elevations.py     # 1. ask USGS what the ground truly is
 python3 tools/build-trails.py           # 2. GPX -> trails.json/.geojson + elevations.json + tracks/
 python3 tools/build-almanac.py          # 3. one Open-Meteo call per new hike
 python3 tools/build-countries.py        # 4. no-op unless a new country appeared
-python3 tools/build-film.py             # 5. seconds; reads what 2 and 3 wrote
+python3 tools/build-film.py             # 5. under a minute a new hike; reads what 2 and 3 wrote
 python3 tools/build-lands.py            # 6. no-op unless a hike is owed a land; about 2 minutes each, 9 at worst
 ```
 

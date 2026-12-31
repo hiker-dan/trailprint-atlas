@@ -14,6 +14,10 @@ without its land being made again. Then it opens hike.html and asks the page its
   - is the window full of map at every moment of lying down;
   - did anything go wrong while it loaded;
   - does a trail walked twice stand on the same rock both times.
+THE ANSWER DECIDES WHAT VISITORS SEE. A land that passes is written into data/lands.json
+as one that may stand; one that fails is written there with the reason, and its page stays
+flat, without the STANDING tab. A land the browser never managed to open is left as it was.
+
 Any hike that fails is named in one plain sentence, and the run exits 1. It leaves
 two photographs of each (map and block) and the numbers in tools/land/.work/check/.
 
@@ -41,7 +45,8 @@ env.ensure(__file__)
 import numpy as np  # noqa: E402
 from playwright.sync_api import sync_playwright  # noqa: E402
 
-from common import HK, IDS, LANDS, ROOT, Frame, head  # noqa: E402
+from common import (COVERED, HK, IDS, LANDS, ROOT, Frame, book, head,  # noqa: E402
+                    made_from, note, recording)
 from safe_files import read_json, write_bytes, write_json  # noqa: E402
 
 PAGE = "hike.html"
@@ -163,6 +168,8 @@ def measure(ids):
         page.on("console", lambda m: errors.append(m.text[:200]) if m.type in ("error", "warning") else None)
         page.route(lambda url: "://127.0.0.1" not in url, lambda route: route.fulfill(
             body=TILE, content_type="image/png", headers={"Access-Control-Allow-Origin": "*"}))
+        # the page only stands up what has passed, so tell it that everything here has
+        page.route("**/data/lands.json", lambda route: route.fulfill(json={"stands": dict.fromkeys(ids, True)}))
         for i in ids:
             errors.clear()
             page.goto(f"http://127.0.0.1:{server.server_port}/{PAGE}?id={i}", wait_until="load")
@@ -173,12 +180,12 @@ def measure(ids):
                     break
                 flat = [e for e in errors if e.startswith("The map stays flat")]
                 if flat:
-                    found = {"fault": flat[0]}
+                    found = {"fault": f"it did not load ({flat[0]})"}
                     break
                 page.wait_for_timeout(100)
             for look, picture in found.pop("pictures", {}).items():
                 write_bytes(f"{OUT}{i}-{look}.png", base64.b64decode(picture.split(",")[1]))
-            write_json(f"{OUT}{i}.json", {**(found or {"fault": "its tabs never came"}), "err": errors[:3]})
+            write_json(f"{OUT}{i}.json", {**(found or {"fault": "it was never ready to stand up"}), "err": errors[:3]})
         browser.close()
 
 
@@ -222,10 +229,19 @@ def pieces(i):
     return len(line), len(head(f"{LANDS}{i[4:]}.land").get("b", [])) + 1
 
 
+def unbuilt(i, ground, charts, days):
+    """The tools that must run first. Judged against the phone's own heights, or on a page with
+    no weather for its light, a good land would be called a bad one."""
+    out = []
+    if ground.get(i, {}).get("gpx") != recording(i):
+        out += ["correct-elevations.py", "build-trails.py"]
+    elif i not in charts or not os.path.exists(f"{ROOT}data/tracks/{i}.json"):
+        out += ["build-trails.py"]
+    return out + ([] if i in days else ["build-almanac.py"])
+
+
 def verdict(i, r):
     """What is wrong with one land, in words. An empty list is a pass."""
-    if r.get("fault"):
-        return [f"it did not load ({r['fault']})"]
     out = []
     far = stray(i)
     if far > STRAY_M:
@@ -265,9 +281,15 @@ def main():
         measure(args.part.split(","))
         return 0
 
-    ids = args.only.split(",") if args.only else IDS
-    none = [i for i in ids if not os.path.exists(f"{LANDS}{i[4:]}.land")]
-    ids = [i for i in ids if i not in none]
+    ids = [i.strip() for i in args.only.split(",") if i.strip()] if args.only else IDS
+    if any(i not in IDS for i in ids):
+        sys.exit(f"STOPPED: no trail to stand on for {', '.join(i for i in ids if i not in IDS)}.")
+    ids = [i for i in ids if HK[i]["country"] in COVERED]     # nowhere else has a recipe; build-lands.py says so
+    known, made = book(), [read_json(f"{ROOT}data/{name}.json") for name in ("ground-elevations", "elevations", "almanac")]
+    # nothing to look at, or not the ground of today's recording: these are for the recipe, not for a browser
+    owed = [i for i in ids if made_from(i, known) != recording(i)]
+    early = {i: unbuilt(i, *made) for i in ids if i not in owed and unbuilt(i, *made)}
+    ids = [i for i in ids if i not in owed and i not in early]
 
     os.makedirs(OUT, exist_ok=True)
     for i in ids:                                           # last time's numbers must not pass for today's
@@ -280,24 +302,34 @@ def main():
                 for k in range(n)]:
         job.wait()
 
-    results = {i: {"fault": "the file is damaged; git restore brings back the last saved copy"} if i in damaged
-               else read_json(f"{OUT}{i}.json", missing={"fault": "the browser never got to it"}) for i in ids}
+    results = {i: read_json(f"{OUT}{i}.json", missing={"fault": "the browser never got to it"}) for i in sound}
+    unseen = {i: r["fault"] for i, r in results.items() if r.get("fault")}
+    results = {i: r for i, r in results.items() if i not in unseen}
     wrong = {i: verdict(i, r) for i, r in results.items()}
+    wrong.update((i, ["its file is damaged (git restore brings back the last saved copy)"]) for i in damaged)
     for i, why in wrong.items():
+        note(i, recording(i), "; ".join(why) or None)
         if why:
-            print(f"LOOK AT {i} {HK[i]['trail_name']}: {'; '.join(why)}.")
+            print(f"LOOK AT {i} {HK[i]['trail_name']}: {'; '.join(why)}, "
+                  "so its page stays flat, without the STANDING tab.")
+    for i, why in unseen.items():
+        print(f"NOT CHECKED: {i} {HK[i]['trail_name']}, because {why}. "
+              f"Its page {'still stands up' if i in known['stands'] else 'stays flat, without the STANDING tab'}. "
+              "Run this again.")
+    for i, tools in early.items():
+        print(f"NOT CHECKED: {i} {HK[i]['trail_name']}. First run {', then '.join('tools/' + t for t in tools)}, then this again.")
     for i in KNOWN:
         if i in results:
             print(f"KNOWN: {i} {HK[i]['trail_name']}: {KNOWN[i]}.")
-    for i in none:
-        print(f"NO LAND: {i} {HK[i]['trail_name']}. Make it with tools/build-lands.py.")
+    for i in owed:
+        print(f"NO LAND YET for today's recording: {i} {HK[i]['trail_name']}. Make it with tools/build-lands.py.")
     good = [r for i, r in results.items() if not wrong[i]]
     if good:
         gaps = sorted(r["near"] for r in good)
-        print(f"{len(good)} of {len(results)} lands pass. Middle gap to the climb chart: {gaps[len(gaps) // 2]} ft, "
+        print(f"{len(good)} of {len(wrong) + len(unseen)} lands pass and can stand up. Middle gap to the climb chart: {gaps[len(gaps) // 2]} ft, "
               f"worst {gaps[-1]} ft. Least trail seen: {round(min(r['seen'] for r in good) * 100)}%. "
               f"Lying down, the trail falls within {max(r['fit'] for r in good)} dots of the flat map's.")
-    return 0 if len(good) == len(results) and not none else 1
+    return 0 if len(good) == len(wrong) and not (unseen or early or owed) else 1
 
 
 if __name__ == "__main__":

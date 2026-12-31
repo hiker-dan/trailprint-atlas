@@ -1036,7 +1036,8 @@ def main():
             print(f"    intake/processed-{record['trail_id']}/{filename}  ->  {public_id}")
 
     print("\n--- Next steps ---")
-    print("  1. Ask Claude to draft the description / flora / fauna for your review.")
+    print("  1. Ask Claude to finish this hike: its true heights, the weather, the land its map")
+    print("     stands up, and the description / flora / fauna for your review.")
     print(f"  2. Check the page in the preview: http://localhost:8765/hike.html?id={record['trail_id']}")
     print("  3. When it looks right, commit.")
     sys.exit(0 if ok else 1)

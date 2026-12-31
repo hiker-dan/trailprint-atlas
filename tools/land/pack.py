@@ -157,11 +157,11 @@ def main(i,verbose=1):
     if st.sum()<3000: st=op&(sl>np.percentile(sl[op],80)) if op.sum()>3000 else np.ones_like(op)
     L2=a2@np.array([.3,.59,.11]); q15,q85=np.percentile(L2[st],[18,84]); rk=[[int(x) for x in a2[st&f].mean(0)] for f in(L2<=q15,L2>=q85)]
     tall=float(np.percentile(can[can>2],95)) if (can>2).sum()>500 else 0; con=int((F.lat>46) or tall>24 or (h2.mean()>1350 and tall>7))
-    # one trail stands on one rock: a hike walked before takes the rock the first walk already has
-    tw=next(j for j in IDS if HK[j]['trail_name']==hk['trail_name']); first=LANDS+tw[4:]+'.land'; geo=head(first)['g'] if tw!=i and os.path.exists(first) else rock(read_json(f'{RAW}{i}_g.json'))
+    # one trail stands on one rock: a hike walked before, or since, takes the rock its other walk already has
+    kin=next((j for j in IDS if j!=i and HK[j]['trail_name']==hk['trail_name'] and os.path.exists(f'{LANDS}{j[4:]}.land')),None); geo=head(f'{LANDS}{kin[4:]}.land')['g'] if kin else rock(read_json(f'{RAW}{i}_g.json'))
     q=float(np.clip(.25*px,.10,.62)); cut=1 if W<1150 else 0; hb,base,big=squeeze(h,q,cut); ab=img(a8,46,speed=3,subsampling='4:2:0'); gb=img(grey,64,speed=3); cb=img(np.asarray(cls[::4,::4]).astype(np.uint8),100,'WEBP',lossless=True)
     top=dict(v=1,i=i,W=round(W,1),a=F.a,lat=round(F.lat,5),lon=round(F.lon,5),lo=round(float(h.min()),1),hi=round(float(h.max()),1),q=round(q,4),cut=cut,base=round(base,3),big=big,wat=round(float(wat.mean()),3),sea=int(sea.any()),t=tr,**({'b':brk} if brk else {}),p=N,r=RD,g=geo,k=rk,con=con,n=[len(hb),len(ab),len(gb),len(cb)]); hj=json.dumps(top,separators=(',',':'),ensure_ascii=False).encode()
-    gz=gzip.compress(hj,9,mtime=0); write_bytes(LANDS+i[4:]+'.land',b'LAND'+struct.pack('<I',len(gz))+gz+hb+ab+gb+cb); tot=8+len(gz)+len(hb)+len(ab)+len(gb)+len(cb)
+    gz=gzip.compress(hj,9,mtime=0); note(i,F.gpx,UNSEEN); write_bytes(LANDS+i[4:]+'.land',b'LAND'+struct.pack('<I',len(gz))+gz+hb+ab+gb+cb); tot=8+len(gz)+len(hb)+len(ab)+len(gb)+len(cb)
     if verbose: print(i,hk['trail_name'][:26],'W',round(W),'relief',round(h.max()-h.min()),'KB head',len(gz)//1024,'height',len(hb)//1024,'air',len(ab)//1024,'trees',len(gb)//1024,'=',tot//1024,'names',[q[0] for q in N][:4],round(time.time()-t,1),'s',flush=True)
     return h,a8,grey,top
 NEEDED=('h.tif','n.png','c.npy','w.npy','o.json','g.json')

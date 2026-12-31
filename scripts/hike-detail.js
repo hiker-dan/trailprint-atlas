@@ -22,6 +22,7 @@ document.addEventListener('DOMContentLoaded', async () => {
 
     /* ===================== state ===================== */
     let allHikes = null;      // fetched once; reused by the timeline and back/forward
+    let lands = {};           // the hikes whose map may stand up; see hasLand()
     let mapTopo = null;
     let mapSat = null;
     let routeBounds = null;
@@ -1011,8 +1012,13 @@ document.addEventListener('DOMContentLoaded', async () => {
 
     /* ----- the standing land ----- */
 
-    /** The ten viewpoints have no trail and so no land. */
-    const hasLand = hike => !!hike.gpx_file && !isViewpoint(hike) && ATLAS_CONFIG.LAND_COUNTRIES.includes(hikeCountry(hike));
+    /**
+     * May this hike's map stand up? Only when data/lands.json says that its land was made from
+     * today's recording and passed the check (tools/build-lands.py). Everything else opens as
+     * the flat page, and never shows a tab it would have to take away again: a new hike whose
+     * land is still owed, one whose land failed, a viewpoint, a country with no recipe yet.
+     */
+    const hasLand = hike => !!lands[hike.trail_id];
     const turnsToSand = ({ trail_id }) => ATLAS_CONFIG.SAND_HIKES === 'all' || ATLAS_CONFIG.SAND_HIKES.includes(trail_id);
 
     /**
@@ -1445,7 +1451,11 @@ document.addEventListener('DOMContentLoaded', async () => {
     });
 
     try {
+        // The list is a fiftieth of the size of the hikes and asked for beside them, so it costs
+        // no wait. Should it never come, the page does not wait for it either: it stays flat.
+        const list = orElse(fetch('data/lands.json').then(r => r.json()), {}, 2500);
         allHikes = await fetchHikes();
+        lands = (await list).stands || {};
 
         const hikeId = new URLSearchParams(window.location.search).get('id');
         history.replaceState({ hikeId }, '');

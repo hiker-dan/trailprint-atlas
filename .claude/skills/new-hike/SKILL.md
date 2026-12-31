@@ -67,17 +67,34 @@ true, and it reads "High Point" through `summitLabel()`.
 ```bash
 python3 tools/build-almanac.py               # weather + sunrise/sunset + on-trail window
 python3 tools/build-countries.py             # self-guarding; catches a new country for free
-python3 tools/build-lands.py                 # the ground its page stands up; 1 to 9 minutes, mostly waiting
-python3 tools/check-lands.py --only tta_NN   # stands it up in Chrome and measures it
 ```
 
-**Do not skip the land.** Every hike with a track in the United States or Canada shows the FLAT and STANDING
-tabs, and without its file in `data/lands/` they appear for a moment and then go.
+## Step 5 — The land its map stands up
+
+```bash
+python3 tools/build-lands.py                 # run it in the background: about 2 minutes a hike, 9 at worst
+```
+
+Last of the generators, because its check reads what the others wrote. It makes the land of every hike that is owed
+one, stands each up in Chrome, measures it, and only then lets that page show the STANDING tab (`data/lands.json`).
+**The hike never waits for it.** Until it passes, the page opens on its two flat maps and never shows a tab, so the
+hike can be reviewed and even saved to GitHub first. Pass on to Danny, in one plain sentence, whatever it says:
+
+| It says | What to do |
+|---|---|
+| `... lands pass and can stand up` | Nothing. Commit `data/lands/NN.land` and `data/lands.json` with the hike |
+| `STILL OWED` | No internet, or a map service is down. Tell him, note it on the Work Sheet, and run the same command later |
+| `LOOK AT` | The check failed and the tab stays off. Tell him the reason it gives. Never loosen a limit to get a pass |
+| `NOT CHECKED ... First run` | An earlier step was skipped. Run what it names, then this again |
+| `there is no recipe yet for` | Outside the United States and Canada. Tell him; do not guess at one |
+
+A trail he has walked before stands on the same rock as last time, by itself. A **replaced GPX** needs steps 2 to 5
+again and no flags: every tool notices it.
 
 See the `rebuild-data` skill for why `build-countries.py` belongs in every run rather than only
 when you think a new country appeared.
 
-## Step 5 — Check the clock, if the track came from onX
+## Step 6 — Check the clock, if the track came from onX
 
 Some apps thin the recording on export and re-stamp the survivors on a synthetic cadence: the
 route survives, the timing does not. Measured, onX's web export put points 5.3–7.8 m apart and
@@ -93,7 +110,7 @@ That file **owns the thresholds** (>4.0 mph whole-track average, >6.0 mph 95th-p
 If a track is flagged, **never rewrite the GPX**. The real window can be recovered from photo
 GPS EXIF and preserved by hand in `recorded_times` (UTC), which wins over the GPX when present.
 
-## Step 6 — The prose Claude owes
+## Step 7 — The prose Claude owes
 
 The wizard leaves `description`, `flora` and `fauna` empty on purpose. An empty `description`
 means drafting is still owed. Draft all three, then give them to Danny to review.
@@ -108,7 +125,7 @@ means drafting is still owed. Draft all three, then give them to Danny to review
 Same rule for The Overlook statement and the loading phrases. That is the voice rule, and it is
 not negotiable.
 
-## Step 7 — Hand it over
+## Step 8 — Hand it over
 
 Tell him which hike page to open in the preview (http://localhost:8765), and what to look at: the description, the
 vitals band, the acetate's shape, and the summit figure if there is one. Then wait.

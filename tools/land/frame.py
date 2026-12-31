@@ -23,7 +23,7 @@ def low(i,X0,Y0,X1,Y1,N=384):
     return rasterio.open(o).read(1).astype(float)
 for i in sys.argv[1].split(','):
     o=f'{RAW}{i}_frame.json'
-    if os.path.exists(o): continue
+    if os.path.exists(o): continue   # chosen for this very recording: build-lands.py clears away any other
     t=time.time(); P=np.vstack(track(i)); la0,lo0=P[:,1].mean(),P[:,0].mean(); c=math.cos(math.radians(la0)); E=(P[:,0]-lo0)*math.pi/180*R*c; N=(P[:,1]-la0)*math.pi/180*R
     C=[]
     for a in range(0,180,3):
@@ -40,4 +40,4 @@ for i in sys.argv[1].split(','):
             uu=np.linspace(-.5,.5,60)*W; vv=np.linspace(-.25,.25,30)*W; U,V=np.meshgrid(uu,vv); G=gz(ce+U*r[0]+V*f[0],cn+U*r[1]+V*f[1]); rel=max(np.ptp(G),W*.02); tilt=(G[15:].mean()-G[:15].mean())/rel
             sc=vis.mean()*1.6+tilt*.55-(W/m-1)*2.2+.10*math.cos(t_)
             if best is None or sc>best[0]: best=(sc,A%360,W,ce,cn,float(vis.mean()),float(tilt))
-    sc,A,W,ce,cn,vis,tilt=best; lat=la0+cn/R*180/math.pi; lon=lo0+ce/R/c*180/math.pi; write_json(o,dict(a=A,W=round(W,1),lat=lat,lon=lon,vis=round(vis,2),tilt=round(tilt,2))); print(i,HK[i]['trail_name'][:34],'turn',A,'W',round(W),'seen',round(vis,2),'tilt',round(tilt,2),round(time.time()-t,1),'s',flush=True)
+    sc,A,W,ce,cn,vis,tilt=best; lat=la0+cn/R*180/math.pi; lon=lo0+ce/R/c*180/math.pi; write_json(o,dict(gpx=recording(i),a=A,W=round(W,1),lat=lat,lon=lon,vis=round(vis,2),tilt=round(tilt,2))); print(i,HK[i]['trail_name'][:34],'turn',A,'W',round(W),'seen',round(vis,2),'tilt',round(tilt,2),round(time.time()-t,1),'s',flush=True)

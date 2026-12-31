@@ -15,7 +15,8 @@ These files are **generated**. None may be hand-edited; all are committed.
 | `data/tracks/<trail_id>.json` | `build-trails.py` | (same run) what each hike page draws from |
 | `data/almanac.json` | `build-almanac.py` | a hike is added, its GPX is replaced, or its date changes (**moved coordinates need flags, see below**) |
 | `data/skies.json` | `build-almanac.py` | (same run) that day's weather hour by hour, for the light on a standing land |
-| `data/lands/NN.land` | `build-lands.py` | a hike with a GPX is added; a GPX is **replaced**, or a hike gains a `gpx_skip` (**needs flags, see "The land"**) |
+| `data/lands/NN.land` | `build-lands.py` | a hike with a GPX is added; a GPX is **replaced**, or a hike gains a `gpx_skip` |
+| `data/lands.json` | `build-lands.py`, `check-lands.py` | (same run) which hikes may stand up, and why the others may not |
 | `assets/countries.json` | `build-countries.py` | a hike lands in a **new country** |
 | `assets/atlas-frame.json` | `build-countries.py` | (same run) |
 
@@ -27,23 +28,23 @@ not part of a routine rebuild.
 Each row in `ground-elevations.json` keeps a short fingerprint of the recording it was measured from.
 Swap a GPX, or add a `gpx_skip` to a hike, and the plain command asks for that trail's heights again.
 `build-almanac.py` re-reads every hike's walking hours on every run, and asks for the weather again
-when a hike's date has changed. The one thing neither can see is a moved position on the record:
-`--only tta_NN --force`, on both tools for a viewpoint, on the almanac for a trailhead.
+when a hike's date has changed. `build-lands.py` takes the STANDING tab off that hike at once and makes its land
+again. The one thing none of them can see is a moved position on the record:
+`--only tta_NN --force`, on the first two tools for a viewpoint, on the almanac for a trailhead.
 
 If the hike is a summit, copy the new `high_ft` into `summit_elevation` afterwards. No tool does.
 
 ## The order is load-bearing
 
-Run these **in this order**, from the repo root. All but the last two are stdlib-only Python; the land
-tools build their own private one the first time.
+Run these **in this order**, from the repo root. All but the last are stdlib-only Python; the land
+recipe builds its own private one the first time.
 
 ```
 python3 tools/correct-elevations.py     # 1. ask USGS what the ground truly is
 python3 tools/build-trails.py           # 2. GPX -> trails.json/.geojson + elevations.json + tracks/
 python3 tools/build-almanac.py          # 3. one Open-Meteo call per new hike
 python3 tools/build-countries.py        # 4. no-op unless a new country appeared
-python3 tools/build-lands.py            # 5. no-op unless a hike has no land; 1 to 9 minutes each
-python3 tools/check-lands.py            # 6. stands every land up on its hike page in Chrome, about a minute
+python3 tools/build-lands.py            # 5. no-op unless a hike is owed a land; about 2 minutes each, 9 at worst
 ```
 
 **Why 1 must precede 2:** a GPX's coordinates are accurate, but its `<ele>` is GPS altitude and
@@ -78,33 +79,30 @@ The US is deliberately excluded from the silhouettes (it is drawn state by state
 `assets/blank-us-map.svg`), but it *is* included in the atlas frame, because a dot in California
 has to land on something.
 
-**Step 5 needs 2 first, for the checking only.** The recipe reads the GPX itself, but step 6 compares the
-land with `data/tracks/` and `data/elevations.json`, so those must be fresh or it will accuse a good land.
+**Step 5 comes last.** The recipe reads the GPX itself, but the check it ends with stands each new land up on the real
+hike page, beside what steps 1 to 3 wrote. If one of those is missing it names the tool to run and leaves the hike flat.
 
 ## The land
 
-`build-lands.py` makes whatever is missing. **It does not notice a replaced GPX**, because the piece of country was
-chosen for the old line. After one, or after adding a `gpx_skip`, and always after step 2:
+The plain command is all it needs. It makes the land of every hike that has none, or whose GPX was replaced or gained a
+`gpx_skip`, checks each one, and only then lets the hike page show its STANDING tab, through `data/lands.json`. A hike whose
+land is owed or failed is the flat page, with no tab, so nothing here ever holds a hike up. What each of its sentences
+means is in the new-hike skill, step 5.
 
-```
-python3 tools/build-lands.py --only tta_NN --force
-python3 tools/check-lands.py --only tta_NN
-```
-
-`check-lands.py` names a stale land itself ("its trail strays 82 m from the recorded line"), so running it on
-all of them is how to find one that was forgotten. It opens the real hike page. `tta_87` is always printed as KNOWN and is
-not a failure.
+`python3 tools/check-lands.py` alone looks at all of them again, in about a minute. Run it after changing the recipe or how
+the land is drawn, then read `git diff data/lands.json`: a hike that fails loses its tab. `tta_87` is always printed as KNOWN
+and is not a failure.
 
 Traps already paid for, in full in `tools/land/README.md`:
 
 - Read a trail only through `track()` in `tools/land/common.py`. Any other reader joins pauses into false straight trails.
 - Never send the height server many requests at once: eight are refused, three or four pass, the tool sends one.
-- A trail walked twice takes its rock from the first walk. If you remake the **first** walk, remake the others after it.
+- A trail walked twice takes its rock from the walk that already has a land, so remaking one never moves the others.
 - A rock's age may only be borrowed from an entry with the same name.
 - Alaska, and frames wider than 1,500 m, use the USGS picture tiles, not NAIP. Canada has its own sources (`ca.py`).
 - Outside the United States and Canada there is no recipe. The tool says so; do not guess one.
 - Do not loosen the versions pinned in `tools/land/env.py`: an older Pillow packs visibly different photos.
-- If a service is down, the old land stays and the run exits 1. Run it again later; what arrived is kept.
+- If a service is down, the run says what is owed and exits 1. Run it again later; what arrived is kept.
 
 ## Flags
 
@@ -115,8 +113,8 @@ Traps already paid for, in full in `tools/land/README.md`:
   checking each hike's clock against its own date and names any that are wrong. Open-Meteo applies
   the offset of the day you *ask*, so never store its `utc_offset_seconds` as it comes.
 - `build-trails.py` — takes no arguments; always rebuilds all its outputs, and leaves a track file alone when nothing in it changed.
-- `build-lands.py` — makes what is missing; `--only tta_NN` makes one again from the downloads already here, and adding
-  `--force` downloads its ground afresh. `check-lands.py` takes `--only` too.
+- `build-lands.py` — makes what is owed; `--only tta_NN` makes one again from the downloads already here, and adding
+  `--force` asks the map services afresh. A replaced GPX needs neither. `check-lands.py` takes `--only` too.
 - `build-countries.py` — `--force`, and `--wide`. The first hike in a new country redraws the home
   page's small shared map too, re-centred and smaller, so **look at the home page after one**. It stops
   and says so when the walked countries span more than half the globe: how that should look is Danny's

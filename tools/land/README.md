@@ -4,9 +4,11 @@ One hike in, one file out: `data/lands/NN.land`, about 0.3 MB. It holds the real
 page to stand up. Nothing is ever set by hand for any hike. Two commands, run from the project folder:
 
 ```
-python3 tools/build-lands.py      # makes the land of every hike that has a trail and no land
+python3 tools/build-lands.py      # makes the land of every hike that is owed one, and checks what it made
 python3 tools/check-lands.py      # opens every land in a real browser and measures it
 ```
+
+A hike is owed a land when it has a trail and no land, or when its GPX was replaced since. The first command notices both.
 
 The first run builds a private Python in `tools/.land-venv` (about a minute). Downloads and the checker's photographs
 go to `tools/land/.work/`. Git ignores both, and both can be deleted at any time.
@@ -22,6 +24,23 @@ go to `tools/land/.work/`. Git ignores both, and both can be deleted at any time
 | `pack.py` | Packs it all into the `.land` file. |
 | `common.py` | The paths, the trail reader and the frame, shared by all of them. |
 | `env.py` | The private Python, with its versions pinned. |
+
+## Who may stand up: data/lands.json
+
+The hike page shows its STANDING tab for the hikes under `stands` and for no others, so a hike whose land is late, bad or
+impossible is simply the flat page. Each hike there carries `fingerprint()` of the GPX its land was made from.
+
+| What happened | What the file says | What `build-lands.py` does next time |
+|---|---|---|
+| Made and passed the check | `stands` | nothing |
+| Made, but failed the check | `flat`, with the reason in words | checks it again, in case it was put right |
+| Made, but the check never finished | `flat`, "nobody has checked it yet" | checks it |
+| The GPX was replaced, or gained a `gpx_skip` | `flat`, from the moment the run starts | makes it again, from fresh downloads |
+| A download did not arrive | nothing, or what it said before | asks for what is missing |
+| Outside the United States and Canada | nothing | says there is no recipe |
+
+Only `note()` in `common.py` writes it. `pack.py` strikes a hike off just before it writes the land, so a land nobody has
+looked at can never stand, not even after a crash.
 
 ## What is in a .land file
 
@@ -40,10 +59,12 @@ gzipped), the photo (AVIF), tree heights over water (AVIF), land cover (WebP). H
 
 - **Read a trail only through `track()` in `common.py`**, which goes through `tools/gpx_track.py`. The recipe once had its own
   reader. It joined pauses into ruler-straight trails, one of them 958 m long, and walked up a cliff that `gpx_skip` leaves out.
-- **A replaced GPX needs `--force`.** The frame and the downloads were chosen for the old line.
+- **The frame and the downloads belong to one recording.** The frame carries its fingerprint, and `build-lands.py` throws
+  them away when the GPX is another one. `--force` is only for asking the map services afresh.
 - **The height server refuses eight requests at once.** `build-lands.py` sends it one at a time. Use no more than three or four.
-- **A trail walked twice takes its rock from the first walk**, or one trail stands on two rocks. `pack.py` reads it out of the
-  first walk's own file, and the checker compares them.
+- **A trail walked twice takes its rock from the walk that already has a land**, or one trail stands on two rocks. `pack.py`
+  reads it out of that file, whether that walk came before or after, and the checker compares them. So remaking one walk
+  never moves the others.
 - **A rock's age may only be borrowed from an entry with the same name.**
 - **Alaska, and frames wider than 1,500 m, use the USGS picture tiles** instead of NAIP.
 - **A server that is down must never look like empty ground.** A lost tree file, photo tile or rock answer is asked for again
@@ -59,4 +80,6 @@ trail on the ground, how much of it can be seen from the opening view, do its he
 trail fall on the flat map's own line when it lies down, is the window full of map on the way, did anything fail, and do two walks
 of one trail share a rock. The limits are the worst of the 113 lands approved in December 2026, with a little room.
 
-Every hike with a track in a country named by `LAND_COUNTRIES` in `scripts/config.js` can stand up. Keep that list the same as `COVERED` in `common.py`.
+Its answer goes into `data/lands.json`, so a full run can take the STANDING tab off a hike that had it. It tells the page that
+everything it opens may stand, or it could never look at a new one. It judges against `data/tracks/`, `data/elevations.json`
+and `data/almanac.json`, and names the tool to run first when one of those is not ready for a hike.

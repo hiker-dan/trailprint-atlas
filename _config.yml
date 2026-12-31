@@ -3,8 +3,8 @@
 # opens loads any of them. They stay in the project, and stay readable on GitHub.
 #
 # Do NOT add a .nojekyll file: it switches this list off.
-# Never list data/tracks (the hike page draws from it), data/lands (the ground the
-# hike page stands up), data/intro-film.json or data/local-loop here.
+# Never list data/tracks (the hike page draws from it), data/lands or data/lands.json
+# (the ground the hike page stands up, and which hikes may), data/intro-film.json or data/local-loop here.
 exclude:
   - docs
   - mockups

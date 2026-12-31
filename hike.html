@@ -32,6 +32,7 @@
          file downloads twice, and these stay BELOW the stylesheets, which must
          never have to share the line with them. -->
     <link rel="preload" href="data/hikes.json" as="fetch" crossorigin>
+    <link rel="preload" href="data/lands.json" as="fetch" crossorigin>
 </head>
 <body>
     <!-- Shared nav: structure injected by scripts/nav.js (one copy for all pages) -->
@@ -216,7 +217,7 @@
     <!-- Leaflet JS -->
     <script src="assets/vendor/leaflet-1.9.4/leaflet.js"></script>
     <!-- Shared Atlas config + data layer (must load before other Atlas scripts) -->
-    <script src="scripts/config.js?v=f9215535"></script>
+    <script src="scripts/config.js?v=22d01a7f"></script>
     <script src="scripts/atlas-data.js?v=673e1ec4"></script>
     <!-- Shared trail renderer (formatHikeText) -->
     <script src="scripts/trail-renderer.js?v=bb2b1194"></script>
@@ -237,7 +238,7 @@
          pressed before the land's own scripts are here -->
     <script src="scripts/land-photo.js?v=b6b33365"></script>
     <!-- The light table -->
-    <script src="scripts/hike-detail.js?v=d841ded4"></script>
+    <script src="scripts/hike-detail.js?v=b11cd6a3"></script>
     <!-- Shared script: active-page highlight (+ the credits slideshow) -->
     <script src="scripts/nav-updater.js?v=4dbeb428"></script>
 </body>

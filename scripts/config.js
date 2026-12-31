@@ -89,16 +89,9 @@ const ATLAS_CONFIG = {
     ESRI_HOSTS: ['server', 'services'],
 
     /**
-     * Where a hike's map can stand up as the real ground (scripts/land.js): every hike with
-     * a track in these countries, all of them turned on by Danny in December 2026. They are
-     * the ones tools/build-lands.py can find ground for (COVERED, in tools/land/common.py).
-     * A new hike needs its file in data/lands/, or its tabs show for a moment and then go.
-     */
-    LAND_COUNTRIES: ['United States', 'Canada'],
-
-    /**
      * The hikes whose first slide turns to sand the first time their map stands up
-     * (scripts/land-photo.js, scripts/land.js): 'all' for every one that can stand, or
+     * (scripts/land-photo.js, scripts/land.js): 'all' for every one that can stand
+     * (data/lands.json says which, and tools/build-lands.py writes it), or
      * a list of trail ids to try something out on a few. Danny said yes to all of them
      * on December 30, 2026.
      */

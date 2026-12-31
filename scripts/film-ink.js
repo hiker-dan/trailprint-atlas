@@ -322,5 +322,37 @@ const FilmInk = (() => {
         return t;
     }
 
-    return { hash, seedOf, rgb, css, mix, plantsAlong, plantSheet, SHEET, programs, texture };
+    /* =========================================================================
+       THE NUMBER OF A YEAR, in grains of sand. Every grain has a place in the last
+       photograph and a place in the number. The first is the same for every year;
+       the second is a dot picked at random from the number as it is really lettered.
+       ========================================================================= */
+    const DIGITS = { wide: 640, high: 260 }, NUMERALS = '700 270px "National Park"';
+    function numerals(gl, years, grains) {
+        const { wide, high } = DIGITS, out = new Map(), rows = new Float32Array(grains * 4);
+        for (let i = 0; i < grains; i++) rows.set([i * .618034 % 1, i * .754878 % 1, hash(i + .21), hash(i + .83)], i * 4);
+        const store = data => { const b = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, b); gl.bufferData(gl.ARRAY_BUFFER, data, gl.STATIC_DRAW); return b; };
+        const from = store(rows), canvas = document.createElement('canvas');
+        canvas.width = wide; canvas.height = high;
+        const c = canvas.getContext('2d', { willReadFrequently: true });
+        c.font = `${NUMERALS}, "Alegreya Sans"`; c.textAlign = 'center';
+        for (const year of years) {
+            c.clearRect(0, 0, wide, high);
+            c.fillText(year, wide / 2, 222, wide - 10);
+            const { data } = c.getImageData(0, 0, wide, high), inside = [], rest = new Float32Array(grains * 2);
+            for (let i = 0; i < wide * high; i++) if (data[i * 4 + 3] > 120) inside.push(i);
+            for (let i = 0; i < grains; i++) {
+                const at = inside[Math.floor(hash(i * 1.31 + .5) * inside.length)];
+                rest[i * 2] = (at % wide + hash(i + .4)) / wide; rest[i * 2 + 1] = ((at / wide | 0) + hash(i + .9)) / high;
+            }
+            const box = gl.createVertexArray(), to = store(rest);
+            gl.bindVertexArray(box);
+            [[from, 4], [to, 2]].forEach(([b, size], k) => { gl.bindBuffer(gl.ARRAY_BUFFER, b); gl.enableVertexAttribArray(k); gl.vertexAttribPointer(k, size, gl.FLOAT, false, 0, 0); });
+            out.set(year, box);
+        }
+        gl.bindVertexArray(null);
+        return out;
+    }
+
+    return { hash, seedOf, rgb, css, mix, plantsAlong, plantSheet, SHEET, programs, texture, numerals, NUMERALS, DIGITS };
 })();

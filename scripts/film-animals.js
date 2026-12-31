@@ -3209,9 +3209,13 @@ function make({people}) {
         const Z = ZOO.bear,
             pl = M[0].pl,
             room = S.year ? S.year.box.x + S.year.box.w*.06 : S.x0*.62,
-            z = clamp((room - 26)/162, .9*k, 2.3*k),
+            size = clamp((room - 26)/162, .9*k, 2.3*k),
+            ground = S.gy(S.x0),
+            top = max(74 - 8*size, S.year ? S.year.clear + 8 : 0),
+            /* where the sky is low the bear is drawn smaller, so that it never leaves the paint */
+            z = top + 84*size <= ground - S.h*2.1 ? size : min(size, max(.35*k, (ground - S.h*1.25 - top)/94)),
             cx = 24 + 92*z,
-            cy = min(74 + 76*z, S.gy(S.x0) - S.h*2.1),
+            cy = top + 84*z,
             A = {t: 0, wk: .55, ph: .07 + S.t*.012, G: () => 0},
             P = {...still0(), pitch: -.05, head: -.02},
             B = RIG.quad(Z, A, P);

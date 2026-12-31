@@ -27,8 +27,8 @@ body { margin: 0; font-family: var(--font-body); }
 .f-walkers { z-index: 2; pointer-events: none; }
 
 /* nothing is offered before there is something to press it for */
-.f-deck, .f-card, .f-odo, .f-cap, .f-cast { visibility: hidden; }
-#film.is-ready :is(.f-deck, .f-card, .f-odo, .f-cap, .f-cast) { visibility: visible; }
+.f-deck, .f-card, .f-odo, .f-cap, .f-year, .f-cast { visibility: hidden; }
+#film.is-ready :is(.f-deck, .f-card, .f-odo, .f-cap, .f-year, .f-cast) { visibility: visible; }
 
 /* --- the first page, over the print --- */
 .f-card {
@@ -80,6 +80,15 @@ body { margin: 0; font-family: var(--font-body); }
 }
 .f-cap span { display: block; color: #3f3f33; }
 
+/* --- a new year --- */
+.f-year {
+    position: absolute; z-index: 4; left: var(--edge-room); bottom: 104px; margin: 0;
+    pointer-events: none; text-shadow: var(--halo); opacity: 0; transition: opacity 0.45s;
+}
+.f-year.on { opacity: 1; }
+.f-year b { display: block; font: 600 clamp(28px, 2.9vw, 44px)/1.06 var(--font-display); letter-spacing: -0.01em; }
+.f-year span { display: block; margin-top: 7px; font-size: 19px; line-height: 1.35; color: #3f3f33; }
+
 /* --- the strip and the buttons --- */
 .f-deck {
     position: absolute; z-index: 5; left: 0; right: 0; bottom: 0; height: 84px;
@@ -127,6 +136,7 @@ body { margin: 0; font-family: var(--font-body); }
 @media (max-width: 899px) {
     .f-cap { max-width: none; right: 16px; bottom: 172px; font-size: 17px; }
     .f-card { bottom: 176px; padding-inline: 20px; }
+    .f-year { bottom: 176px; }
     .f-odo { top: 12px; gap: 6px; }
     .f-odo b { font-size: 22px; }
     .f-odo span { font-size: 14.5px; white-space: nowrap; }
@@ -137,4 +147,5 @@ body { margin: 0; font-family: var(--font-body); }
 }
 @media (prefers-reduced-motion: reduce) {
     .f-cap { transition: none; transform: none; }
+    .f-year { transition: none; }
 }

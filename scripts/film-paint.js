@@ -156,6 +156,32 @@ void main(){
  o=vec4(B.rgb*(.94+.12*grain(q))*a,a);}`;
 
     /* =========================================================================
+       THE SAND: the last photograph of a year comes down as grains, and they pile
+       up into the number of the next. Without a photograph they rise out of the
+       ground, in the year's own ink. Later the wind takes them.
+       ========================================================================= */
+    const SAND_V = `layout(location=0) in vec4 a;    /* where it lay in the photograph, and two chances of its own */
+layout(location=1) in vec2 b;                    /* where it comes to rest in the number */
+uniform vec2 R;uniform vec4 phR,box;             /* the photograph's place, and the number's: its middle and its size */
+uniform float come,away,T,dot,fell,hz,lit;       /* gathering, 0 to 1; blowing away, 0 to 1; whether it fell from a photograph; how dark it is */
+uniform vec3 ink;uniform sampler2D ph;out vec4 C;
+void main(){
+ float r=a.z,s=a.w;vec2 uv=a.xy,A=vec2(uv.x*R.x,mix(46.,hz,uv.y));
+ vec3 col=texture(ph,(A-phR.xy)/phR.zw).rgb;
+ if(fell<.5){A=vec2(uv.x*R.x,hz+6.+20.*r);col=ink;}
+ vec2 B=box.xy+(b-.5)*box.zw+(vec2(r,s)-.5)*2.2;
+ /* the foot of the picture goes first */
+ float late=.18-.18*uv.y+.30*r+.12*uv.x,q=clamp(come*1.62-late,0.,1.),e=q*q*q*(q*(q*6.-15.)+10.),f=sin(3.14159*e);
+ vec2 m=mix(A,B,e)+f*vec2(70.*sin(uv.y*9.+s*5.+T*.6)+46.*(s-.5),(fell>.5?120.:-40.)*(.35+r)*(1.-e)+34.*sin(uv.x*12.+r*6.));
+ /* the wind takes the far side of the number first */
+ float o=clamp(away*1.7-(1.-b.x)*.45-r*.25,0.,1.),o2=o*o;
+ m+=o2*vec2(-R.x*(.16+.30*s),-R.y*(.05+.22*r)+40.*sin(T*1.3+r*20.))+o*(1.-o)*vec2(0.,50.*sin(r*30.+b.x*8.));
+ vec3 gold=mix(mix(ink,vec3(1.,.93,.74),.62),vec3(1.,.96,.84),step(.80,s)*.8);float twinkle=.86+.14*sin(T*2.4+r*60.);
+ C=vec4(mix(col,mix(ink*1.05,gold,lit)*twinkle,smoothstep(.35,1.,e)),smoothstep(0.,.05,come+(fell<.5?0.:.05))*(1.-o2)*(fell>.5?1.:smoothstep(.0,.2,q)));
+ gl_Position=vec4(m.x/R.x*2.-1.,1.-m.y/R.y*2.,0.,1.);gl_PointSize=dot*mix(2.6,2.15+.7*s,e)*(1.+.5*o);}`;
+    const SAND_F = `in vec4 C;out vec4 o;void main(){vec2 d=gl_PointCoord-.5;if(d.x*d.x+d.y*d.y>.26)discard;o=vec4(C.rgb*C.a,C.a);}`;
+
+    /* =========================================================================
        THE WEATHER in front of it all: fog, rain, snow
        ========================================================================= */
     const WEATHER_F = PAPER + `
@@ -177,5 +203,5 @@ void main(){
   a=max(a,smoothstep(.07,.03,length(f))*step(h,.5*snow+.1)*.95);}
  a*=m*smoothstep(hz*1.30,hz*1.05,q.y);o=vec4(c*a,a);}`;
 
-    return { KIND, sky: [FULL_V, SKY_F], ink: [INK_V, INK_F], print: [PRINT_V, PRINT_F], weather: [FULL_V, WEATHER_F] };
+    return { KIND, sky: [FULL_V, SKY_F], ink: [INK_V, INK_F], print: [PRINT_V, PRINT_F], sand: [SAND_V, SAND_F], weather: [FULL_V, WEATHER_F] };
 })();

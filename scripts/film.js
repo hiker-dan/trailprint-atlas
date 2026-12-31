@@ -318,22 +318,52 @@ function plan(kind) {
         for (let c = 0; c < LIGHT.COUNT; c++) light[c][j] = lerp(DAYLIGHT[i][a][c], DAYLIGHT[i][a + 1][c], v - a);
     }
     light = light.map(L => soften(L, LIGHT_HZ * .5));
+
+    /* One night falls between two years: dusk while the photograph comes down, stars over the numerals, and
+       first light as the next day arrives. `deep` is how much of the picture belongs to that night. */
+    const nights = years.slice(1).map(({ t0, t1 }) => {
+        const a = Math.max(0, Math.floor((t0 - .5) * LIGHT_HZ)), b = Math.min(n - 1, Math.ceil((t1 + .7) * LIGHT_HZ));
+        const sun = [[0, light[LIGHT.HEIGHT][a]], [.14, 7], [.30, -3], [.42, -20], [.64, -20], [.78, -4], [.90, 6], [1, light[LIGHT.HEIGHT][b]]];
+        return { a, b, dusk: light[LIGHT.ACROSS][a], dawn: light[LIGHT.ACROSS][b], at(t) {
+            const u = clamp((t * LIGHT_HZ - a) / (b - a)), k = Math.max(1, sun.findIndex(([when]) => when >= u)), [u0, h0] = sun[k - 1], [u1, h1] = sun[k];
+            return { u, height: lerp(h0, h1, (u - u0) / (u1 - u0)), deep: smooth(0, .10, u) * smooth(0, .08, 1 - u) };
+        } };
+    });
+    for (const night of nights) for (let j = night.a; j <= night.b; j++) {
+        const { u, height, deep } = night.at(j / LIGHT_HZ), day = smooth(-5, 8, height), glow = Math.exp(-(((height - 1.5) / 6.5) ** 2));
+        const cloud = light[LIGHT.CLOUD][j] * .4, open = FilmDay.skyAt(height), set = (c, v) => { light[c][j] = lerp(light[c][j], v, deep); };
+        for (let c = 0; c < 3; c++) {
+            set(LIGHT.TOP + c, lerp(lerp(open.top[c], [150, 160, 168][c] * lerp(.28, 1, day), cloud * .5), [98, 84, 140][c], .42 * glow) / 255);
+            set(LIGHT.LOW + c, lerp(open.low[c], [250, 146, 84][c], .72 * glow) / 255);
+            set(LIGHT.DARK + c, lerp([31, 45, 68][c], [57, 72, 63][c], day) / 255);
+        }
+        set(LIGHT.ACROSS, u < .5 ? lerp(night.dusk, 1.02, smooth(0, .34, u)) : lerp(-.02, night.dawn, smooth(.72, 1, u)));
+        set(LIGHT.NIGHT, 1 - day);
+        set(LIGHT.CLOUD, light[LIGHT.CLOUD][j] * .3);
+        for (const c of [LIGHT.RAIN, LIGHT.SNOW, LIGHT.FOG]) set(c, 0);
+        light[LIGHT.HEIGHT][j] = height;
+        light[LIGHT.SUN][j] = smooth(-3, 2, height) * (1 - cloud);
+        light[LIGHT.WARM][j] = 1 - smooth(3, 28, height);
+    }
+    light = light.map((L, c) => c === LIGHT.ACROSS ? L : soften(L, 2.4));    // but the sun never slides back across the sky
+    const nightAt = t => { const night = nights.find(v => t * LIGHT_HZ >= v.a && t * LIGHT_HZ <= v.b); return night ? night.at(t) : null; };
+    const yearAt = t => t > UNROLLED - .7 ? years.find(y => t >= y.t0 - .05 && t <= y.t1 + 1.2) : null;
     const lightAt = t => { const v = clamp(t * LIGHT_HZ, 0, n - 1.001), j = v | 0; return light.map(L => L[j] + (L[j + 1] - L[j]) * (v - j)); };
-    return { every, T, arrive, cross, xAt, tAt, speedAt, sceneAt, scenes, years, lightAt };
+    return { every, T, arrive, cross, xAt, tAt, speedAt, sceneAt, scenes, years, yearAt, nightAt, lightAt };
 }
 const share = (i, t) => clamp((TL.xAt(t) - HK[i].x0) / HK[i].wide);
 
 /* =============================================================================
    THE GRAPHICS CARD
    ============================================================================= */
-let sky, ink, print, weather;
+let sky, ink, print, sand, weather;
 try {
-    [sky, ink, print, weather] = await FilmInk.programs(gl, [FilmPaint.sky, FilmPaint.ink, FilmPaint.print, FilmPaint.weather]);
+    [sky, ink, print, sand, weather] = await FilmInk.programs(gl, [FilmPaint.sky, FilmPaint.ink, FilmPaint.print, FilmPaint.sand, FilmPaint.weather]);
 } catch (error) {
     console.error(error);
     return lost('This browser can’t draw The Film. Every trail is on the map too.');
 }
-await document.fonts.ready;
+await Promise.all([document.fonts.ready, document.fonts.load(FilmInk.NUMERALS, '2').catch(() => {})]);
 const plants = FilmInk.texture(gl, FilmInk.plantSheet());
 
 const sheet = gl.createVertexArray();                         // one triangle bigger than the window
@@ -421,7 +451,9 @@ function photosAt(t) {
     const since = t - s.t0, left = s.t1 - t, half = TL.cross / 2;
     const look = day => photos.look(day.i), spread = one => one ? smooth(0, 1, one.spread) : 0;
     const up = (one, come, gone = 0) => ({ a: one, b: null, mix: 0, come: come * spread(one), gone });
-    const arriving = to => smooth(1.5, -.5, to);              // `to` seconds before its own day begins
+    /* `to` seconds before its own day begins. After a night the hills keep the dawn while the sand blows off
+       them, and the photograph comes quickly behind it; the first one of all takes its time. */
+    const arriving = (to, first) => first ? smooth(1.5, -.5, to) : smooth(.45, -.4, to);
 
     /* One gives way to the next. Without the first, the next spreads over the painted hills; without the
        next, the first falls away to them. A photograph that arrives late can turn up at any point in
@@ -435,9 +467,51 @@ function photosAt(t) {
     if (prev && !s.opensYear && since < half) return turn(look(prev), look(s), (half + since) / TL.cross);
     if (left <= 0 && next) {                                  // the ground between two years
         const to = next.t0 - t;
-        return to < 1.5 ? up(look(next), arriving(to)) : t - s.t1 < 1.9 ? up(look(s), 1, (t - s.t1) / 1.9) : up(null, 0);
+        return to < .45 ? up(look(next), arriving(to)) : t - s.t1 < 1.9 ? up(look(s), 1, (t - s.t1) / 1.9) : up(null, 0);
     }
-    return up(look(s), (s.opensYear || !prev) && since < .55 ? arriving(-since) : 1);
+    return up(look(s), (s.opensYear || !prev) && since < .55 ? arriving(-since, !prev) : 1);
+}
+
+/* =============================================================================
+   THE YEARS. The last photograph of a year comes down as sand, the sand piles up
+   into the number of the next, stands there under the stars, and blows away as the
+   first day of that year arrives. The very first year gathers out of the ground.
+   ============================================================================= */
+const GRAINS = 52000, numerals = FilmInk.numerals(gl, [...new Set(HK.map(h => h.year))], GRAINS);
+let gathered = null;                                          // the photograph this year's sand came out of, if it was here in time
+let standing = null;                                          // how big the number is for these walkers, and how high it stands
+
+/** Where the number stands: it slides past slowly, like the hills it stands among. In a small window it is
+    made small enough to stand clear of the switch above it (`ceiling`), and on a phone, where it is small and
+    the sky is tall, it stands up in the sky instead of half behind a hill. */
+let ceiling = 0;
+function yearBox(y, X, fit, trailY, [size, lift]) {
+    const shape = FilmInk.DIGITS.high / FilmInk.DIGITS.wide, foot = trailY - H * (.055 + (W < 700 ? .20 : lift)), room = foot - ceiling;
+    const wide = Math.min(Math.min(W * .60, H * 1.02) * size, room / shape), high = wide * shape;
+    const x = W * .52 - (X - TL.xAt(lerp(y.t0, y.t1, .52))) * .20 * fit - wide / 2;
+    return { x, y: foot - high, w: wide, h: high };
+}
+function drawYear(y, { X, fit, trailY, night, use, dt }) {
+    const since = t - y.t0, long = y.t1 - y.t0;
+    // sand never changes its mind: a photograph that arrives once the sand is falling is let be
+    if (!gathered || gathered.y !== y || !playing && !gathered.one) {
+        const last = TL.scenes.findLast(s => s.endsYear && s.t1 === y.t0);
+        gathered = { y, one: last ? photos.look(last.i) : null };
+    }
+    const { one } = gathered, size = people.yearBox;
+    // the number is a little smaller behind the people, who stand taller than the animals
+    standing = !standing || !playing ? [...size] : standing.map((v, k) => lerp(v, size[k], 1 - Math.exp(-dt * 6)));
+    const box = yearBox(y, X, fit, trailY, standing);
+    use(sand);
+    gl.uniform4f(sand.U.box, box.x + box.w / 2, box.y + box.h / 2, box.w, box.h);
+    gl.uniform4f(sand.U.phR, ...(one ? pictureBox(one, TL.xAt(y.t0), fit, trailY) : [0, 0, 1, 1]));
+    gl.uniform1f(sand.U.come, clamp(since / 2.5)); gl.uniform1f(sand.U.away, clamp((since - long + 1.15) / 2.1));
+    gl.uniform1f(sand.U.T, clock % 600); gl.uniform1f(sand.U.dot, D * Math.max(.9, H / 860));
+    gl.uniform1f(sand.U.fell, one ? 1 : 0); gl.uniform1f(sand.U.lit, y.i ? night : .25);
+    gl.uniform3fv(sand.U.ink, HK[y.i].ink);
+    gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, one ? one.t : photos.blank); gl.uniform1i(sand.U.ph, 1);
+    gl.bindVertexArray(numerals.get(y.year));
+    gl.drawArrays(gl.POINTS, 0, GRAINS);
 }
 
 /* =============================================================================
@@ -486,6 +560,13 @@ let words = [0, 0, 1, 1], wordsOn = 0, wordsUp = false;       // the paper kept 
 const stageAt = t => t >= UNROLLED ? 2 : t < 1.9 ? 0 : t < 6.3 ? (u => ease(u) * .35 + u * .65)((t - 1.9) / 4.4)
     : t < 6.8 ? 1 : 1 + smooth(6.8, UNROLLED, t);
 
+/* A photograph is a little wider than the window and reaches a little below the trail, and it slides a little as its day goes by */
+const pictureDeep = trailY => trailY + H * .20 - 44;
+function pictureBox(one, X, fit, trailY) {
+    const h = HK[one.i], deep = pictureDeep(trailY), wide = Math.max(W * 1.10, deep * one.ratio), high = wide / one.ratio;
+    return [(W - wide) / 2 - clamp((X - (h.x0 + h.x1) / 2) * .055 * fit, -W * .045, W * .045), 44 - (high - deep) / 2, wide, high];
+}
+
 function draw(dt) {
     wordsOn += ((wordsUp ? 1 : 0) - wordsOn) * (calm ? 1 : 1 - Math.exp(-dt * 3.4));
     const L = TL.lightAt(t), top = L.slice(LIGHT.TOP, 3), low = L.slice(LIGHT.LOW, 6), dark = L.slice(LIGHT.DARK, 9);
@@ -506,7 +587,7 @@ function draw(dt) {
     const front = W * lerp(.1, 2.2, smooth(6.6, UNROLLED + 3.4, t));
     const mist = low.map((v, i) => lerp(v, PAPER[i], .30));
 
-    const deep = trailY + H * .20 - 44;                       // a photograph's height, and a little below the trail
+    const deep = pictureDeep(trailY);
     photos.want(daysAhead(), Math.max(W * 1.10, deep * 1.81) * D, passing, dt);
     const up = photosAt(t), covered = up.come === 1 && !up.gone && W < H * 3.5;   // in a longer window it never quite reaches the far edge
     const sunR = clamp(H * .034, 18, 42);
@@ -529,13 +610,11 @@ function draw(dt) {
     gl.uniform3fv(sky.U.top, top); gl.uniform3fv(sky.U.low, low); gl.uniform4f(sky.U.sun, ...sun);
     gl.uniform1f(sky.U.stars, smooth(.55, .95, night) * (1 - cloud * .7));
     gl.uniform1f(sky.U.cov, cloud); gl.uniform1f(sky.U.warm, L[LIGHT.WARM]); gl.uniform1f(sky.U.mx, up.mix);
-    /* a photograph is a little wider than the window, and slides a little as its day goes by */
     [up.a, up.b || up.a].forEach((one, n) => {
         gl.activeTexture(gl.TEXTURE1 + n); gl.bindTexture(gl.TEXTURE_2D, one ? one.t : photos.blank);
         gl.uniform1i([sky.U.ph, sky.U.ph2][n], 1 + n);
         if (!one) return;
-        const h = HK[one.i], wide = Math.max(W * 1.10, deep * one.ratio), high = wide / one.ratio;
-        gl.uniform4f([sky.U.phR, sky.U.phR2][n], (W - wide) / 2 - clamp((X - (h.x0 + h.x1) / 2) * .055 * fit, -W * .045, W * .045), 44 - (high - deep) / 2, wide, high);
+        gl.uniform4f([sky.U.phR, sky.U.phR2][n], ...pictureBox(one, X, fit, trailY));
     });
     gl.bindVertexArray(sheet);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
@@ -554,8 +633,10 @@ function draw(dt) {
     }
 
     INKED.empty();
+    const year = oz < .5 ? TL.yearAt(t) : null;
+    let among = 0;                                            // the year stands among the hills, behind the nearest
     // behind a photograph there is nothing to see, so nothing is painted there
-    if (away < .45 && !covered) drawRanges({ X, fit, trailY, eye, top, low, dark, strength: 1 - smooth(.02, .45, away), solid: !away && front > W * 1.3 });
+    if (away < .45 && !covered) among = drawRanges({ X, fit, trailY, eye, top, low, dark, strength: 1 - smooth(.02, .45, away), solid: !away && front > W * 1.3 });
     if (zx > .10 && oz < .5 && !covered) drawPlants({ zx, seat, toX, toY, unX, dark, wind: .9 + cloud, strength: smooth(.10, .2, zx) * (1 - oz * 2) });
     if (oz < 1) drawGround({ fit, zx, oz, seat, toY, unX });
     if (oz > 0) drawMountains({ oz, toX, toY });
@@ -563,7 +644,12 @@ function draw(dt) {
     INKED.send();
     use(ink);
     gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, plants); gl.uniform1i(ink.U.plants, 0);
-    INKED.draw();
+    if (year) {
+        INKED.draw(0, among);
+        drawYear(year, { X, fit, trailY, night, use, dt });
+        gl.useProgram(ink.p);
+        INKED.draw(among);
+    } else INKED.draw();
 
     if (oz < .3 && L[LIGHT.RAIN] + L[LIGHT.SNOW] + L[LIGHT.FOG] > .02) {
         use(weather);
@@ -571,14 +657,16 @@ function draw(dt) {
         gl.bindVertexArray(sheet);
         gl.drawArrays(gl.TRIANGLES, 0, 3);
     }
-    people.draw({ t, dt, clock, W, H, D: over.width / W, X, fit, zx, oz, toX, toY, unX, ground, night, top, low, dark, ink: inkAt(X), onPhoto: up.come * (1 - up.gone) });
+    people.draw({ t, dt, clock, W, H, D: over.width / W, X, fit, zx, oz, toX, toY, unX, ground, night, top, low, dark, ink: inkAt(X), onPhoto: up.come * (1 - up.gone),
+        year: year && { y: String(year.year), t: t - year.t0, T: year.t1 - year.t0, u: (t - year.t0) / (year.t1 - year.t0), first: !year.i, clear: ceiling, box: yearBox(year, X, fit, trailY, [1, 0]) } });
     return { X, stage, up };
 }
 
 /* The far ranges, back to front. `solid`: the paint is dry, so a nearer range hides whatever stands behind
    it, and the hidden middle of each range is left out. This is the dearest thing in the picture, and on
    battery the four of them painted in full cost more than a photograph does. Along the foot, where the
-   paint thins into bare paper and all four show through each other, they are painted whole. */
+   paint thins into bare paper and all four show through each other, they are painted whole.
+   Returns where the nearest range begins, because a year may stand just behind it. */
 function drawRanges({ X, fit, trailY, eye, top, low, dark, strength, solid }) {
     const cols = Math.ceil(W / 4), a = inkAt(X), b = inkAt(X + 400), foot = trailY - 10, hidden = new Float32Array(cols + 1).fill(1e9);
     const crests = RANGES.map(range => {
@@ -598,7 +686,9 @@ function drawRanges({ X, fit, trailY, eye, top, low, dark, strength, solid }) {
         } else parts[n].push([head, end]);
         for (let i = 0; i <= cols; i++) hidden[i] = Math.min(hidden[i], y[i]);
     }
+    let nearest = 0;
     crests.forEach(({ scale, y }, n) => {
+        if (n === RANGES.length - 1) nearest = INKED.count;
         const deep = [.52, .70, .86, 1][n], fade = [86, 96, 104, 96][n] * fit;
         const c = dark.map((v, i) => lerp(lerp(low[i], top[i], .45), lerp(v, (a[i] + b[i]) / 2, .20), deep));
         for (const [from, to] of parts[n]) {
@@ -609,6 +699,7 @@ function drawRanges({ X, fit, trailY, eye, top, low, dark, strength, solid }) {
             }
         }
     });
+    return nearest;
 }
 
 /* The plants stand behind the line, one place in every 52 units of ground. A hike's are worked out
@@ -749,7 +840,8 @@ function drawPrint({ stage, toX, base, wholeY }) {
    ============================================================================= */
 const caption = q('.f-cap'), card = q('.f-card'), odometer = q('.f-odo');
 const say = (s, words) => { const el = q(s); if (el.textContent !== words) el.textContent = words; };
-let shownDay = -2, turning = 0;
+const turnOfYear = q('.f-year');
+let shownDay = -2, shownYear = 0, turning = 0;
 const list = names => (names.length > 1 ? `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}` : names[0]);
 
 function speak({ X, stage }) {
@@ -771,10 +863,19 @@ function speak({ X, stage }) {
         else fill();
     }
     if (i >= 0) say('.f-sky', `${DAY[i].words}. ${DAY[i].say(DAY[i].at(share(i, t)))}`);
-    wordsUp = i >= 0;
+    const y = i < 0 && TL.years.find(y => t > y.t0 + .5 && t < y.t1 - .5);
+    turnOfYear.classList.toggle('on', !!y);
+    if (y && y.year !== shownYear) {
+        shownYear = y.year;
+        const past = y.i ? HK.filter(h => h.year === HK[y.i - 1].year) : null;
+        say('.f-year b', String(y.year));
+        say('.f-year span', past ? `${past.length} ${past.length === 1 ? 'hike' : 'hikes'} and ${Math.round(past.reduce((sum, h) => sum + h.mi, 0))} miles behind me` : 'The first steps');
+        turnOfYear.style.color = HK[y.i].color;
+    }
+    wordsUp = i >= 0 || !!y;
     if (wordsUp && W) {
-        // the paint opens round the caption as it is really laid out
-        const w = caption.offsetWidth, h = caption.offsetHeight, to = [(caption.offsetLeft + w) / 2 - 20, caption.offsetTop + h / 2 + 4, (caption.offsetLeft + w) / 2 + 30, h / 2 + 4];
+        // the paint opens round the words as they are really laid out
+        const el = y ? turnOfYear : caption, w = el.offsetWidth, h = el.offsetHeight, to = [(el.offsetLeft + w) / 2 - 20, el.offsetTop + h / 2 + 4, (el.offsetLeft + w) / 2 + 30, h / 2 + 4];
         if (calm && to.some((v, k) => Math.abs(v - words[k]) > 1)) ask();          // the picture just drawn had the last day's opening
         words = wordsOn < .05 || calm ? to : words.map((v, k) => lerp(v, to[k], .08));
     }
@@ -913,6 +1014,8 @@ function size() {
     cv.width = Math.round(W * D); cv.height = Math.round(H * D);
     const fine = Math.min(devicePixelRatio || 1, 2);          // a drawn line wants a finer sheet than the paint does
     over.width = Math.round(W * fine); over.height = Math.round(H * fine);
+    const walkersSwitch = q('.f-cast');
+    ceiling = walkersSwitch.offsetTop + walkersSwitch.offsetHeight;
     paintStrip();
     ask();
 }
@@ -967,6 +1070,6 @@ window.TheFilm = {
     choose(kind) { choose(kind); dress(); },
     walkers(name) { return cast(name); },
     hold(moment, who, u) { people.hold(moment, who, u, t); ask(); },
-    get now() { return { t, T: TL.T, playing, cut, day: shownDay < 0 ? null : HK[shownDay].id, scenes: TL.scenes.length, points: INKED.count, sharp: D, photos: photos.held, up: seenUp, people: people.now }; }
+    get now() { return { t, T: TL.T, playing, cut, day: shownDay < 0 ? null : HK[shownDay].id, scenes: TL.scenes.length, years: TL.years, points: INKED.count, sharp: D, photos: photos.held, up: seenUp, people: people.now }; }
 };
 })();

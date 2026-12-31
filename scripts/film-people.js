@@ -103,13 +103,18 @@ const FilmPeople = (() => {
                 for (const name of FEEL) feel[name][j] = lerp(at[s.k][k][name], at[s.k][k + 1][name], v - k);
             }
             for (const name of FEEL) feel[name] = soften(feel[name], FEEL_HZ * .4);
+            // no day's weather belongs to the night between two years, only the dark
+            for (let j = 0; j < n; j++) {
+                const night = TL.nightAt(j / FEEL_HZ);
+                if (night) for (const name of FEEL) feel[name][j] = lerp(feel[name][j], name === 'dark' ? 1 - smooth(-6, 0, night.height) : 0, night.deep);
+            }
             if (set) choose();
         }
 
         /* =====================================================================
            THE SMALL MOMENTS. Walking is the rule and a moment the exception: none
            while somebody joins or leaves, none while one photograph gives way to
-           the next, none near a New Year. Each names its own reason (`when`, which
+           the next, none near a New Year but its own. Each names its own reason (`when`, which
            is asked about the day at that hour), and one with no reason is not in
            the running.
            ===================================================================== */
@@ -140,7 +145,13 @@ const FilmPeople = (() => {
                 free = best.t0 + best.T + QUIET;
                 moments.push({ ...best, i: s.i, who });
             }
-            for (const y of TL.years.slice(1)) moments = moments.filter(g => g.t0 + g.T < y.t0 - 3 || g.t0 > y.t1 + 3);
+            // the turn of the year has a moment of its own
+            const turn = set.moments.find(g => g.k === 'newyear');
+            for (const y of TL.years.slice(1)) {
+                moments = moments.filter(g => g.t0 + g.T < y.t0 - 3 || g.t0 > y.t1 + 3);
+                moments.push({ k: turn.k, me: true, T: turn.T, t0: y.t0 + 1.5, i: y.i, who: 'me' });
+            }
+            moments.sort((a, b) => a.t0 - b.t0);
         }
 
         /* =====================================================================
@@ -238,7 +249,8 @@ const FilmPeople = (() => {
          * `at` is what film.js knows of this picture: t and dt, `clock` (seconds since
          * the page opened, which never stops, for a breath or a coat in the wind), W, H
          * and D, X, fit and zx, toX, toY, unX and ground, the trail's ink, the light, how
-         * far the camera is from the trail (oz) and how much of a photograph is up.
+         * far the camera is from the trail (oz), how much of a photograph is up, and the
+         * `year` that is being written in sand, if one is: how long it has been, and where it stands.
          */
         function draw(at) {
             const { t, dt, clock, W, H, D, X, fit, zx, oz, toX, toY, unX, ground, night } = at;
@@ -287,7 +299,7 @@ const FilmPeople = (() => {
             c.lineCap = c.lineJoin = 'round';
             c.save();
             set.live.draw(c, {
-                N, F, party: everybody, gag, year: null, pass: light ? light.rising : 0,
+                N, F, party: everybody, gag, year: at.year, pass: light ? light.rising : 0,
                 t: clock, film: t, dt, W, H, D, h, k, X: X * zx, V: TL.speedAt(t) * zx, x0: lead, walk: clamp(TL.speedAt(t) / speed),
                 gy: onLine, slope: x => (onLine(x + 4) - onLine(x - 4)) / 8,
                 night, line: at.ink.map(v => v * 255), lineW: 6.2 * k, onPhoto: at.onPhoto,
@@ -350,6 +362,8 @@ const FilmPeople = (() => {
             plan, draw, walk,
             /** For photographs: holds one small moment at a share of the way through it. */
             hold(k, who = 'me', u = .5, t = 0) { const g = set.moments.find(g => g.k === k); held = g ? { k, T: g.T, who, t0: t - u * g.T } : null; },
+            /** How big the sand year is behind these walkers, and how much higher it stands. */
+            get yearBox() { return set ? set.yearBox : [1, 0]; },
             get now() { return { set: chosen, moments: moments.map(({ k, i, who, t0 }) => ({ k, i, who, t0 })), party }; }
         };
     }

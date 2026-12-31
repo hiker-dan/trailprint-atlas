@@ -566,15 +566,15 @@
   }
  },
  "tta_41": {
-  "sunrise": "2024-03-15T07:00",
+  "sunrise": "2024-03-15T07:01",
   "sunset": "2024-03-15T18:59",
   "sunrise_f": 37,
   "sunrise_code": 1,
   "apex_f": 44,
-  "apex_code": 71,
+  "apex_code": 51,
   "low_f": 37,
   "sunset_f": 41,
-  "sunset_code": 71,
+  "sunset_code": 51,
   "utc_offset": -25200,
   "tz": "America/Los_Angeles",
   "on_trail": {

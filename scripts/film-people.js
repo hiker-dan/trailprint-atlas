@@ -92,7 +92,7 @@ const FilmPeople = (() => {
                 for (let k = p.a; k <= p.b; k++) p.ranks.push(before(o => o.a <= k && o.b >= k) + 1);
                 // two who join together do not land on the same beat
                 p.joins = first.t0 - (first.opensYear ? .7 : .2) + before(o => o.a === p.a) * .17;
-                p.leaves = p.b === scenes.length - 1 ? T + 2.6 : last.t1 - join + .35 - Math.min(.5, before(o => o.b === p.b) * .13);
+                p.leaves = p.b === scenes.length - 1 ? TL.rolls + 1 : last.t1 - join + .35 - Math.min(.5, before(o => o.b === p.b) * .13);
             });
 
             /* how each moment feels, second by second, one day running softly into the next */

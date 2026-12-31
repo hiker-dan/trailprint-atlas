@@ -4,7 +4,8 @@
  * The trailprint is one line wound round itself, so pull the end of it: it rolls
  * along the ground and lays itself out, and then we walk along it from the first
  * hike to the latest. No cuts, and one walking speed from the first step to the
- * last. Copied from the version he approved on his own page; it is not to be
+ * last. Then the camera pulls back and the line winds itself up into the print it
+ * came from. Copied from the version he approved on his own page; it is not to be
  * redesigned. scripts/map.js is the other half of the same idea: The Film is for
  * watching, the map is for wandering.
  *
@@ -271,6 +272,8 @@ function rollUp() {
    ============================================================================= */
 const UNROLLED = 10.2;                // the print has been pulled out and the camera is down on the trail
 const HALT = 2.4;                     // the last few steps, slowing
+const REST = 1.6;                     // everybody stands still at the end of the line
+const ENDING = 12;                    // the camera pulls back, the line winds itself into the print, and the last words come
 const LIGHT_HZ = 30;
 let TL = null, cut = 'best', t = 0, playing = !calm, stopAt = 0;
 
@@ -290,7 +293,8 @@ function plan(kind) {
     };
     const speedAt = t => t < UNROLLED ? 0 : t < arrive ? SPEED * Math.min(1, t - UNROLLED) : SPEED * Math.max(0, 1 - (t - arrive) / HALT);
     const tAt = x => clamp(UNROLLED + .5 + (x - start) / SPEED, UNROLLED, arrive);
-    const T = arrive + HALT, cross = every ? 1.9 : 2.6;       // seconds for one photograph to crumble into the next
+    const rolls = arrive + HALT + REST, T = rolls + ENDING;   // the walk is over, and the line starts back into the print
+    const cross = every ? 1.9 : 2.6;                          // seconds for one photograph to crumble into the next
 
     /* One scene to a stop, back to back. A New Year stands between two of them. */
     const years = [{ year: HK[0].year, i: 0, t0: UNROLLED - .6, t1: tAt(HK[0].x0) + .3 }];
@@ -299,7 +303,7 @@ function plan(kind) {
     scenes.forEach((s, k) => {
         const next = scenes[k + 1];
         if (!k) s.t0 = years[0].t1;
-        if (!next) { s.t1 = T + 1.6; return; }
+        if (!next) { s.t1 = rolls; return; }
         const turn = years.find(y => y.i > s.i && y.i <= next.i);
         if (turn) { s.t1 = turn.t0; next.t0 = turn.t1; s.endsYear = next.opensYear = true; }
         else s.t1 = next.t0 = (tAt(HK[s.i].x1) + tAt(HK[next.i].x0)) / 2;
@@ -349,7 +353,7 @@ function plan(kind) {
     const nightAt = t => { const night = nights.find(v => t * LIGHT_HZ >= v.a && t * LIGHT_HZ <= v.b); return night ? night.at(t) : null; };
     const yearAt = t => t > UNROLLED - .7 ? years.find(y => t >= y.t0 - .05 && t <= y.t1 + 1.2) : null;
     const lightAt = t => { const v = clamp(t * LIGHT_HZ, 0, n - 1.001), j = v | 0; return light.map(L => L[j] + (L[j + 1] - L[j]) * (v - j)); };
-    return { every, T, arrive, cross, xAt, tAt, speedAt, sceneAt, scenes, years, yearAt, nightAt, lightAt };
+    return { every, T, rolls, arrive, cross, xAt, tAt, speedAt, sceneAt, scenes, years, yearAt, nightAt, lightAt };
 }
 const share = (i, t) => clamp((TL.xAt(t) - HK[i].x0) / HK[i].wide);
 
@@ -469,6 +473,7 @@ function photosAt(t) {
         const to = next.t0 - t;
         return to < .45 ? up(look(next), arriving(to)) : t - s.t1 < 1.9 ? up(look(s), 1, (t - s.t1) / 1.9) : up(null, 0);
     }
+    if (left < 0) return up(look(s), 1, clamp(-left / 1.6));  // the last one of all, as the line starts home
     return up(look(s), (s.opensYear || !prev) && since < .55 ? arriving(-since, !prev) : 1);
 }
 
@@ -556,9 +561,14 @@ const PAPER = [.965, .932, .855];
 let W = 0, H = 0, D = 1, sharp = 1.5, slow = 0, clock = 0;
 let words = [0, 0, 1, 1], wordsOn = 0, wordsUp = false;       // the paper kept bare for the caption
 
-/* 0 the wound print, 1 the whole line laid out, 2 down on the trail */
-const stageAt = t => t >= UNROLLED ? 2 : t < 1.9 ? 0 : t < 6.3 ? (u => ease(u) * .35 + u * .65)((t - 1.9) / 4.4)
-    : t < 6.8 ? 1 : 1 + smooth(6.8, UNROLLED, t);
+/* 0 the wound print, 1 the whole line laid out, 2 down on the trail. The ending is the opening walked
+   backwards, through the same pictures, so the film stops on the very print it began with. */
+const stageAt = t => {
+    const home = t - TL.rolls;
+    if (home >= 0) return home < 4 ? 2 - smooth(0, 4, home) : home < 4.35 ? 1 : 1 - smooth(4.35, 9.2, home);
+    return t >= UNROLLED ? 2 : t < 1.9 ? 0 : t < 6.3 ? (u => ease(u) * .35 + u * .65)((t - 1.9) / 4.4)
+        : t < 6.8 ? 1 : 1 + smooth(6.8, UNROLLED, t);
+};
 
 /* A photograph is a little wider than the window and reaches a little below the trail, and it slides a little as its day goes by */
 const pictureDeep = trailY => trailY + H * .20 - 44;
@@ -636,7 +646,7 @@ function draw(dt) {
     const year = oz < .5 ? TL.yearAt(t) : null;
     let among = 0;                                            // the year stands among the hills, behind the nearest
     // behind a photograph there is nothing to see, so nothing is painted there
-    if (away < .45 && !covered) among = drawRanges({ X, fit, trailY, eye, top, low, dark, strength: 1 - smooth(.02, .45, away), solid: !away && front > W * 1.3 });
+    if (away < .45 && !covered) among = drawRanges({ X, fit, trailY, eye, top, low, dark, solid: !away && front > W * 1.3 });
     if (zx > .10 && oz < .5 && !covered) drawPlants({ zx, seat, toX, toY, unX, dark, wind: .9 + cloud, strength: smooth(.10, .2, zx) * (1 - oz * 2) });
     if (oz < 1) drawGround({ fit, zx, oz, seat, toY, unX });
     if (oz > 0) drawMountains({ oz, toX, toY });
@@ -663,11 +673,11 @@ function draw(dt) {
 }
 
 /* The far ranges, back to front. `solid`: the paint is dry, so a nearer range hides whatever stands behind
-   it, and the hidden middle of each range is left out. This is the dearest thing in the picture, and on
+   it, and the hidden middle of each range is left out. (The paint fades them as the camera pulls back: `ovv`.) This is the dearest thing in the picture, and on
    battery the four of them painted in full cost more than a photograph does. Along the foot, where the
    paint thins into bare paper and all four show through each other, they are painted whole.
    Returns where the nearest range begins, because a year may stand just behind it. */
-function drawRanges({ X, fit, trailY, eye, top, low, dark, strength, solid }) {
+function drawRanges({ X, fit, trailY, eye, top, low, dark, solid }) {
     const cols = Math.ceil(W / 4), a = inkAt(X), b = inkAt(X + 400), foot = trailY - 10, hidden = new Float32Array(cols + 1).fill(1e9);
     const crests = RANGES.map(range => {
         const scale = 900 * fit / (900 + range.far * fit), base = trailY - range.up * fit;
@@ -695,7 +705,7 @@ function drawRanges({ X, fit, trailY, eye, top, low, dark, strength, solid }) {
             INKED.begin();
             for (let i = 0; i <= cols; i++) {
                 const x = i / cols * W, wx = X + (x - W * LEAD()) / scale;
-                lay2(x, from[i], from[i] - y[i], x, to[i], to[i] - y[i], wx * scale, c, deep * strength, KIND.RANGE, fade, X * scale);
+                lay2(x, from[i], from[i] - y[i], x, to[i], to[i] - y[i], wx * scale, c, deep, KIND.RANGE, fade, X * scale);
             }
         }
     });
@@ -784,10 +794,12 @@ function drawLine({ fit, zx, oz, night, toY, unX }) {
     stroke(wide * .10, wide * .80, KIND.GLOW, c => bright(c).map(v => lerp(v, 1, .72)), lerp(.72, .95, night));
 }
 
-/* Pulled out of the print. The roll sets down at the right, turns along the base
-   of the window, and pays the line out behind it, newest hike first, so that what
-   it leaves on the ground reads from the first hike to the latest. */
-const printScale = () => Math.min(H * .335 / (ROLL.reach * Q + 2), W * .36 / ROLL.reach);
+/* Pulled out of the print, and at the end wound back into it. The roll sets down at
+   the right, turns along the base of the window, and pays the line out behind it,
+   newest hike first, so that what it leaves on the ground reads from the first hike
+   to the latest. */
+const printTop = () => Math.max(H * .05, ceiling + 8), PRINT_MIDDLE = .385, PRINT_FOOT = .72;   // it hangs clear of the switch
+const printScale = () => Math.min((H * PRINT_FOOT - printTop()) / 2 / (ROLL.reach * Q + 2), W * .36 / ROLL.reach);
 const DOWN = .16, SPENT = .90;                                // of the way through: on the ground, and used up
 function drawPrint({ stage, toX, base, wholeY }) {
     const scale = printScale(), set = smooth(0, DOWN, stage), size = scale * lerp(1, .74, set);
@@ -798,7 +810,7 @@ function drawPrint({ stage, toX, base, wholeY }) {
     };
     const now = rollAt((stage - DOWN) / (SPENT - DOWN));
     const first = -(toX(LAST - 300) - W / 2) / (ROLL.high[0] * size);          // the turn it makes getting there
-    const middle = { x: lerp(W / 2, now.x, set), y: lerp(H * .385, now.y, set), turn: first * set + now.turn };
+    const middle = { x: lerp(W / 2, now.x, set), y: lerp(Math.max(H * PRINT_MIDDLE, printTop() + scale * (ROLL.reach * Q + 2)), now.y, set), turn: first * set + now.turn };
     PRINTED.empty();
     for (const h of HK) {
         const u = clamp(1 - (h.x1 - 300) / long), when = DOWN + u * (SPENT - DOWN);
@@ -839,6 +851,8 @@ function drawPrint({ stage, toX, base, wholeY }) {
    THE WORDS
    ============================================================================= */
 const caption = q('.f-cap'), card = q('.f-card'), odometer = q('.f-odo');
+const TITLE = [q('.f-card h1').textContent, q('.f-card p').textContent];
+const GOODBYE = [`${N} hikes. ${Math.round(MILES)} miles. One line.`, 'And it winds a little further every time I go out.'];
 const say = (s, words) => { const el = q(s); if (el.textContent !== words) el.textContent = words; };
 const turnOfYear = q('.f-year');
 let shownDay = -2, shownYear = 0, turning = 0;
@@ -880,12 +894,13 @@ function speak({ X, stage }) {
         words = wordsOn < .05 || calm ? to : words.map((v, k) => lerp(v, to[k], .08));
     }
 
-    const h = HK[hikeAt(X)], started = stage > 1;
+    const home = t - TL.rolls, started = stage > 1 || home >= 0, h = HK[hikeAt(X)];
     const miles = Math.round(started ? h.milesBefore + h.mi * clamp((X - h.x0) / h.wide) : 0);
     say('.f-odo b', String(miles));
     say('.f-odo span', `${miles === 1 ? 'mile' : 'miles'}, hike ${started ? h.i + 1 : 0} of ${N}`);
-    odometer.style.opacity = smooth(8.4, 9.6, t);
-    card.style.opacity = 1 - smooth(1.5, 2.3, t);
+    odometer.style.opacity = smooth(8.4, 9.6, t) * (1 - smooth(0, 1, home));
+    (home >= 0 ? GOODBYE : TITLE).forEach((words, n) => say(['.f-card h1', '.f-card p'][n], words));
+    card.style.opacity = home >= 0 ? smooth(9.4, 10.4, home) : 1 - smooth(1.5, 2.3, t);
 }
 
 /* =============================================================================
@@ -912,15 +927,16 @@ function paintStrip() {
 }
 function drawStrip({ X, stage }) {
     if (!stripInk) return;
-    const w = stripCanvas.clientWidth, h = stripCanvas.clientHeight, d = stripCanvas.width / w, a = stage <= 1 ? 0 : stripX(X);
+    const w = stripCanvas.clientWidth, h = stripCanvas.clientHeight, d = stripCanvas.width / w, a = t >= TL.rolls ? lerp(stripX(X), 1, clamp(2 - stage)) : stage <= 1 ? 0 : stripX(X);
     pen.setTransform(1, 0, 0, 1, 0, 0);
     pen.clearRect(0, 0, stripCanvas.width, stripCanvas.height);
     pen.globalAlpha = .30; pen.drawImage(stripInk, 0, 0); pen.globalAlpha = 1;
     pen.save(); pen.beginPath(); pen.rect(0, 0, a * stripCanvas.width, stripCanvas.height); pen.clip(); pen.drawImage(stripInk, 0, 0); pen.restore();
     pen.scale(d, d);
     pen.fillStyle = '#24401f';
-    pen.fillRect(a * w - 1, 4, 2, h - 12);
-    pen.beginPath(); pen.arc(a * w, h - 8, 5, 0, 7); pen.fill();
+    const mark = clamp(a * w, 5, w - 5);
+    pen.fillRect(mark - 1, 4, 2, h - 12);
+    pen.beginPath(); pen.arc(mark, h - 8, 5, 0, 7); pen.fill();
     if (hover >= 0) {
         const k = HK[hover];
         pen.fillStyle = 'rgba(36,64,31,.13)';
@@ -958,18 +974,19 @@ strip.addEventListener('keydown', e => {
    ============================================================================= */
 /* Far enough in for the day's photograph to stand alone; further when nobody is pressing Play, so what is seen is the day itself */
 const intoScene = s => s.t0 + (playing ? TL.cross / 2 + .1 : Math.min(s.t1 - s.t0, 7) * .45);
-/** One day on, or one day back. Before the first day is the print. */
+/** One day on, or one day back. Before the first day is the print, and after the latest the print again. */
 function step(by) {
     stopAt = 0;
-    const s = TL.sceneAt(t), started = t >= TL.scenes[0].t0 - .3, k = started ? s.k + by : by > 0 ? 0 : -1;
-    t = k < 0 ? 0 : intoScene(TL.scenes[Math.min(k, TL.scenes.length - 1)]);
+    const s = TL.sceneAt(t), started = t >= TL.scenes[0].t0 - .3, k = t >= TL.rolls ? TL.scenes.length + by : started ? s.k + by : by > 0 ? 0 : -1;
+    t = k < 0 ? 0 : k < TL.scenes.length ? intoScene(TL.scenes[k]) : playing ? Math.max(t, TL.rolls) : TL.T;
     dress();
 }
 /** Changes which days are stopped for, without losing the place. */
 function choose(kind) {
-    const walking = t > TL.years[0].t1, i = TL.sceneAt(t).i;
+    const over = t >= TL.rolls, walking = t > TL.years[0].t1 && !over, i = TL.sceneAt(t).i;
     cut = kind; TL = plan(cut); people.plan(TL); grown.clear(); paintStrip();
     if (walking) t = intoScene([...TL.scenes].reverse().find(s => s.i <= i) || TL.scenes[0]);
+    if (over) { t = 0; playing = !calm; }                     // asked for at the end, it is watched from the start
 }
 /** Walks into one day and waits there until Play is pressed. */
 function visit(id) {
@@ -985,10 +1002,10 @@ function visit(id) {
 }
 /* everything on the page that says what The Film is doing */
 function dress() {
-    const over = t >= TL.T - .05, s = TL.sceneAt(t), started = t >= TL.scenes[0].t0 - .3;
+    const over = t >= TL.T - .05;
     say('.f-play', playing ? 'Pause' : over ? 'Watch again' : 'Play');
     q('.f-back').disabled = t <= 0;
-    q('.f-on').disabled = started && s.k === TL.scenes.length - 1;
+    q('.f-on').disabled = over;
     root.querySelectorAll('.f-cuts button').forEach(b => b.setAttribute('aria-pressed', b.dataset.cut === cut));
     caption.setAttribute('aria-live', playing ? 'off' : 'polite');   // read out when stepped to, never over a playing film
     ask();
@@ -1039,12 +1056,12 @@ function frame(now) {
     seenUp = up && up.a ? `${HK[up.a.i].id}${up.b ? ` > ${HK[up.b.i].id} ${up.mix.toFixed(2)}` : ''} come ${up.come.toFixed(2)} gone ${up.gone.toFixed(2)}` : '';
     speak(seen);
     drawStrip(seen);
-    const day = shownDay < 0 ? 'The print, before the first hike' : `${HK[shownDay].h.trail_name}, ${formatHikeDate(HK[shownDay].h.date_completed)}`;
+    const day = t >= TL.rolls ? 'The print again, after the latest hike' : shownDay < 0 ? 'The print, before the first hike' : `${HK[shownDay].h.trail_name}, ${formatHikeDate(HK[shownDay].h.date_completed)}`;
     if (day !== saidDay) {
         saidDay = day;
-        strip.setAttribute('aria-valuenow', shownDay + 1);
+        strip.setAttribute('aria-valuenow', t >= TL.rolls ? N : shownDay + 1);
         strip.setAttribute('aria-valuetext', day);
-        q('.f-back').disabled = t <= 0; q('.f-on').disabled = shownDay === TL.scenes[TL.scenes.length - 1].i;
+        q('.f-back').disabled = t <= 0;
     }
     if (!raf && (!calm || playing || (wordsUp ? wordsOn < .99 : wordsOn > .01))) raf = requestAnimationFrame(frame);
 }
@@ -1070,6 +1087,6 @@ window.TheFilm = {
     choose(kind) { choose(kind); dress(); },
     walkers(name) { return cast(name); },
     hold(moment, who, u) { people.hold(moment, who, u, t); ask(); },
-    get now() { return { t, T: TL.T, playing, cut, day: shownDay < 0 ? null : HK[shownDay].id, scenes: TL.scenes.length, years: TL.years, points: INKED.count, sharp: D, photos: photos.held, up: seenUp, people: people.now }; }
+    get now() { return { t, T: TL.T, rolls: TL.rolls, playing, cut, day: shownDay < 0 ? null : HK[shownDay].id, scenes: TL.scenes.length, years: TL.years, points: INKED.count, sharp: D, photos: photos.held, up: seenUp, people: people.now }; }
 };
 })();

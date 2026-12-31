@@ -204,9 +204,12 @@ function layTrail(head, H) {
     return { walk, runs };
 }
 
-/** How near the trail each spot is, for the light it throws on the ground beside it. */
+/**
+ * The light the trail throws on the ground beside it: how near the trail each spot
+ * is, and how far along the trail that is, so the light can come on with the pen.
+ */
 function trailGlow(walk) {
-    const glow = new Uint8Array(MX * MY), R = 20;
+    const glow = new Uint8Array(MX * MY * 2), R = 20;
     for (let k = 0; k < WALK; k += 2) {
         const cx = (walk[k * 4] * 0.5 + 0.5) * MX, cy = (walk[k * 4 + 2] + 0.5) * MY;
         const x0 = Math.max(0, cx - R | 0), x1 = Math.min(MX - 1, cx + R | 0);
@@ -215,8 +218,8 @@ function trailGlow(walk) {
             for (let x = x0; x <= x1; x++) {
                 const d = ((x - cx) ** 2 + (y - cy) ** 2) / (R * R);
                 if (d >= 1) continue;
-                const v = 255 * (1 - d) ** 3 * 0.9 | 0, i = y * MX + x;
-                if (v > glow[i] + 3) glow[i] = v;
+                const v = 255 * (1 - d) ** 3 * 0.9 | 0, i = (y * MX + x) * 2;
+                if (v > glow[i] + 3) { glow[i] = v; glow[i + 1] = 255 * walk[k * 4 + 3]; }
             }
         }
     }

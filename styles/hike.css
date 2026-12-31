@@ -447,11 +447,12 @@ body {
     background: linear-gradient(90deg, var(--brass-lo), var(--brass-hi), var(--brass-lo));
     box-shadow: 0 0 9px rgba(0,0,0,0.45);
     touch-action: none;
+    transition: opacity 0.7s;
 }
 /* a fat invisible grab zone, so the rail is easy to catch */
 .split::before { content: ''; position: absolute; top: 0; bottom: 0; left: -10px; right: -10px; }
 .split.snap, .glass-pane.snap {
-    transition: left 0.7s cubic-bezier(.4, 0, .2, 1), clip-path 0.7s cubic-bezier(.4, 0, .2, 1);
+    transition: left 0.7s cubic-bezier(.4, 0, .2, 1), clip-path 0.7s cubic-bezier(.4, 0, .2, 1), opacity 0.7s;
 }
 .knob {
     position: absolute;
@@ -603,6 +604,7 @@ body.sheet-full .tab { border-bottom: 1px solid var(--lt-paper-edge); border-rad
 body.sheet-turning .sheet { view-transition-name: sheet; view-transition-class: sheet-fill; }
 body.sheet-turning .acetate { view-transition-name: sheet-acetate; view-transition-class: sheet-fill; }
 body.sheet-turning .stage { view-transition-name: sheet-stage; }
+body.sheet-turning .land-photo { view-transition-name: sheet-photo; }
 body.sheet-turning .split { view-transition-name: sheet-rail; view-transition-class: sheet-fill; }
 body.sheet-turning .stage:not(.land-lying) .land-slip { view-transition-name: sheet-slip; view-transition-class: sheet-right; }
 body.sheet-turning .ct-left { view-transition-name: sheet-title; view-transition-class: sheet-left; }
@@ -627,6 +629,8 @@ body.sheet-turning .vital:nth-child(4) { view-transition-name: sheet-vital-4; }
 ::view-transition-old(sheet-stage), ::view-transition-new(sheet-stage) { width: auto; height: 100%; left: 50%; translate: -50%; mix-blend-mode: normal; }
 ::view-transition-old(sheet-stage) { animation: none; }
 ::view-transition-new(sheet-stage) { animation: sheet-map-in 0.4s ease both; }
+/* a photo waiting in the window goes along, and stays in front of the map */
+::view-transition-old(sheet-photo), ::view-transition-new(sheet-photo) { width: 100%; height: 100%; object-fit: cover; }
 @keyframes sheet-map-in { from { opacity: 0; } }
 
 /* ============================================================
@@ -965,6 +969,23 @@ a.log-entry:hover { background: #f7f0dc; }
 .stage.land-lying canvas, .stage.land-lying .land-slip, .stage.land-lying .land-lesson { visibility: hidden; }
 .stage.land-up canvas.land-gl { cursor: grab; }
 .stage.land-held canvas.land-gl { cursor: grabbing; }
+
+/* The first standing: the slide leaves its mount and lands on the window, and there it
+   turns to sand (land-photo.js). In the air only transform and opacity may change, or it
+   sticks. While the sand falls, the rail and the names of the two sides step aside. */
+.land-photo { position: absolute; z-index: 3200; pointer-events: none; }
+.land-photo b, .land-photo i { position: absolute; inset: 0; transform-origin: 0 0; will-change: transform; }
+.land-photo b { box-shadow: 0 14px 22px rgba(40,25,5,0.5); }
+.land-photo i { overflow: hidden; }
+.land-photo img { position: absolute; max-width: none; display: block; will-change: transform, opacity; }
+/* the slide's own softened colour: the same three values as .slide img */
+.land-photo .soft { filter: saturate(0.72) contrast(0.93) brightness(1.02); }
+.stage.arriving .split, .stage.arriving .side-label { opacity: 0 !important; pointer-events: none; transition: opacity 0.35s; }
+/* and the climb below is cleared, for the trail's own pen to draw again */
+.shape-chart.writing { cursor: default; }
+.shape-chart.writing svg { pointer-events: none; }
+.shape-climb, .shape-flag { transition: opacity 0.45s; }
+.shape-chart.cleared .shape-climb, .shape-chart.cleared .shape-flag, .shape-flag.unwritten { opacity: 0; }
 
 /* The hand that shows, once, that the land wants holding: paper, ink and brass, like the
    slip in the corner and the rail (Danny, December 2026: a white glove looked out of place) */

@@ -16,6 +16,12 @@
  * the real ground. Each is painted only where it shows. Lying flat, both wear the
  * page's own map (`prt`), and the map lies on the table around them (`spd`).
  *
+ * THE SAND, on a hike's first standing: a photo hangs across the window (`hang`), and
+ * goes to 378,000 grains that fly down and settle as the land. `sand` runs that from 0
+ * to 1.06, and 2 means long settled. `upto` is how far along the trail the pen has got.
+ * A grain that has landed, and a tree that has not grown, waits OUTSIDE the picture:
+ * parked on one dot of it, they were painted one over another, and it stuck.
+ *
  * The look was settled by Danny on his private page, December 2026. The numbers
  * in the shaders are that look: retune them by eye, never by argument.
  */
@@ -25,6 +31,10 @@ const LandGround = (() => {
     const MX = 1024, MY = 512;      // the mesh, the trees and water, the glow
     const DEPTH = 0.17;             // how thick the slab is, standing
     const STROKES = [3072, 1536];   // the draughtsman's hatching for steep rock
+    const GRAINS = [900, 420];      // the photo, as so many grains across and down
+    // By the sums in settles(), when the last of the photo has gone, the last grain has
+    // landed and the last spot of ground is down. After each there is nothing to test for.
+    const LAST = { photo: 0.62, grain: 0.84, ground: 0.87 };
 
     /* ===================== sums ===================== */
     const clamp = (v, lo = 0, hi = 1) => (v < lo ? lo : v > hi ? hi : v);
@@ -81,8 +91,8 @@ uniform sampler2D mapT, wideT;           // the page's flat map: sharp, and a wi
 uniform mat4 SM;
 uniform vec3 sunD, sunC, skyC, gndC, eye, year, pen, paper, rkA, rkB;
 uniform float mpu, lo, night, Tm, etch, ci, rise, rs, dy, side, rkc, cov;
-uniform float grain, rail, rg, prt, spd, wide, rch;
-uniform vec2 R, mapSize;
+uniform float grain, rail, rg, prt, spd, wide, rch, sand, upto;
+uniform vec2 R, mapSize, start;          // start: the trailhead, on the sheet
 uniform vec4 mapAt;
 uniform vec3 wideAt;
 const vec2 E = vec2(${HX}., ${HY}.);
@@ -120,6 +130,12 @@ vec3 printed(vec2 g) {
     return mix(far, near, smoothstep(0., band, min(d.x, d.y)));
 }
 
+/* When each spot of the ground settles out of the sand: soonest at the trailhead,
+   later further out, with a sandy edge. */
+float settles(vec2 u) {
+    return .24 + .42 * clamp(length((u - start) * vec2(2., 1.)) / 2.3, 0., 1.)
+        + .12 * vn(u * vec2(12., 6.)) + .05 * h21(floor(u * vec2(900., 450.)));
+}
 `;
 
     // only for the second half of a program, which works dot by dot
@@ -131,6 +147,10 @@ bool past() {
     float x = gl_FragCoord.x - rail + rg * ((h21(floor(gl_FragCoord.xy / grain) + 3.) - .5)
         + (vn(gl_FragCoord.xy / R.y * 24.) - .5) * 1.1);
     return side < 1.5 ? x > 0. : x <= 0.;
+}
+/* Is this spot still in the air? late holds a deeper part back a little longer. */
+bool unsettled(vec2 u, float late) {
+    return sand < 1.5 && sand < settles(u) + .04 * h21(floor(gl_FragCoord.xy / grain) + 3.) + late;
 }`;
 
     const SURFACE = `
@@ -256,7 +276,7 @@ vec3 rockC(vec3 q, float below) {
     const SKINS = {
         // Height lines, woods, water, roads and names, all where they really are.
         survey: {
-            etch: 0.55, trees: false,
+            etch: 0.55, trees: false, dust: [hex('#efe4c9').map(c => c / 255), 0.86],     // dust: what its sand turns to, and how much
             top: `
     vec3 c = vec3(.953, .915, .815) * tooth(s.u);
     float b;
@@ -302,7 +322,7 @@ vec3 rockC(vec3 q, float below) {
         },
         // The land cut out in one piece and set on a table, planted with its real trees.
         ground: {
-            etch: 1, trees: true,
+            etch: 1, trees: true, dust: [hex('#8f8a5e').map(c => c / 255), 0.15],
             top: `
     vec3 a = lin(s.air);
     float l = lum(a);
@@ -348,21 +368,22 @@ void main() {
     gl_Position = VP * vec4(w, 1.);
 }`;
 
-    /** `split` is the version that stops at the rail's loose edge. Whole ground does without, and the chip can then skip what is hidden. */
+    /** `split` is the version that stops at the rail's loose edge, and at the edge of the sand. Whole ground does without, and the chip can then skip what is hidden. */
     const groundF = (skin, split) => COMMON + SIDE + SURFACE + `
 in vec3 w;
 out vec4 o;
 vec3 paint(S s) {${skin.top}
 }
 void main() {
-    ${split ? 'if (past()) discard;' : ''}
+    ${split ? 'if (past() || unsettled(w.xz * vec2(.5, 1.) + .5, 0.)) discard;' : ''}
     S s = surf(w);
     vec3 c = paint(s);
-    // the light the trail throws on the ground beside it
-    float hal = texture(glowT, s.u).r;
+    // the light the trail throws on the ground beside it, as far as the pen has got
+    vec2 t = texture(glowT, s.u).rg;
+    float hal = t.r, on = etch * (upto >= 1. ? 1. : 1. - smoothstep(upto - .004, upto + .006, t.g));
     vec3 neon = year / max(max(year.r, year.g), year.b);
-    c = mix(c, gam(neon * .92), etch * (1. - night) * (hal * hal * .42 + hal * .12));
-    c += neon * etch * night * (hal * hal * .5 + hal * .14);
+    c = mix(c, gam(neon * .92), on * (1. - night) * (hal * hal * .42 + hal * .12));
+    c += neon * on * night * (hal * hal * .5 + hal * .14);
     // lying down, the land wears the printed map; standing up, it comes out from under it
     if (prt > .001) {
         float n = .50 * fbm(s.u * vec2(10., 5.)) + .10 * h21(floor(s.u * vec2(1400., 700.)));
@@ -394,8 +415,9 @@ out vec4 o;
 vec3 paint(float below) {${skin.cut}
 }
 void main() {
-    if (past()) discard;
-    o = vec4(paint(top - w.y), 1.);
+    float below = top - w.y;
+    if (past() || unsettled(clamp(w.xz * vec2(.5, 1.) + .5, 0., 1.), .10 * below / max(dy + top, .01))) discard;
+    o = vec4(paint(below), 1.);
 }`;
 
     /* The table: the land's shadow on it, and the whole map lying round the land.
@@ -410,7 +432,7 @@ void main() {
     gl_Position = VP * vec4(w, 1.);
 }`;
     const TABLE_F = COMMON + SIDE + `
-uniform float dark;
+uniform float dark, laid;
 in vec3 w;
 out vec4 o;
 float slab(vec2 p) {
@@ -422,7 +444,11 @@ void main() {
     vec2 s = sunD.y > .05 ? -sunD.xz / max(sunD.y, .25) * (dy + .05) : vec2(0.);
     float a = slab(w.xz), b = slab(w.xz - s * .5);
     float k = .62 * exp(-max(a, 0.) * 16.) + .38 * exp(-max(b, 0.) * 5.);
-    float f = 1. - smoothstep(1.6, 4.2, length(w.xz));
+    if (sand < 1.5) {                    // the shadow comes with the land that casts it
+        float t = settles(clamp(w.xz * vec2(.5, 1.) + .5, 0., 1.));
+        k *= smoothstep(t, t + .16, sand);
+    }
+    float f = laid * (1. - smoothstep(1.6, 4.2, length(w.xz)));
     vec3 c = paper;
     if (spd > .001) {
         float d = max(a, 0.), F = rch * .9;
@@ -444,10 +470,12 @@ uniform float grow;
 out vec3 n, tc;
 out vec2 al;
 void main() {
-    // a tree that has not grown yet waits outside the picture
-    if (grow < .01) { gl_Position = vec4(2., 2., 2., 1.); return; }
     vec2 u = vec2(b.x * .5 + .5, b.z + .5);
-    float h = b.w * grow, r = b.w * a.w * grow, an = h21(b.xz * 91.) * 6.28, c = cos(an), s = sin(an);
+    float g = grow;
+    if (sand < 1.5) { float t = settles(u); g *= smoothstep(t + .02, t + .18, sand); }
+    // a tree that has not grown yet waits outside the picture
+    if (g < .01) { gl_Position = vec4(2., 2., 2., 1.); return; }
+    float h = b.w * g, r = b.w * a.w * g, an = h21(b.xz * 91.) * 6.28, c = cos(an), s = sin(an);
     vec3 q = vec3(a.x * r, a.y * h, a.z * r);
     q.xz = mat2(c, s, -s, c) * q.xz;
     n = normalize(vec3(a.x, .55, a.z));
@@ -498,13 +526,14 @@ void main() {
 }`;
     const TRAIL_F = `
 in float s, x;
-uniform float core, dash, alpha, add, white;   // core 0 is the soft glow, above that the line itself
+uniform float core, dash, alpha, add, white, upto;   // core 0 is the soft glow, above that the line itself
 uniform vec3 col;
 out vec4 o;
 void main() {
-    float v = abs(x), a;
+    if (s > upto) discard;
+    float v = abs(x), a, tip = smoothstep(.03, .0, upto - s) * step(upto, .9995);      // brightest at the pen
     if (core < .01) {
-        a = exp(-v * v * 4.6) * (1. - smoothstep(.7, 1., v)) * alpha;
+        a = exp(-v * v * 4.6) * (1. - smoothstep(.7, 1., v)) * (alpha + .3 * tip);
         o = vec4(col * 1.05 * a, a * add);
         return;
     }
@@ -513,7 +542,67 @@ void main() {
         float k = fract(s * dash);
         a *= smoothstep(.0, .12, k) * smoothstep(.62, .5, k);
     }
-    o = vec4(mix(col, vec3(1., .985, .94), (1. - smoothstep(.0, .58, v)) * core * .86 * white) * a, a);
+    o = vec4(mix(col, vec3(1., .985, .94), ((1. - smoothstep(.0, .58, v)) * core * .86 + .3 * tip) * white) * a, a);
+}`;
+
+    /* ----- the sand ----- */
+
+    /** Where a grain of the photo comes to rest: near the ground it hung over, well shuffled. */
+    const LANDS = `
+uniform sampler2D photoT;
+uniform vec2 crop;
+const vec2 G = vec2(${GRAINS[0]}., ${GRAINS[1]}.);
+vec2 lands(vec2 g, vec2 u) {
+    float a = h21(g + .3), b = h21(g + 7.7);
+    return clamp(vec2(mix(u.x, a, .42), mix(u.y, b, .42)) + (vec2(b, a) - .5) * .03, .004, .996);
+}`;
+    /* A grain leaves the photo where the photo hung, just in front of the eye, is carried
+       up and across, and comes down in the colour of the ground it lands on. */
+    const GRAINS_V = COMMON + LANDS + `
+uniform mat4 VP;
+uniform vec3 ahead, right, up, dust;
+uniform vec2 half_;
+uniform float dots, dusty;
+out vec4 c;
+void main() {
+    vec2 g = vec2(gl_VertexID % ${GRAINS[0]}, gl_VertexID / ${GRAINS[0]}), u = (g + .5) / G, to = lands(g, u);
+    float r = h21(g + 3.1), b = h21(g + 7.7), a = h21(g + .3), T = settles(to);
+    float q = clamp((sand - (T - .24)) / .24, 0., 1.), e = q * q * q * (q * (q * 6. - 15.) + 10.);
+    if (q >= 1. || q <= 0.) { gl_Position = vec4(2., 2., 2., 1.); gl_PointSize = 0.; c = vec4(0.); return; }
+    const float near = 1.4;
+    vec3 A = eye + (ahead + right * (u.x * 2. - 1.) * half_.x + up * (1. - u.y * 2.) * half_.y) * near;
+    vec3 B = vec3(to.x * 2. - 1., ht(to) + .002, to.y - .5), m = mix(A, B, e);
+    m += 4. * e * (1. - e) * (.055 * vec3(sin(u.y * 9. + u.x * 4.), 1.1 + .7 * sin(u.x * 8. + 1.), cos(u.y * 7. + u.x * 5.))
+        + (vec3(a, b, r) - .5) * .055);
+    vec3 seen = texture(photoT, .5 + (u - .5) * crop).rgb;
+    vec3 ground = mix(film(lin(texture(airT, to).rgb) * (skyC * .8 + sunC * .55)), dust * (.80 + .35 * r), dusty);
+    c = vec4(mix(seen, ground, smoothstep(.45, 1., e)), 1.);
+    gl_Position = VP * vec4(m, 1.);
+    gl_PointSize = dots * mix(R.x / dots / G.x * 1.5, 1.6, smoothstep(0., .35, e));
+}`;
+    const GRAINS_F = `
+in vec4 c;
+out vec4 o;
+void main() {
+    vec2 d = gl_PointCoord - .5;
+    if (dot(d, d) > .25) discard;
+    o = c;
+}`;
+    /* the photo itself, across the whole window, less the grains that have left it */
+    const PHOTO_V = `
+out vec2 u;
+void main() {
+    vec2 p = vec2((gl_VertexID << 1) & 2, gl_VertexID & 2);
+    u = vec2(p.x, 1. - p.y);
+    gl_Position = vec4(p * 2. - 1., 0., 1.);
+}`;
+    const PHOTO_F = COMMON + LANDS + `
+in vec2 u;
+out vec4 o;
+void main() {
+    vec2 g = floor(u * G);
+    if (sand > settles(lands(g, (g + .5) / G)) - .24) discard;
+    o = vec4(texture(photoT, .5 + (u - .5) * crop).rgb, 1.);
 }`;
 
     /* the hatching: fine strokes that run with the slope, worked out once for each land */
@@ -640,7 +729,8 @@ void main() {
             this.maps = null;
         }
 
-        async build() {
+        /** @param withSand  only a hike whose photo will turn to sand needs the last two */
+        async build(withSand) {
             const { survey, ground } = SKINS;
             this.programs = await buildPrograms(this.gl, {
                 depth: [GROUND_V, COMMON + 'in vec3 w;void main(){}'],
@@ -653,7 +743,8 @@ void main() {
                 surveyCut: [CUT_V, cutF(survey)],
                 groundWhole: [GROUND_V, groundF(ground, false)],
                 groundSplit: [GROUND_V, groundF(ground, true)],
-                groundCut: [CUT_V, cutF(ground)]
+                groundCut: [CUT_V, cutF(ground)],
+                ...(withSand && { photo: [PHOTO_V, PHOTO_F], grains: [GRAINS_V, GRAINS_F] })
             });
         }
 
@@ -685,7 +776,7 @@ void main() {
         texture(source, { w = 0, h = 0, kind = 'colour', smooth = true, small = false } = {}) {
             const gl = this.gl, t = gl.createTexture();
             const [inside, format, type] = {
-                colour: [gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE], one: [gl.R8, gl.RED, gl.UNSIGNED_BYTE],
+                colour: [gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE], two: [gl.RG8, gl.RG, gl.UNSIGNED_BYTE],
                 height: [gl.R32F, gl.RED, gl.FLOAT], point: [gl.RGBA32F, gl.RGBA, gl.FLOAT]
             }[kind];
             gl.bindTexture(gl.TEXTURE_2D, t);
@@ -719,7 +810,7 @@ void main() {
             land.air.close();
             await rest();
             this.tex.cover = this.texture(land.cover, { w: MX, h: MY, small: true });
-            this.tex.glow = this.texture(land.glow, { w: MX, h: MY, kind: 'one' });
+            this.tex.glow = this.texture(land.glow, { w: MX, h: MY, kind: 'two' });
             this.tex.walk = this.texture(land.walk, { w: land.walk.length / 4, h: 1, kind: 'point', smooth: false });
             await rest();
             this.#hatch();
@@ -740,6 +831,20 @@ void main() {
 
         /** The survey's roads and height numbers, from a canvas. */
         printSheet(canvas) { this.tex.sheet = this.texture(canvas, { small: true }); }
+
+        /**
+         * Hangs a picture across the window, to be turned to sand.
+         * @param shape  width over height it is trimmed to first, as a slide is, or 0 for as it comes
+         */
+        hang(picture, shape = 0) {
+            this.takeDown();
+            const w = picture.naturalWidth || picture.width, h = picture.naturalHeight || picture.height;
+            this.photo = { t: this.texture(picture, { small: true }), whole: w / h, shape: shape || w / h };
+        }
+        takeDown() {
+            if (this.photo) this.gl.deleteTexture(this.photo.t);
+            this.photo = null;
+        }
 
         #hatch() {
             const gl = this.gl, t = this.tex.strokes = this.texture(null, { w: STROKES[0], h: STROKES[1] });
@@ -811,6 +916,9 @@ void main() {
             one('rg', view.loose);
             one('prt', maps ? view.printed : 0);
             one('spd', maps ? view.spread : 0);
+            one('sand', view.sand);
+            one('upto', view.upto);
+            if (at.start) gl.uniform2f(at.start, this.land.walk[0] * 0.5 + 0.5, this.land.walk[2] + 0.5);
             three('sunD', view.light.sunward);
             three('sunC', view.light.sun);
             three('skyC', view.light.sky);
@@ -847,7 +955,9 @@ void main() {
             gl.drawArraysInstanced(gl.TRIANGLES, 0, this.grove.corners, this.grove.count);
         }
 
+        /** The shadow is the finished land's from the first grain on, so while the sand falls it is drawn once and not again. */
         #castShadow(view, side) {
+            view = { ...view, sand: 2 };
             const gl = this.gl, k = side.skin === SKINS.ground ? 0 : 1;
             const map = side.shadow = this.shadows[k] ||= this.#shadowMap(k ? Math.min(3072, this.shadowSize) : this.shadowSize);
             const d = view.light.sunward;
@@ -908,7 +1018,8 @@ void main() {
                 }
                 sides.forEach(s => { s.bare = s.to < left - 9 || s.from > right + 9; });
             }
-            sides.forEach(s => { if (!s.bare) this.#castShadow(view, s); });
+            const down = view.sand > 0.2;      // before that, not one spot of ground is
+            sides.forEach(s => { if (!s.bare && down) this.#castShadow(view, s); });
 
             gl.bindFramebuffer(gl.FRAMEBUFFER, null);
             gl.viewport(0, 0, width, height);
@@ -917,31 +1028,65 @@ void main() {
             gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
             gl.enable(gl.SCISSOR_TEST);
             gl.depthFunc(gl.LEQUAL);
-            const whole = view.loose < 0.5;      // a clean cut needs no test at every dot
+            const whole = view.loose < 0.5, all = whole && view.sand > LAST.ground;      // a clean cut needs no test at every dot
             for (const s of sides) {
                 gl.scissor(Math.round(s.from), 0, Math.round(s.to) - Math.round(s.from), height);
                 if (whole) s.which = 0;
                 gl.disable(gl.DEPTH_TEST);
                 gl.enable(gl.BLEND);
                 gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
-                this.#use('table', view, s, VP).one('dark', view.shade);
+                const { one } = this.#use('table', view, s, VP);
+                one('dark', view.shade);
+                one('laid', view.sand > 1.5 ? 1 : sstep(0.30, 0.92, view.sand));
                 gl.bindVertexArray(this.nothing);
                 gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
                 gl.disable(gl.BLEND);
                 gl.enable(gl.DEPTH_TEST);
-                if (s.bare) continue;
+                if (s.bare || !down) continue;
                 this.#use(s.name + 'Cut', view, s, VP);
                 gl.bindVertexArray(this.nothing);
                 const [x, , z] = view.eye;       // only the sides that face the eye
                 [z > 0.5, x > 1, z < -0.5, x < -1].forEach((faces, i) => {
                     if (faces) gl.drawArrays(gl.TRIANGLE_STRIP, i * (RIM + 2), RIM);
                 });
-                this.#use(s.name + (whole ? 'Whole' : 'Split'), view, s, VP);
+                this.#use(s.name + (all ? 'Whole' : 'Split'), view, s, VP);
                 this.#ground();
                 this.#trees(view, s, VP);
             }
             gl.disable(gl.SCISSOR_TEST);
-            this.#trail(view, sides[sides.length - 1], VP);
+            const front = sides[sides.length - 1];
+            if (this.photo && view.sand < LAST.grain) this.#pour(view, front, VP);
+            if (view.upto > 0) this.#trail(view, front, VP);
+        }
+
+        /** What is left of the photo, and the grains now in the air. */
+        #pour(view, side, VP) {
+            const gl = this.gl, { t, whole, shape } = this.photo, { width, height } = gl.canvas, window_ = width / height;
+            // the part of the picture on show: trimmed to the slide's shape, and that to the window's
+            const trim = (from, to) => (from > to ? [to / from, 1] : [1, from / to]);
+            const a = trim(whole, shape), b = trim(shape, window_), crop = [a[0] * b[0], a[1] * b[1]];
+            const use = name => {
+                const used = this.#use(name, view, side, VP);
+                this.#bind(used.at.photoT, 15, t);
+                gl.uniform2fv(used.at.crop, crop);
+                return used;
+            };
+            gl.bindVertexArray(this.nothing);
+            if (view.sand < LAST.photo) {
+                gl.disable(gl.DEPTH_TEST);
+                use('photo');
+                gl.drawArrays(gl.TRIANGLES, 0, 3);
+                gl.enable(gl.DEPTH_TEST);
+            }
+            const { at, one, three } = use('grains'), { f, R, U, ox, oy, t: tall } = view.window;
+            three('ahead', f.map((c, i) => c - R[i] * ox * tall * window_ - U[i] * oy * tall));
+            three('right', R);
+            three('up', U);
+            three('dust', side.skin.dust[0]);
+            one('dusty', side.skin.dust[1]);
+            one('dots', view.dots);
+            gl.uniform2f(at.half_, tall * window_, tall);
+            gl.drawArrays(gl.POINTS, 0, GRAINS[0] * GRAINS[1]);
         }
 
         /** The trail: a thin dashed ghost where a hill is in the way, and a bright glowing line everywhere else. */

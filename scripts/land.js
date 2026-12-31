@@ -14,15 +14,35 @@
  * hundredths nothing has moved yet: that is where the page's own map and its copy
  * in here change places, unseen.
  *
+ * THE FIRST TIME IS DIFFERENT (Danny, December 2026). Once per hike per visit, the
+ * first press on STANDING sends the hike's first slide to the window (land-photo.js),
+ * where it turns to sand. The sand settles as the land; then the trail draws itself,
+ * the same pen draws the climb below the map, and the light goes through the hours of
+ * the walk and comes to rest where the almanac's sun stands. The mountain is whole
+ * after about five seconds, the trail after about nine, and the finale below ends at
+ * about twelve: he has seen it, and that is right. It has a clock of its own, `t`, and `v` stands at 1 throughout. TOPO, AERIAL,
+ * the rail, the sun and a press on the land hurry it along; FLAT stops it.
+ * There is no pause between the photo landing and the first grain: he asked for one
+ * movement, so the heavy work is done before the photo leaves (see reveal()).
+ * Nobody can take hold of the land before the sand is down, and the lesson waits for
+ * the pen and the finale. See reveal(), and ATLAS_CONFIG.SAND_HIKES for which hikes have it.
+ *
+ * THE AERIAL IS THE FINALE (Danny, December 2026). Every hike lies flat as the whole
+ * survey, and rises, or settles out of the sand, as the survey too. Only when that is
+ * done does the brass rail sweep across and uncover the aerial (`unveil`). Every press
+ * on STANDING ends that way, wherever the rail was before; a hand on the rail or its
+ * tabs after the press calls it off. Lying down, the rail brings the survey back.
+ *
  * NO STUTTER. Danny saw one on his private page, and the cures are the reason for
  * most of what looks fussy here (December 2026):
  *   - the drawing programs are built early, off to the side (land-ground.js);
- *   - rehearse() draws the whole movement once, unseen, while the map lies flat,
- *     because a graphics chip does hidden work the first time it is asked;
+ *   - rehearse() draws the whole movement once, unseen, while the map lies flat, and
+ *     the sand as well, because a graphics chip does hidden work the first time it is asked;
  *   - how sharp the picture is gets settled there, so it never changes on show;
  *   - `rest()` spreads the heavy steps out, and gives way to a hand that is using the
  *     page, though not for long: a mouse that never stopped once held it all up for
- *     46 seconds. Somebody who has already pressed STANDING comes first (`hurry`);
+ *     46 seconds. Somebody who has already pressed STANDING comes first (`hurry`), and
+ *     while the photo is in the air nothing heavy happens at all;
  *   - pictures come at an even beat of about 60 a second (`every`).
  * Time it in Zen as well as Chrome: headless Chrome hid a freeze of 1.8 seconds.
  *
@@ -38,12 +58,17 @@ const AtlasLand = (() => {
     const { Ground, HX, HY, DEPTH, V3, M4, clamp, lerp, sstep, hex, linear } = LandGround;
 
     const UP = 3.1, DOWN = 2.9;       // seconds to stand, and to lie down
-    const SWEEP = 1.7;                // seconds a tab takes to sweep the rail across the standing land
-    const RAIL = { flat: 58, standing: 4 };   // where the rail waits until somebody touches it, in percent
+    const SWEEP = 1.7, UNVEIL = 2.6;  // seconds a tab takes to sweep the rail across the standing land, and the finale
     const EYE = 0.50;                 // the eye's angle of view, in radians
     const SWAY = Math.PI / 0.16;      // seconds of one slow turn aside and back, once it stands
     const FAIR = 6;                   // ms a picture may cost. A screen gives 16; a laptop on battery needs the rest
     const HEAVY = 40;                 // ms at which a computer gets the switch without the movement
+    // The first standing, in seconds from the photo's landing: the sand begins to fall, the
+    // mountain is whole and the pen starts, the pen is done, and the light has come to rest.
+    // It begins before the landing because the first grains part too gently to be seen, and
+    // half a second of that looked like a photo that had stuck.
+    const FALL = -0.4, FALLING = 4.3, WHOLE = FALL + FALLING * 0.93, DRAWN = WHOLE + 4.4, SETTLED = DRAWN + 4.2;
+    const HURRY = 3;                  // how much faster a hurried one runs
     const GIVE = 0.7;                 // how much of the way the eye stands back for a turned land: 1 is always whole, 0 never moves
     const PAPER = hex('#fbf6e8').map(v => v / 255);
 
@@ -176,12 +201,16 @@ const AtlasLand = (() => {
      * @param desk.ink                the year's ink, '#rrggbb'
      * @param desk.times, desk.sky    see LandLight.day
      * @param desk.sheets             the page's two maps, see LandMaps
-     * @param desk.rail               { at, owned, set, sweep }: the page's own brass rail, in percent
+     * @param desk.rail               { at, ends, owned, set, share, sweep }: the page's own brass rail, in percent;
+     *                                `share` is how much of the window is survey, 0 to 1
      * @param desk.scale              repaints the page's own scale bar
      * @param desk.worker             the address of land-unpack.js
      * @param desk.inkDry             a promise: the trail has finished drawing itself on the flat map
      * @param desk.hurry              true once somebody has pressed STANDING and is waiting
      * @param desk.pose               shows on the tabs which way the land has been asked to go
+     * @param desk.opening            this hike's first standing (land-photo.js), or null if it has had it
+     * @param desk.traced             a promise: as inkDry, whether or not anybody is waiting
+     * @param desk.inkClimb           draws this much of the climb below the map, 0 to 1; null fades it away first
      * @param desk.letGo              the dot on the trail is gone: clear the mark on the shape of the day too
      * @param desk.lost               called if the graphics chip is taken away later
      * @param desk.wanted             false once the page has moved on to another hike
@@ -189,7 +218,7 @@ const AtlasLand = (() => {
      */
     async function open(desk) {
         const $ = id => document.getElementById(id);
-        const stage = $('stage'), { hike, rail } = desk;
+        const stage = $('stage'), { hike, rail, opening } = desk;
         const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
 
         const canvas = document.createElement('canvas'), words = document.createElement('canvas');
@@ -209,6 +238,7 @@ const AtlasLand = (() => {
         ['pointermove', 'pointerdown', 'wheel', 'keydown', 'scroll'].forEach(type =>
             listen(window, type, () => { touched = performance.now(); }, { passive: true, capture: true }));
         const rest = async () => {
+            while (opening?.inAir) await frame();
             if (!desk.hurry() || performance.now() - drawn > 10) await frame();
             while (!desk.hurry() && patience > 0 && performance.now() - touched < 250) {
                 const since = performance.now();
@@ -233,17 +263,22 @@ const AtlasLand = (() => {
 
         let ground, land, maps, light;
         try {
-            const buffer = await fetchLand(`data/lands/${hike.trail_id.replace('tta_', '')}.land`);
-            check();
-            land = await unpack(buffer, desk.worker);
+            // The file and the programs side by side: building those is most of the wait, over a second in Zen
+            const unpacked = fetchLand(`data/lands/${hike.trail_id.replace('tta_', '')}.land`).then(buffer => { check(); return unpack(buffer, desk.worker); });
+            unpacked.catch(() => {});       // it is asked for below, and fails there
+            // The beat is listened to first: taken while the programs were being built, it came out
+            // wrong, and the sand that followed ran unevenly from end to end
             await Promise.all([desk.inkDry, rhythm]);
+            if (!desk.hurry()) await unpacked;
             await rest();
             ground = new Ground(gl);
-            await ground.build();
+            await ground.build(!!opening);
+            land = await unpacked;
             await rest();
             await ground.take(land, rest);
             maps = new LandMaps.Maps(ground, desk.sheets, land.head, () => farthest());
             light = LandLight.day(hike, desk.times, desk.sky, land.head.a);
+            await rest();
         } catch (error) {
             quit.abort();
             gl.getExtension('WEBGL_lose_context')?.loseContext();
@@ -264,11 +299,20 @@ const AtlasLand = (() => {
         // day, and through lying down as well (Danny, December 2026). `sunAt` is that hour.
         let sunAt = light.best, hour = sunAt, knobAt = sunAt, sunHeld = false;
         let along = null;                                       // how far along the trail the dot stands, 0 to 1
-        let loose = 0, sweep = null;                            // sand on the rail's edge, and a tab's sweep across
+        let loose = 0, sweep = null;                            // sand on the rail's edge, and a sweep across
+        let owed = false;                                       // this standing has yet to uncover the aerial
         let stood = 0, time = 0, noMotion = still, cost = 0, slow = 0;
         const shown = {};                                       // how far each name has faded in
 
-        const railShare = () => rail.at() / 100;
+        // The first standing: 1 while the photo flies and waits, 2 while the sand falls and the pen draws
+        let act = 0, t = 0, sunTaken = false, fromMap = false;
+        let rested = 0;                                         // seconds it has stood with nothing left to watch
+        const falling = () => act === 2 && t < FALL + FALLING;
+        const inkAt = when => { const u = clamp((when - WHOLE) / (DRAWN - WHOLE)); return u * (1.6 - 0.6 * u); };
+        const inkedTo = () => (act === 2 ? inkAt(t) : 1);
+        /** The hour of the light: the start of the walk, then the walk itself, then home to the almanac's sun. */
+        const showHour = () => (t < DRAWN ? lerp(light.from, light.to, inkAt(t)) : lerp(light.to, sunAt, sstep(DRAWN + 1, SETTLED, t)));
+
         const standing = () => want === 1;
 
         /* ===================== the eye ===================== */
@@ -384,7 +428,7 @@ const AtlasLand = (() => {
             const { f, R, U } = eyeOf(yaw, pit), at = f.map((c, i) => put.spot[i] - c * back);
             const ox = lerp(flat.ox, up.ox, e), oy = lerp(flat.oy, up.oy, e);
             return {
-                e, W, H, yaw, at, f, R, U, ox, oy, matrix: M4.mul(M4.persp(EYE, W / H, 0.05, 24, ox, oy), M4.eye(R, U, f, at)),
+                e, W, H, yaw, at, f, R, U, ox, oy, t, matrix: M4.mul(M4.persp(EYE, W / H, 0.05, 24, ox, oy), M4.eye(R, U, f, at)),
                 /** the way from the eye through a point of the window */
                 ray: (x, y) => f.map((c, i) => c + R[i] * (x / W * 2 - 1 - ox) * t * W / H + U[i] * (1 - y / H * 2 - oy) * t)
             };
@@ -413,15 +457,16 @@ const AtlasLand = (() => {
         const FIRST = { turn: 0, tilt: 0, zoom: 1, spot: [0, 0, 0] };
         const hand = LandHand.take({
             stage, canvas, listen, view, groundAt, camera: () => camera(),
-            ready: () => goal === 1 && v > 0.6, still: () => noMotion, wake: () => wake(), unsure: () => hint
+            ready: () => goal === 1 && v > 0.6 && !falling(), still: () => noMotion, wake: () => wake(), unsure: () => hint
         });
 
         /* ===================== one picture ===================== */
 
         let staged = null;      // the rail's place in a rehearsal, when it is not the page's own
-        const railNow = () => (staged === null ? railShare() : staged);
+        const railNow = () => (staged === null ? rail.share() : staged);
 
         function paint() {
+            const sand = !falling() ? 2 : t < FALL ? 0 : (t - FALL) / FALLING * 1.06;
             const K = camera(), { e } = K, l = light.at(hour), { night } = l;
             const paper = PAPER.map((c, i) => lerp(c, [0.078, 0.106, 0.173][i], night * 0.86));
             // the lamp on the survey's cut faces swings a little with the hour
@@ -431,6 +476,7 @@ const AtlasLand = (() => {
                 rise: e, relief: lerp(0.62, 1, e), depth: Math.max(0.0016, DEPTH * e), trees: sstep(0.25, 1, e),
                 rail: railNow() * canvas.width, loose: loose * Math.min(canvas.width * 0.07, 64 * dpr) * lerp(0.35, 1, sstep(0, 0.6, e)),
                 grain: Math.max(1, dpr * 1.2), dots: dpr, lineSize: clamp(H / 860, 0.7, 1.5),
+                sand, upto: inkedTo(), window: K,
                 printed: 1 - sstep(0.10, 0.56, v), spread: 1 - sstep(0.52, 0.99, v), inked: sstep(0.02, 0.42, v),
                 shade: lerp(0.42, 0.6, night) * sstep(0, 0.4, e),
                 ink, paper, lamp: V3.norm([Math.sin(a) * 0.80, 0.60, -Math.cos(a) * 0.80]),
@@ -452,6 +498,7 @@ const AtlasLand = (() => {
         // moving it are not told: everybody tries those, and a mouse and a trackpad differ.
         let hint = true;
         try { hint = !sessionStorage.getItem('atlas-land-moved'); } catch { /* a private window may refuse */ }
+        let wordless = false;                             // the sheet of words is wiped, and nothing is to be said yet
         let hinting = 0;                                  // how far the line that says how to move it has faded in
 
         /** Can the eye see this spot, or is a hill in the way? */
@@ -465,13 +512,23 @@ const AtlasLand = (() => {
         }
 
         function write(K, paper, night) {
+            // while the sand falls there is nothing to say, so the sheet is wiped once and left alone
+            if (act === 2 && t < WHOLE - 0.6) {
+                if (!wordless) { pen.setTransform(1, 0, 0, 1, 0, 0); pen.clearRect(0, 0, words.width, words.height); }
+                wordless = true;
+                words.style.opacity = 1;
+                hand.slip.style.opacity = 0;
+                return;
+            }
+            wordless = false;
             const { e } = K, put = hand.at(v), d = Math.min(devicePixelRatio || 1, 2), w = Math.round(W * d), h = Math.round(H * d);
             if (words.width !== w || words.height !== h) { words.width = w; words.height = h; }
             pen.setTransform(d, 0, 0, d, 0, 0);
             pen.clearRect(0, 0, W, H);
             // the printed map has its own names, so these wait until the land is up
             const strength = sstep(0.45, 0.9, e);
-            words.style.opacity = hand.slip.style.opacity = strength;
+            words.style.opacity = strength;
+            hand.slip.style.opacity = act === 2 ? sstep(WHOLE - 0.6, WHOLE + 0.6, t) : strength;
             if (!strength) return;
 
             const size = clamp(H / 560, 0.84, 1.06), dark = paper[0] * 0.3 + paper[1] * 0.6 + paper[2] * 0.1 < 0.42;
@@ -529,12 +586,15 @@ const AtlasLand = (() => {
             pen.font = `700 ${16.5 * size}px "National Park"`;
             const wide = pen.measureText(peak).width / 2, tall = Math.max(8, Math.min(34, hy - 36 * size));
             const under = hand.used && hx + wide > sx - 4 && hx - wide < sx + sw + 4 && hy > sy && hy - tall - 34 * size < sy + sh;
-            plant(high, peak, `${feet(top)} ft`, fade(peak, !under && hx > -20 && hx < W + 20 && hy > 20 && hy < H + 30), 34);
+            // the pen writes its name as it gets there
+            const way = Math.min(0.94, summit / (N - 1)), reached = act === 2 ? sstep(way, way + 0.05, inkedTo()) : 1;
+            plant(high, peak, `${feet(top)} ft`, fade(peak, reached > 0 && !under && hx > -20 && hx < W + 20 && hy > 20 && hy < H + 30) * reached, 34);
+            const named = act !== 2 || t > WHOLE + 0.5;
             for (const [name, , u, z] of places) {
                 const p = [u * 2 - 1, groundAt(u * 2 - 1, z - 0.5) * e + 0.002, z - 0.5], [x, y, near] = onScreen(p);
                 pen.font = `600 ${14 * size}px "National Park"`;
                 const half = pen.measureText(name).width / 2 + 8;
-                const fits = near > 0 && x - half > 4 && x + half < W - 4 &&
+                const fits = named && near > 0 && x - half > 4 && x + half < W - 4 &&
                     y > 46 && y < H - (e > 0.5 ? 44 : 30) && (e < 0.6 || seen(K.at, p)) && free(x - half, y - 46, x + half, y);
                 plant(p, name, '', fade(name, fits) * 0.95, 24);
             }
@@ -545,8 +605,9 @@ const AtlasLand = (() => {
                 hint = false;
                 try { sessionStorage.setItem('atlas-land-moved', '1'); } catch { /* as above */ }
             }
-            hinting = fade('how to move it', hint && v === 1 && (hand.teaching || (stood < 7 && !hand.used)));
-            const slab = sstep(0.34, 0.14, railNow()) * sstep(0.85, 1, e) * (1 - sstep(1.1, 1.5, put.zoom)) * (1 - hinting);
+            hinting = fade('how to move it', hint && v === 1 && (hand.teaching || (rested > 0 && rested < 7 && !hand.used)));
+            const slab = sstep(0.34, 0.14, railNow()) * sstep(0.85, 1, e) * (1 - sstep(1.1, 1.5, put.zoom)) * (1 - hinting) *
+                (act === 2 ? sstep(WHOLE, WHOLE + 1.5, t) : 1);
             for (const [text, alpha] of [[rock, slab], [HOW, hinting]]) {
                 if (!text || alpha < 0.01) continue;
                 // It hangs from whichever corners stand nearest, so it slides round as the
@@ -658,18 +719,21 @@ const AtlasLand = (() => {
         /** The few things on the page that change with every picture. */
         let saidHour = '', faded = -1;
         function dress() {
-            const paperInk = 1 - sstep(0, 0.12, v);
+            // a map turning to sand itself lets go of its stamp and its corner figures first
+            const paperInk = act === 2 ? (fromMap ? 1 - sstep(0, 0.3, t) : 0) : 1 - sstep(0, 0.12, v);
             if (paperInk !== faded) {
                 faded = paperInk;
-                canvas.style.opacity = sstep(0, 0.05, v);
+                canvas.style.opacity = act === 2 ? 1 : sstep(0, 0.05, v);
                 [over, ...corners].forEach(el => { el.style.opacity = paperInk; });
             }
-            const text = light.say(sunAt, along !== null);
+            // during the first standing the sun goes along with the light, until a hand takes it
+            const scripted = act === 2 && !sunTaken, now = scripted ? hour : sunAt;
+            const text = light.say(now, along !== null || (scripted && t < DRAWN));
             seatSun();
             if (text !== saidHour) {
                 saidHour = text;
                 sunsay.textContent = text;
-                sunrow.setAttribute('aria-valuenow', sunAt.toFixed(1));
+                sunrow.setAttribute('aria-valuenow', now.toFixed(1));
                 sunrow.setAttribute('aria-valuetext', text);
             }
         }
@@ -681,7 +745,7 @@ const AtlasLand = (() => {
             [stage, card].forEach(el => el.classList.toggle('land-up', up));
             $('land-credits').hidden = !up;
             canvas.tabIndex = sunrow.tabIndex = up ? 0 : -1;
-            hand.slip.inert = !up;
+            hand.slip.inert = !up || act === 1 || falling();
             if (up) sunrow.setAttribute('role', 'slider'); else { sunrow.removeAttribute('role'); sunrow.removeAttribute('tabindex'); }
             footSays = '';
             foot();
@@ -703,7 +767,7 @@ const AtlasLand = (() => {
         /* ===================== the movement ===================== */
 
         const step = { dt: 0.016, fading: false };
-        let goal = 0, raf = 0, last = 0, owed = 0, asks = 0, visible = true, hushed = false, pulled = 0;
+        let goal = 0, raf = 0, last = 0, due = 0, asks = 0, visible = true, hushed = false, pulled = 0;
 
         /**
          * An even beat is what looks smooth. On a screen that asks for 120 pictures a
@@ -715,13 +779,14 @@ const AtlasLand = (() => {
             if (dt < 0.002 || dt > 0.045) return;
             beats.push(dt);
             if (beats.length < 24) return;
-            const usual = beats.sort((a, b) => a - b)[12], best = Math.max(1, Math.floor(0.0172 / usual + 0.15));
+            // while the map is flat, the quicker beats are asked: a busy computer makes some late, and none early
+            const usual = beats.sort((a, b) => a - b)[v === 0 ? 6 : 12], best = Math.max(1, Math.floor(0.0172 / usual + 0.15));
             beats.length = 0;
             if (v === 0 || best < every) every = best;
         }
 
         const moving = () => v !== goal || sweep || loose > 0 || hand.moving || step.fading ||
-            hour !== sunAt || knobAt !== sunAt || (v === 1 && !noMotion && stood < SWAY);
+            act === 2 || hour !== sunAt || knobAt !== sunAt || (v === 1 && !noMotion && stood < SWAY);
         const nearer = (now, to, share) => (Math.abs(to - now) < 0.004 ? to : now + (to - now) * share);
 
         const wake = () => {
@@ -736,22 +801,30 @@ const AtlasLand = (() => {
             const dt = last ? Math.min(0.05, (now - last) / 1000) : 0.016;
             if (last) beat(dt);
             last = now;
-            owed += dt;
+            due += dt;
             if (++asks >= every) {
-                advance(Math.min(0.05, owed));
-                owed = asks = 0;
+                advance(Math.min(0.05, due));
+                due = asks = 0;
             }
             raf = (v > 0 || goal > 0) && moving() ? requestAnimationFrame(tick) : 0;
         }
 
-        /** Untouched, the rail keeps time with the land: it clears the map before the land lifts, and comes back once it is down. */
-        let railFrom = RAIL.flat;       // somebody who pressed early has seen it clear the map already
+        /** Untouched, the rail brings the survey back as the land lies down, so that it is whole again by the last dot. */
+        let railFrom = [rail.ends.topo, 0.48];      // where it was when FLAT was pressed, and the `v` it leaves from
         function follow(dt) {
             if (rail.owned()) return;
-            const to = lerp(railFrom, RAIL.standing, sstep(0, 0.48, v)), moved = Math.abs(to - rail.at()) / 100;
+            const to = lerp(rail.ends.topo, railFrom[0], sstep(0, railFrom[1], v)), moved = Math.abs(to - rail.at()) / 100;
             if (moved) rail.set(to);
             shake(moved, dt);
             loose *= sstep(0, 0.12, v);
+        }
+
+        /** The finale: the rail crosses the standing survey and uncovers the aerial. */
+        function unveil() {
+            owed = false;
+            if (rail.owned() || rail.at() === rail.ends.aerial) return;
+            if (noMotion) rail.set(rail.ends.aerial);
+            else sweep = { from: rail.at(), to: rail.ends.aerial, t: 0, takes: act && opening.fast ? SWEEP : UNVEIL, finale: true };
         }
         const shake = (moved, dt) => { loose = noMotion ? 0 : Math.max(loose * 0.9, Math.min(1, moved / Math.max(dt, 0.001) * 0.9)); };
 
@@ -759,9 +832,12 @@ const AtlasLand = (() => {
             step.dt = dt;
             step.fading = false;
             time += dt;
-            if (v === 1) stood += dt;
+            if (act === 2) play(dt);
+            if (v === 1 && !(act === 2 && t < WHOLE)) stood += dt;
+            if (owed && goal === 1 && (act === 2 ? t >= DRAWN : v >= 0.84)) unveil();
+            if (v === 1 && !(act === 2 && t < DRAWN) && !sweep) rested += dt;
             if (sweep) {
-                sweep.t = Math.min(1, sweep.t + dt / SWEEP);
+                sweep.t = Math.min(1, sweep.t + dt / sweep.takes);
                 const to = lerp(sweep.from, sweep.to, ease(sweep.t)), moved = Math.abs(to - rail.at()) / 100;
                 rail.set(to);
                 shake(moved, dt);
@@ -771,16 +847,19 @@ const AtlasLand = (() => {
             }
             if (v !== goal) {
                 v = v < goal ? Math.min(goal, v + dt / UP) : Math.max(goal, v - dt / DOWN);
-                follow(dt);
+                if (goal === 0) follow(dt);
                 if (dt > 0.024) slow++;
                 if (v === 0) { lieDown(); return; }
             }
             if (hand.used && stood < SWAY) { hand.inherit(drift()); stood = SWAY; }
-            if (!hand.used && stood > 0.7 && stood - dt <= 0.7) hand.teach();
+            if (!hand.used && rested > 0.7 && rested - dt <= 0.7) hand.teach();
             hand.advance(dt);
             // under a hand the sun itself is exactly where the pointer is, and its light a breath behind
-            hour = nearer(hour, sunAt, 1 - Math.exp(-dt * (sunHeld ? 18 : 10)));
-            knobAt = sunHeld ? sunAt : nearer(knobAt, sunAt, 1 - Math.exp(-dt * 12));
+            if (act === 2 && !sunTaken) hour = knobAt = showHour();
+            else {
+                hour = nearer(hour, sunAt, 1 - Math.exp(-dt * (sunHeld ? 18 : 10)));
+                knobAt = sunHeld ? sunAt : nearer(knobAt, sunAt, 1 - Math.exp(-dt * 12));
+            }
             paint();
             dress();
         }
@@ -793,11 +872,80 @@ const AtlasLand = (() => {
             stage.classList.add('land-lying');
             over.replaceChildren();
             if (sweep) rail.sweep(sweep.to);        // a tab pressed on the way down: the flat page finishes it
-            else if (!rail.owned() && rail.at() !== RAIL.flat) rail.sweep(RAIL.flat);
+            else if (!rail.owned() && rail.at() !== rail.ends.topo) rail.sweep(rail.ends.topo);
             sweep = null;
             // a movement that kept missing its beat is drawn a little softer next time, never this time
             if (slow > 12 && dpr > 1) { cap = dpr > 1.5 ? 1.5 : 1; measure(); }
             slow = 0;
+        }
+
+        /* ----- the first standing ----- */
+
+        /** The photo lands, and turns to sand. */
+        async function reveal(mine) {
+            const gone = () => mine !== press || signal.aborted;
+            act = 1;
+            owed = true;
+            mark();
+            // The heavy part: the picture goes to the graphics chip. Before the photo leaves its
+            // mount, or, if it left before the land was ready, while it lies in the window.
+            let hung = null;
+            const hang = async picture => {
+                // so that FLAT need not wait for it later
+                if (maps.moved) await maps.print(frame).catch(() => {});
+                if (gone()) return;
+                ground.hang(picture || maps.picture(rail.share(), dpr), picture ? 3 / 2 : undefined);
+                ground.finish();
+                hung = picture;
+            };
+            const photo = await opening.lift(hang);      // to the window, or nothing at all
+            if (!photo) await desk.traced;
+            if (gone()) return;
+            stage.classList.add('arriving');      // the rail and the names of the two sides step aside
+            desk.inkClimb(null);
+            if (!photo || hung !== photo) await hang(photo);
+            if (gone()) return;
+            fromMap = !photo;
+            if (fromMap) copyInk();
+            if (!rail.owned()) rail.set(rail.ends.topo);
+            [act, t, v, goal, stood, rested, loose, sunTaken, sunHeld] = [2, 0, 1, 1, 0, 0, 0, false, false];
+            hour = knobAt = light.from;
+            mark();
+            paint();
+            dress();
+            stage.classList.remove('land-lying');
+            // the same picture now lies under the photo: let that be seen to before the photo goes
+            await frame();
+            await frame();
+            if (gone()) return;
+            opening.handOver();
+            wake();
+            maps.fetchRing();                     // FLAT will want it
+        }
+
+        /** One step of it. */
+        function play(dt) {
+            const before = t, passed = when => before < when && t >= when;
+            t += dt * (opening.fast && t < DRAWN ? HURRY : 1);
+            if (passed(FALL + FALLING * 0.86)) stage.classList.remove('arriving');
+            if (passed(FALL + FALLING)) { ground.takeDown(); mark(); }
+            if (t >= WHOLE && before < DRAWN) desk.inkClimb(inkedTo());
+            if (t >= SETTLED) act = 0;
+        }
+
+        /** FLAT, before the mountain was whole: the map is simply back, and it has not been seen. */
+        function callOff() {
+            act = 0;
+            v = goal = 0;
+            opening.callOff();
+            opening.forget();
+            desk.inkClimb(1);
+            owed = false;
+            if (!rail.owned()) rail.set(rail.ends.topo);
+            hour = knobAt = sunAt;
+            faded = -1;
+            lieDown();
+            mark();
         }
 
         async function stand(up) {
@@ -805,6 +953,14 @@ const AtlasLand = (() => {
             if (to === want) return;
             want = to;
             const mine = ++press;
+            if (up && v === 0 && goal === 0 && opening?.due && !noMotion) { reveal(mine); return; }
+            if (act === 1 || (act === 2 && t < WHOLE)) { callOff(); return; }
+            if (act === 2) {          // the land is all there: it lies down as it always does
+                act = 0;
+                ground.takeDown();
+                desk.inkClimb(1);
+            }
+            if (up) opening?.callOff();       // a computer too slow for the movement: a photo that went up early comes down
             mark();
             // The corners of the turning table need more map than the window shows. At
             // either end, wait for it; halfway, it is already there.
@@ -812,9 +968,12 @@ const AtlasLand = (() => {
             if (mine !== press || signal.aborted) return;
             if (v === 0 || v === 1) copyInk();
             if (up) {
-                if (v === 0) { stood = 0; railFrom = rail.at(); stage.classList.remove('land-lying'); }
+                owed = true;
+                if (v === 0) { stood = rested = 0; stage.classList.remove('land-lying'); }
             } else {
-                if (v === 1) railFrom = RAIL.flat;
+                owed = false;
+                if (!rail.owned()) sweep = null;
+                railFrom = [rail.at(), Math.max(0.01, Math.min(0.48, v))];
                 hand.release();
                 sunHeld = false;
                 along = null;
@@ -823,8 +982,8 @@ const AtlasLand = (() => {
             goal = to;
             if (noMotion) {
                 v = goal;
-                follow(1);
-                if (v === 0) { lieDown(); return; }
+                if (v === 0) { follow(1); lieDown(); return; }
+                unveil();
             }
             wake();
         }
@@ -834,6 +993,10 @@ const AtlasLand = (() => {
         // The daylight ribbon is the sun's own slider, while something stands in its light.
         // Taken by the sun itself, it stays under the very spot it was taken by.
         let aside = 0;
+        /** Somebody has pressed something else while the first standing plays: they would like to get on. */
+        const hurry = () => { if (act) opening.hasten(); };
+        const takeSun = () => { sunTaken = true; hurry(); };
+        listen(canvas, 'pointerdown', hurry);
         const under = event => {
             const box = sunrow.getBoundingClientRect();
             return (event.clientX - box.left) / box.width * 24;
@@ -841,6 +1004,7 @@ const AtlasLand = (() => {
         const pullSun = to => {
             if (along !== null) { along = null; desk.letGo(); }      // the dot on the trail was at another hour
             sunAt = light.limit(to);
+            takeSun();
             if (sunHeld) { knobAt = sunAt; seatSun(); }      // under a hand, at once: not even one picture late
             wake();
         };
@@ -898,8 +1062,10 @@ const AtlasLand = (() => {
             clearTimeout(again);
             resized.disconnect();
             inSight.disconnect();
-            want = goal = v = 0;
-            if (!rail.owned()) rail.set(RAIL.flat);
+            want = goal = v = act = 0;
+            desk.inkClimb(1);
+            stage.classList.remove('arriving');
+            if (!rail.owned()) rail.set(rail.ends.topo);
             mark();
             stage.classList.remove('land-lying');
             corners.forEach(el => { el.style.opacity = ''; });
@@ -913,11 +1079,12 @@ const AtlasLand = (() => {
         /* ===================== the rehearsal ===================== */
 
         /** One picture of the movement, drawn out of sight. It puts back everything it touches. */
-        function unseen(at, share, sand, when) {
-            const kept = [v, loose, hour];
+        function unseen(at, share, sand, when, clock = null) {
+            const kept = [v, loose, hour, act, t];
             [v, loose, hour, staged] = [at, sand, when, share];
+            if (clock !== null) { [act, t] = [2, clock]; hour = showHour(); }
             try { paint(); } finally {
-                [v, loose, hour] = kept;
+                [v, loose, hour, act, t] = kept;
                 staged = null;
                 for (const name in shown) delete shown[name];
             }
@@ -925,37 +1092,61 @@ const AtlasLand = (() => {
 
         async function rehearse() {
             const noon = light.best;
-            for (const [at, share, sand] of [[0.03, 0.57, 0.2], [0.2, 0.4, 0.6], [0.35, 0.14, 0.5], [0.35, 0.5, 0], [0.5, 0.04, 0], [0.75, 0.04, 0], [1, 0.04, 0], [1, 0.5, 0.6], [1, 0.96, 0]]) {
+            for (const [at, share, sand] of [[0.03, 1, 0], [0.2, 0.6, 0.6], [0.35, 1, 0], [0.35, 0.3, 0.5], [0.5, 0, 0], [0.5, 1, 0], [0.75, 1, 0], [1, 1, 0], [1, 0.5, 0.6], [1, 0, 0]]) {
                 await rest();
                 unseen(at, share, sand, noon);
                 gl.flush();
+            }
+            // the first standing, with a blank for the photo: the trail first, then the sand
+            const moment = (clock, share = 1, sand = 0) => unseen(1, share, sand, noon, clock);
+            if (opening) {
+                const blank = document.createElement('canvas');
+                blank.width = blank.height = 2;
+                blank.getContext('2d').fillRect(0, 0, 2, 2);
+                ground.hang(blank);
+                for (const [clock, share, sand] of [[WHOLE + 0.8], [DRAWN + 1, 0.5, 0.6], [FALL + FALLING * 0.5, 0.5, 0.6], [0], ...[0.35, 0.7, 0.95].map(f => [FALL + FALLING * f])]) {
+                    await rest();
+                    moment(clock, share, sand);
+                    gl.flush();
+                }
             }
             await rest();
             ground.finish();
             // How fine a picture this computer can keep up with, asked afresh for every
             // hike. The usual cost is what counts, not the best. Three quarters sharp is
             // as soft as it goes unless it is slow indeed: half sharp shows, and bought nothing.
-            const price = async () => {
+            const price = async three => {
                 const costs = [];
                 for (let k = 0; k < 7; k++) {
                     const from = performance.now();
-                    unseen(0.28 + k * 0.01, 0.25, 0.4, noon);
-                    unseen(0.5 + k * 0.01, 0.04, 0, noon);
-                    unseen(1, 0.04, 0, noon + k * 0.05);
+                    three(k);
                     ground.finish();
                     if (k > 1) costs.push((performance.now() - from) / 3);
                     await rest();
                 }
                 return costs.sort((a, b) => a - b)[2];
             };
+            const rising = k => {
+                unseen(0.28 + k * 0.01, 0.75, 0.4, noon);
+                unseen(0.5 + k * 0.01, 1, 0, noon);
+                unseen(1, 0.4, 0.6, noon + k * 0.05);
+            };
+            // two moments of the sand and one of the trail, where the shadows move too
+            const settling = k => {
+                moment(FALL + FALLING * 0.6);
+                moment(FALL + FALLING * 0.9);
+                moment(WHOLE + (DRAWN - WHOLE) * (0.4 + 0.05 * k));
+            };
             for (;;) {
-                cost = await price();
+                cost = Math.max(await price(rising), opening ? await price(settling) : 0);
                 if (dpr <= 1 || cost <= (dpr > 1.5 ? FAIR : FAIR * 2)) break;
                 cap = dpr > 1.5 ? 1.5 : 1;
                 measure();
             }
             if (cost > HEAVY) noMotion = true;
-            unseen(0.02, 0.58, 0, noon);
+            unseen(0.02, 1, 0, noon);
+            // last, so that the shadow it needs is lying ready for the first grain
+            if (opening) { moment(FALL + FALLING * 0.5); moment(0); }
             ground.finish();
         }
 
@@ -971,6 +1162,8 @@ const AtlasLand = (() => {
             get up() { return standing(); },
             /** where the dot stands on the trail, 0 to 1, or null */
             get along() { return along; },
+            /** true while the rail uncovers the aerial by itself */
+            get unveiling() { return !!sweep?.finale; },
             /** true from the first dot of the movement up to the last one down */
             get covers() { return v > 0 || goal > 0; },
             railMoved() { foot(); if (v > 0) wake(); },
@@ -981,27 +1174,40 @@ const AtlasLand = (() => {
             },
             /** a tab-pull, while the land stands: a slower sweep than the flat map's */
             sweepTo(x) {
-                if (noMotion) rail.set(x); else sweep = { from: rail.at(), to: x, t: 0 };
+                if (noMotion) rail.set(x); else sweep = { from: rail.at(), to: x, t: 0, takes: SWEEP };
                 wake();
             },
             /** 0 to 1 along the shape of the day, or null when the pointer leaves it */
             walkTo(share) {
                 if (!standing() || share === along) return;
+                if (act && t < DRAWN) return;       // the trail is not there to be walked yet
                 along = share;
-                if (share !== null) sunAt = lerp(light.from, light.to, share);
+                if (share !== null) { sunAt = lerp(light.from, light.to, share); sunTaken = true; }
                 hand.lead(share === null ? null : onTrail(share));
                 wake();
             },
             /** What the checker (tools/check-lands.py) reads, and how it holds the land still for a picture. */
-            get state() { return { v, goal, W, H, dpr, cap, every, cost: +cost.toFixed(1), noMotion, hour, sunAt, along, ...hand.state, running: !!raf, ring: maps.ringTiles || 0, fresh: maps.fresh }; },
+            get state() { return { v, goal, act, t, rested, W, H, dpr, cap, every, cost: +cost.toFixed(1), noMotion, hour, sunAt, along, ...hand.state, running: !!raf, ring: maps.ringTiles || 0, fresh: maps.fresh }; },
             hold(to) {
                 cancelAnimationFrame(raf);
                 raf = 0;
-                stood = SWAY;
+                stood = rested = SWAY;
+                act = 0;
+                owed = false;
+                sweep = null;
+                if ('t' in to) {                // a moment of the first standing, with whatever hangs in the window
+                    if (v === 0) copyInk();
+                    [act, t, want, goal, v, sunTaken] = [2, to.t, 1, 1, 1, false];
+                    hour = knobAt = showHour();
+                    faded = -1;
+                    stage.classList.remove('land-lying');
+                    mark();
+                }
                 if ('v' in to) {
                     want = goal = v = to.v;
                     stage.classList.toggle('land-lying', !v);
-                    if (v) { copyInk(); mark(); follow(1); loose = 0; } else { lieDown(); mark(); follow(1); }
+                    if (v) { copyInk(); mark(); loose = 0; } else { lieDown(); mark(); }
+                    if (!rail.owned()) rail.set(v === 1 ? rail.ends.aerial : rail.ends.topo);
                 }
                 if ('hour' in to) hour = knobAt = sunAt = to.hour;
                 hand.put(to);

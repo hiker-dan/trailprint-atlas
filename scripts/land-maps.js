@@ -60,6 +60,8 @@ const LandMaps = (() => {
             const { min, max } = this.map.getPixelBounds();
             return [this.map.getZoom(), min.x, min.y, max.x, max.y].join();
         }
+        /** true if the page has framed its maps afresh since they were copied, as the full table does */
+        get moved() { return this.printed !== this.framing; }
         get fresh() { return this.printed === this.framing && this.ringed === this.framing; }
 
         /** Looking straight down so the land lies on the map: half the window's height in land units, and where the land's middle falls (-1 to 1). */
@@ -139,16 +141,19 @@ const LandMaps = (() => {
             this.ringed = '';
         }
 
-        /** The ring: tiles one zoom step back, in a circle round the land. */
-        async ring() {
+        /**
+         * Asks for the ring: tiles one zoom step back, in a circle round the land. Only the
+         * asking, so that it can be done while something else has the graphics chip.
+         */
+        fetchRing() {
             const framing = this.printed, z = this.corner.z - 1;
-            if (this.ringed === framing || z < 0) return;
+            if (this.ringed === framing || z < 0) return null;
+            if (this.asked?.framing === framing) return this.asked;
             const wide = Math.min(MOST * this.half + this.offset, this.sight());
             const { x: cx, y: cy } = this.#middle(z), r = wide * this.#perUnit(z), last = 2 ** z - 1;
             const x0 = Math.floor((cx - r) / TILE), y0 = Math.floor((cy - r) / TILE);
             const across = Math.max(Math.floor((cx + r) / TILE) - x0, Math.floor((cy + r) / TILE) - y0) + 1;
-            const { gl } = this.ground, far = this.sheets.map(() => this.#blank(across * TILE, across * TILE));
-            const coming = [];
+            const tiles = [];
             this.sheets.forEach(({ url }, sheet) => {
                 for (let y = y0; y < y0 + across; y++) {
                     for (let x = x0; x < x0 + across; x++) {
@@ -158,17 +163,28 @@ const LandMaps = (() => {
                         image.crossOrigin = '';
                         // by (x + y), as Leaflet picks its address, or a tile downloads twice
                         image.src = L.Util.template(url, { s: ATLAS_CONFIG.ESRI_HOSTS[(x + y) % ATLAS_CONFIG.ESRI_HOSTS.length], x, y, z });
-                        coming.push(image.decode().then(() => {
-                            if (gl.isTexture(far[sheet])) this.#lay(far[sheet], image, (x - x0) * TILE, (y - y0) * TILE);
-                        }));
+                        const tile = { sheet, image, x: (x - x0) * TILE, y: (y - y0) * TILE, here: false };
+                        tile.coming = image.decode().then(() => { tile.here = true; });
+                        tiles.push(tile);
                     }
                 }
             });
-            this.ringTiles = coming.length;
+            this.ringTiles = tiles.length;
             // one that never comes is paper, exactly as it would be on the page
-            await within(Promise.allSettled(coming), PATIENCE);
-            if (this.printed !== framing) { far.forEach(t => gl.deleteTexture(t)); return; }
+            const all = within(Promise.allSettled(tiles.map(tile => tile.coming)), PATIENCE);
+            return (this.asked = { framing, tiles, all, wide, x0, y0, across });
+        }
+
+        async ring() {
+            const asked = this.fetchRing();
+            if (!asked) return;
+            const { framing, tiles, all, wide, x0, y0, across } = asked;
+            await all;
+            if (this.printed !== framing || this.ringed === framing) return;
+            const far = this.sheets.map(() => this.#blank(across * TILE, across * TILE));
+            for (const { sheet, image, x, y, here } of tiles) if (here) this.#lay(far[sheet], image, x, y);
             far.forEach(t => this.ground.shrinkable(t));
+            this.asked = null;
             this.#put({
                 far, wide,
                 farAt: [this.corner.x - 2 * x0 * TILE, this.corner.y - 2 * y0 * TILE, 2 * across * TILE]
@@ -176,9 +192,57 @@ const LandMaps = (() => {
             this.ringed = framing;
         }
 
+        /**
+         * The window as it lies there, on one canvas: both maps cut at the rail, and the
+         * ink on them. It is what turns to sand on a hike with no photo.
+         * @param share  the rail's place, 0 to 1
+         * @param dots   dots of the canvas to one of the window
+         */
+        picture(share, dots) {
+            const { x: W, y: H } = this.map.getSize(), window_ = this.map.getContainer().getBoundingClientRect();
+            const canvas = Object.assign(document.createElement('canvas'), { width: Math.round(W * dots), height: Math.round(H * dots) });
+            const pen = canvas.getContext('2d');
+            pen.scale(dots, dots);
+            pen.fillStyle = `rgb(${PAPER.slice(0, 3).map(c => c * 255)})`;
+            pen.fillRect(0, 0, W, H);
+            const lay = ({ tiles }) => {
+                for (const image of tiles.keys()) {
+                    if (!image.isConnected || !image.naturalWidth) continue;
+                    // Where Leaflet really put it, for it rounds as it goes; and from whole dot
+                    // to whole dot, so no paper shows where two tiles meet
+                    const at = n => Math.round(n * dots) / dots, b = image.getBoundingClientRect();
+                    const x = at(b.left - window_.left), y = at(b.top - window_.top);
+                    pen.drawImage(image, x, y, at(b.right - window_.left) - x, at(b.bottom - window_.top) - y);
+                }
+            };
+            lay(this.sheets[1]);
+            pen.save();
+            pen.beginPath();
+            pen.rect(0, 0, W * share, H);
+            pen.clip();
+            lay(this.sheets[0]);
+            pen.restore();
+            const from = this.map.layerPointToContainerPoint([0, 0]);
+            pen.translate(from.x, from.y);
+            pen.lineJoin = pen.lineCap = 'round';
+            for (const path of this.map.getPane('overlayPane').querySelectorAll('path:not(.trail-walker)')) {
+                const line = new Path2D(path.getAttribute('d')), is = name => path.getAttribute(name);
+                if (is('fill') !== 'none') {
+                    pen.globalAlpha = +(is('fill-opacity') ?? 1);
+                    pen.fillStyle = is('fill');
+                    pen.fill(line);
+                }
+                pen.globalAlpha = +(is('stroke-opacity') ?? 1);
+                pen.strokeStyle = is('stroke');
+                pen.lineWidth = +is('stroke-width');
+                pen.stroke(line);
+            }
+            return canvas;
+        }
+
         /** Everything the land needs to leave the map, or to go back into it. */
         async ready(rest) {
-            if (this.printed !== this.framing) await this.print(rest);
+            if (this.moved) await this.print(rest);
             await this.ring();
         }
     }

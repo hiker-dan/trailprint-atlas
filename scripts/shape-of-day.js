@@ -19,6 +19,8 @@
  * Exposes:
  *   AtlasShape.fromTrack(file)  -> track object, or null
  *   AtlasShape.render(el, track, { onScrub, onLeave })
+ *   el.__atlasShapeInk(share)   -> how much of the climb is inked in, 0 to 1. The
+ *     first time a hike's land stands, the trail's own pen draws it (land.js)
  */
 const AtlasShape = (() => {
 
@@ -203,7 +205,7 @@ const AtlasShape = (() => {
 
         // Summit flag at the day's high point — but a near-flat stroll has no
         // summit worth flagging, so it only appears when the day really climbed
-        let summit = '';
+        let summit = '', flagAt = 0;
         if (range >= 120) {
             const peak = samples.reduce((a, b) => (b.ele > a.ele ? b : a));
             // on the last recorded ground if the top is right where it paused
@@ -216,10 +218,11 @@ const AtlasShape = (() => {
             const peakFt = Math.round(track.maxEle);
             // Flag text flips to the left when the peak sits near the right edge
             const flagLeft = peakX > W - 130;
-            summit = `
+            flagAt = peak.mi / totalMiles;
+            summit = `<g class="shape-flag">
               <line x1="${peakX}" y1="${y(peak.ele)}" x2="${peakX}" y2="${y(peak.ele) - 16}" stroke="${evergreen}" stroke-width="1.5"/>
               <path d="M ${peakX},${y(peak.ele) - 16} l ${flagLeft ? -12 : 12},4 l ${flagLeft ? 12 : -12},4 Z" fill="${trailGreen}"/>
-              <text x="${peakX + (flagLeft ? -16 : 16)}" y="${y(peak.ele) - 8}" text-anchor="${flagLeft ? 'end' : 'start'}" font-size="13" font-weight="700" fill="${evergreen}">${peakFt.toLocaleString()} ft</text>`;
+              <text x="${peakX + (flagLeft ? -16 : 16)}" y="${y(peak.ele) - 8}" text-anchor="${flagLeft ? 'end' : 'start'}" font-size="13" font-weight="700" fill="${evergreen}">${peakFt.toLocaleString()} ft</text></g>`;
         }
 
         el.innerHTML = `
@@ -229,11 +232,14 @@ const AtlasShape = (() => {
                 <stop offset="0%" stop-color="${trailGreen}" stop-opacity="0.45"/>
                 <stop offset="100%" stop-color="${trailGreen}" stop-opacity="0.06"/>
               </linearGradient>
+              <clipPath id="shape-inked"><rect x="0" y="0" width="${W}" height="${H}"/></clipPath>
             </defs>
             ${grid}
+            <g class="shape-climb" clip-path="url(#shape-inked)">
             <path d="${areaPath}" fill="url(#shape-terrain-fill)"/>
             <path d="${linePath}" fill="none" stroke="${evergreen}" stroke-width="2.5" stroke-linejoin="round"/>
             ${breaks ? `<path class="shape-pause" d="${breaks}" fill="none" stroke="${evergreen}" stroke-width="1.2" stroke-dasharray="2 3" opacity="0.6"/>` : ''}
+            </g>
             ${summit}
             ${labels}
             <line class="shape-crosshair" x1="0" y1="${padT}" x2="0" y2="${H - padB}" stroke="${evergreen}" stroke-width="1" stroke-dasharray="3 3" opacity="0"/>
@@ -279,6 +285,11 @@ const AtlasShape = (() => {
         svg.addEventListener('mouseleave', leave);
         el.addEventListener('pointerleave', leave);
         el.__atlasShapeClear = clear;   // so the page can force it on layout changes
+        const inked = svg.querySelector('#shape-inked rect'), flag = svg.querySelector('.shape-flag');
+        el.__atlasShapeInk = share => {
+            inked.setAttribute('width', share >= 1 ? W : x(share * totalMiles).toFixed(1));
+            flag?.classList.toggle('unwritten', share < 1 && share < flagAt);
+        };
         el.__atlasShapeMark = share => mark(samples[Math.round(share * (SAMPLE_COUNT - 1))]);
     }
 

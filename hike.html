@@ -26,7 +26,7 @@
     <!-- Leaflet CSS -->
     <link rel="stylesheet" href="assets/vendor/leaflet-1.9.4/leaflet.css"/>
     <link rel="stylesheet" href="styles/base.css?v=aa26e0af"/>
-    <link rel="stylesheet" href="styles/hike.css?v=e9b8815f"/>
+    <link rel="stylesheet" href="styles/hike.css?v=46eeda9d"/>
     <!-- Asked for at once, while the scripts are still arriving, instead of after
          the last one has run. Each address must match its fetch exactly or the
          file downloads twice, and these stay BELOW the stylesheets, which must
@@ -216,25 +216,28 @@
     <!-- Leaflet JS -->
     <script src="assets/vendor/leaflet-1.9.4/leaflet.js"></script>
     <!-- Shared Atlas config + data layer (must load before other Atlas scripts) -->
-    <script src="scripts/config.js?v=611e0680"></script>
+    <script src="scripts/config.js?v=f9215535"></script>
     <script src="scripts/atlas-data.js?v=673e1ec4"></script>
     <!-- Shared trail renderer (formatHikeText) -->
     <script src="scripts/trail-renderer.js?v=bb2b1194"></script>
     <!-- The Shape of the Day elevation profile -->
-    <script src="scripts/shape-of-day.js?v=3526fbda"></script>
+    <script src="scripts/shape-of-day.js?v=afb04f0c"></script>
     <!-- The standing land. A template keeps these from loading with the page:
          hike-detail.js asks for them once everything else has settled, and only
          on a hike that has a land. They stand here so the stamper sees them. -->
     <template id="land-scripts">
-        <script src="scripts/land-ground.js?v=7cdd45e4"></script>
-        <script src="scripts/land-maps.js?v=f80e7fe1"></script>
+        <script src="scripts/land-ground.js?v=65e1eb93"></script>
+        <script src="scripts/land-maps.js?v=0ca3c66f"></script>
         <script src="scripts/land-light.js?v=94f6fd1e"></script>
         <script src="scripts/land-hand.js?v=d38c2b59"></script>
-        <script src="scripts/land.js?v=0f2fa0ec"></script>
-        <script src="scripts/land-unpack.js?v=c68ad0f1" data-worker></script>
+        <script src="scripts/land.js?v=34649839"></script>
+        <script src="scripts/land-unpack.js?v=43f42049" data-worker></script>
     </template>
+    <!-- The slide that flies to the map. With the page, because STANDING can be
+         pressed before the land's own scripts are here -->
+    <script src="scripts/land-photo.js?v=b6b33365"></script>
     <!-- The light table -->
-    <script src="scripts/hike-detail.js?v=4d7fc2d2"></script>
+    <script src="scripts/hike-detail.js?v=d841ded4"></script>
     <!-- Shared script: active-page highlight (+ the credits slideshow) -->
     <script src="scripts/nav-updater.js?v=4dbeb428"></script>
 </body>

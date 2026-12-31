@@ -32,6 +32,8 @@ document.addEventListener('DOMContentLoaded', async () => {
     let currentInk = null;
     let land = null;          // the standing land, once it is ready to be raised
     let early = null;         // what to do when STANDING is pressed before it is ready
+    let opening = null;       // this hike's first standing, when its photo turns to sand (land-photo.js)
+    let inked = 1;            // how much of the climb below the map is drawn, 0 to 1
 
     // The acetate is a fixed height on this page. The map is the point, so the
     // profile never grows to swallow it — the gridline step adapts instead.
@@ -562,8 +564,9 @@ document.addEventListener('DOMContentLoaded', async () => {
                 land?.walkTo(null);
             },
             // standing, the hour stays where it was left, and so do the marks that say so
-            stays: () => !!land?.up
+            stays: () => !!land?.up && land.along !== null
         });
+        chart.__atlasShapeInk(inked);
         if (kept !== null) {
             chart.__atlasShapeMark(kept);
             land.walkTo(kept);
@@ -574,6 +577,7 @@ document.addEventListener('DOMContentLoaded', async () => {
         fitCollar();
         frameMaps();
         drawAcetate();
+        opening?.refit();
     }
     window.addEventListener('resize', relayout);
 
@@ -606,17 +610,27 @@ document.addEventListener('DOMContentLoaded', async () => {
     }
 
     /* ----- the brass rail ----- */
-    let railX = 58;   // percent from the left; >50 favours the survey
-    let railOwned = false;   // true once a visitor has moved it: from then on nothing else may
+    // Every hike opens on the whole survey, and the aerial is what STANDING reveals at the
+    // end (Danny, December 2026: half and half looked odd, above all as it turned to sand).
+    const RAIL_ENDS = { topo: 100 - RAIL_TRAVEL_MIN * 100, aerial: RAIL_TRAVEL_MIN * 100 };
+    let railX = RAIL_ENDS.topo;   // percent from the left; >50 favours the survey
+    /** How much of the window is survey, 0 to 1. The rail stops short of the edge so that it can be taken hold of, and over its last stretch the map runs on ahead of it, so at the end not a strip of the other is left. */
+    function railShare() {
+        const near = Math.min(railX, 100 - railX), run = 10, least = RAIL_ENDS.aerial;
+        const left = near >= run ? near : Math.max(0, near - least) * run / (run - least);
+        return (railX > 50 ? 100 - left : left) / 100;
+    }
+    let railOwned = false;   // true once a visitor has moved it: nothing else may then, until the next press on STANDING
     function applyRail() {
         const split = $('split');
         const topoWrap = $('topo-wrap');
         split.style.left = `${railX}%`;
-        topoWrap.style.clipPath = `inset(0 ${100 - railX}% 0 0)`;
+        topoWrap.style.clipPath = `inset(0 ${100 - railShare() * 100}% 0 0)`;
         $('lab-l').style.left = `${railX / 2}%`;
         $('lab-r').style.left = `${(100 + railX) / 2}%`;
-        // standing, a side that fills the window needs no name, and the rock's is written there
-        const oneSided = land?.up && (railX <= 20 || railX >= 80);
+        // standing, a side that fills the window needs no name, and the rock's is written there;
+        // and nothing pops up in the middle of the finale
+        const oneSided = land?.up && (land.unveiling || railX <= 20 || railX >= 80);
         $('lab-l').style.opacity = railX > 20 && !oneSided ? 1 : 0;
         $('lab-r').style.opacity = railX < 80 && !oneSided ? 1 : 0;
         $('tab-topo').classList.toggle('on', railX >= 50);
@@ -635,10 +649,11 @@ document.addEventListener('DOMContentLoaded', async () => {
     // While the land is up it sweeps the rail itself, in step with its own picture
     const pullTab = to => {
         railOwned = true;
+        opening?.hasten();
         if (land?.covers) land.sweepTo(to); else sweepRail(to);
     };
-    $('tab-topo').addEventListener('click', () => pullTab(96));
-    $('tab-aerial').addEventListener('click', () => pullTab(4));
+    $('tab-topo').addEventListener('click', () => pullTab(RAIL_ENDS.topo));
+    $('tab-aerial').addEventListener('click', () => pullTab(RAIL_ENDS.aerial));
     $('split').addEventListener('pointerdown', (e) => {
         e.preventDefault();
         const split = $('split');
@@ -646,10 +661,11 @@ document.addEventListener('DOMContentLoaded', async () => {
         split.classList.remove('snap');
         $('topo-wrap').classList.remove('snap');
         railOwned = true;
+        opening?.hasten();
         const move = (ev) => {
             const r = $('stage').getBoundingClientRect();
-            const limit = RAIL_TRAVEL_MIN * 100, from = railX;
-            railX = Math.min(100 - limit, Math.max(limit, ((ev.clientX - r.left) / r.width) * 100));
+            const from = railX;
+            railX = Math.min(RAIL_ENDS.topo, Math.max(RAIL_ENDS.aerial, ((ev.clientX - r.left) / r.width) * 100));
             land?.railPulled(railX - from);
             applyRail();
         };
@@ -661,33 +677,42 @@ document.addEventListener('DOMContentLoaded', async () => {
     /* ----- FLAT and STANDING ----- */
     // The tabs are on the page from the first moment, though the land behind them
     // takes a few seconds to make ready (Danny asked why he had to wait for them,
-    // December 2026). Pressed before then, the brass rail clears the map aside at
-    // once, the land's work goes to the front of the queue, and it rises as soon as
-    // it can. Should it turn out that it cannot, the tabs go, and nothing is said.
+    // December 2026). Pressed before then, the land's work goes to the front of the
+    // queue, the tab breathes, and it rises as soon as it can. Should it turn out
+    // that it cannot, the tabs go, and nothing is said.
+    // On a hike's first standing there is better to look at: its photo goes up straight
+    // away and waits in the window (land-photo.js).
     const standTab = $('tab-standing');
-    let waiting = 0;         // when the rail will be out of the way, for a press that came early
+    let waiting = false;     // a press that came early
+    let eager = false;       // the pointer is on STANDING: the land may as well start
     function showPose(up) {
         [[$('tab-flat'), !up], [standTab, up]].forEach(([tab, on]) => {
             tab.classList.toggle('on', on);
             tab.setAttribute('aria-pressed', on);
         });
         standTab.classList.remove('nudge');
+        applyRail();             // the names of the two sides go by which way it lies
     }
     function pose(up) {
+        // Every standing ends with the rail uncovering the aerial, unless it is taken hold of after the press
+        if (up && !(land ? land.up : waiting)) railOwned = false;
         if (land) { land.stand(up); return; }
-        if (up === !!waiting) return;
-        waiting = up ? performance.now() + 760 : 0;
+        if (up === waiting) return;
+        const sand = !!opening?.due;
+        waiting = up;
         showPose(up);
-        standTab.classList.toggle('waiting', up);
-        if (!railOwned) sweepRail(up ? 4 : 58);
+        if (sand) { if (up) opening.lift(); else opening.callOff(); }
+        standTab.classList.toggle('waiting', up && !(sand && opening.hasPhoto));
         if (up) early?.();
     }
     $('tab-flat').addEventListener('click', () => pose(false));
     standTab.addEventListener('click', () => pose(true));
+    standTab.addEventListener('pointerenter', () => { eager = true; early?.(); });
     /** The tabs for a hike that can stand, all of them flat again; none for one that cannot. */
     function seatPose(canStand) {
         if (waiting) pose(false);
         showPose(false);
+        eager = false;
         $('pose-tabs').hidden = !canStand;
         standTab.querySelector('path').removeAttribute('d');
     }
@@ -870,6 +895,10 @@ document.addEventListener('DOMContentLoaded', async () => {
         /* ----- the two glasses ----- */
         land?.close();
         land = null;
+        opening?.callOff();
+        opening = null;
+        inked = 1;
+        $('shape-chart').classList.remove('cleared', 'writing');
         if (mapTopo) { mapTopo.remove(); mapTopo = null; }
         if (mapSat) { mapSat.remove(); mapSat = null; }
         walkers = [];
@@ -932,6 +961,11 @@ document.addEventListener('DOMContentLoaded', async () => {
 
         /* ----- the slides ----- */
         buildSlides(hike);
+        if (canStand && turnsToSand(hike)) opening = LandPhoto.opening({
+            id: hike.trail_id, photo: hike.images?.length ? cloudinaryUrl(hike.images[0], PHOTO_FULL) : null,
+            slide: hike.images?.length ? document.querySelector('.slide[data-i="0"]') : null,
+            strip: $('slide-strip'), tab: standTab, stage: $('stage'), table: $('light-table')
+        });
 
         /* ----- the paperwork ----- */
         const notes = $('description-content-container');
@@ -979,6 +1013,7 @@ document.addEventListener('DOMContentLoaded', async () => {
 
     /** The ten viewpoints have no trail and so no land. */
     const hasLand = hike => !!hike.gpx_file && !isViewpoint(hike) && ATLAS_CONFIG.LAND_COUNTRIES.includes(hikeCountry(hike));
+    const turnsToSand = ({ trail_id }) => ATLAS_CONFIG.SAND_HIKES === 'all' || ATLAS_CONFIG.SAND_HIKES.includes(trail_id);
 
     /**
      * One flat map's tiles. The land lies down into this very map, so where a land
@@ -1034,9 +1069,10 @@ document.addEventListener('DOMContentLoaded', async () => {
     async function raiseLand(hike, ink, sheets, trackPromise, dayPromise, again = true) {
         const wanted = () => mapTopo === sheets[0].map;
         const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
-        const pressed = new Promise(resolve => { early = resolve; if (waiting) resolve(); });
+        const pressed = new Promise(resolve => { early = resolve; if (waiting || eager) resolve(); });
         // the trail is still drawing itself in (see drawRoute), and nothing heavy may trip it
         const inkDry = trackPromise.then(() => again && !calm && pause(2800));
+        const sand = again && opening?.due ? opening : null;
         const orPressed = promise => Promise.race([promise, pressed]);
         trackPromise.then(track => { if (track && wanted()) drawClimb(track, ink); });
         try {
@@ -1046,7 +1082,15 @@ document.addEventListener('DOMContentLoaded', async () => {
             const [, skies] = await Promise.all([loadLandScripts(), orElse(fetchRecord('data/skies.json'), {})]);
             const raised = await AtlasLand.open({
                 hike, track, ink, times, sheets, wanted, inkDry: orPressed(inkDry),
-                hurry: () => !!waiting,
+                opening: sand, traced: inkDry,
+                inkClimb: share => {
+                    const chart = $('shape-chart');
+                    chart.classList.toggle('cleared', share === null);
+                    chart.classList.toggle('writing', !(share >= 1));      // nothing there to walk along yet
+                    inked = share ?? 0;
+                    if (share !== null) chart.__atlasShapeInk?.(share);
+                },
+                hurry: () => waiting || eager,
                 pose: showPose,
                 letGo: () => $('shape-chart').__atlasShapeClear?.(),
                 sky: skies[hike.trail_id] || null,
@@ -1054,6 +1098,8 @@ document.addEventListener('DOMContentLoaded', async () => {
                 scale: paintScaleBar,
                 rail: {
                     at: () => railX,
+                    share: railShare,
+                    ends: RAIL_ENDS,
                     owned: () => railOwned,
                     sweep: sweepRail,
                     set: to => {
@@ -1066,21 +1112,22 @@ document.addEventListener('DOMContentLoaded', async () => {
                 // a laptop can take the graphics chip away, after a long sleep for one: try once more
                 lost: () => {
                     land = null;
+                    opening?.callOff();
+                    opening = null;
                     applyRail();
                     if (again) setTimeout(() => wanted() && raiseLand(hike, ink, sheets, trackPromise, dayPromise, false), 4000);
                     else $('pose-tabs').hidden = true;
                 }
             });
-            if (waiting) await pause(waiting - performance.now());      // the rail is still on its way across
             if (!wanted()) { raised.close(); return; }
             land = raised;
-            const now = !!waiting;
-            waiting = 0;
+            const now = waiting;
+            waiting = false;
             standTab.classList.remove('waiting');
             if (now) land.stand(true); else if (!calm) greet();
         } catch (error) {
             console.warn('The map stays flat:', error);
-            if (wanted()) seatPose(false);
+            if (wanted()) { opening?.callOff(); seatPose(false); }
         }
     }
 

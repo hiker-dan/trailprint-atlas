@@ -19,7 +19,13 @@ h1 {
     font-family: var(--font-display);
     letter-spacing: 0.02em;
 }
-/* Navigation bar styles live in styles/base.css */
+/* Navigation bar styles live in styles/base.css, with one thing added here: on
+   this page it never leaves (Danny, December 2026). The page is some 9,000 px
+   tall and the bar was only ever at the top of it. Whatever else holds still in
+   the window stands clear of it by --bar: the opening spread, the left leaf and
+   the index tabs. */
+:root { --bar: 40px; scroll-padding-top: var(--bar); }
+nav#top-bar-container { position: sticky; top: 0; }
 
 /* --- Loading Bar Styles (Refined for Subtlety) --- */
 #loading-bar {

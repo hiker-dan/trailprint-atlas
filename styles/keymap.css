@@ -284,15 +284,16 @@
    monitor from turning the leaf into a second hero film.
    -------------------------------------------------------------------------- */
 .keyleaf-in {
-    --leaf-top: 18px;
+    --leaf-top: calc(var(--bar) + 18px);    /* clear of the menu bar, which stays */
     /* Measured, not guessed: the collar, the door, every padding, the sticky
        offset, and 16 px of deliberate slack — without the slack the leaf lands
        flush to the pixel on a 950 px viewport and a browser with taller chrome
        starts clipping the door. Dropped from 296 when the title block moved
        down into the collar, which is 83 px the plate now gets instead; 30 of
        those went back when the head rule and the top margin closed the frame,
-       and 10 more when the collar's words grew (December 2026). */
-    --leaf-chrome: 272px;
+       and 10 more when the collar's words grew (December 2026). The menu bar
+       above is the rest. */
+    --leaf-chrome: calc(var(--bar) + 272px);
 }
 #detailplate {
     height: clamp(300px, calc(100vh - var(--leaf-chrome)), 820px);
@@ -410,8 +411,8 @@
    ============================================================================= */
 .index-tabs { position: absolute; top: 0; bottom: 0; left: 100%; pointer-events: none; }
 .ix-in {
-    position: sticky; top: 0; box-sizing: border-box;
-    height: 100vh; min-height: 420px; max-height: 1000px; padding: 26px 0;
+    position: sticky; top: var(--bar); box-sizing: border-box;
+    height: calc(100vh - var(--bar)); min-height: 420px; max-height: 1000px; padding: 26px 0;
     display: flex; flex-direction: column; align-items: flex-start; gap: 5px;
 }
 .ix-tab {

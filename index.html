@@ -35,8 +35,9 @@
     <link rel="stylesheet" href="styles/threads.css?v=beee26a9"/>
     <link rel="stylesheet" href="styles/observatory.css?v=31d56778"/>
     <link rel="stylesheet" href="styles/records.css?v=41ca0d74"/>
-    <link rel="stylesheet" href="styles/home.css?v=1f9bb912"/>
-    <link rel="stylesheet" href="styles/keymap.css?v=7a07aa46"/>
+    <link rel="stylesheet" href="styles/home.css?v=d12ec6c4"/>
+    <link rel="stylesheet" href="styles/keymap.css?v=16bd72fa"/>
+    <link rel="stylesheet" href="styles/trailprint.css?v=2c13ba3a"/>
 </head>
 <body>
     <!-- Before anything paints: is this reader coming BACK? (scripts/home-return.js) -->
@@ -59,6 +60,19 @@
     <nav id="top-bar-container"></nav>
     <script src="scripts/nav.js?v=67586c62"></script>
 
+    <!-- ===== THE OPENING SPREAD =====
+         The film's finished sheet, and the page it turns into: every hike wound
+         into one trailprint. One stage, held still while the reader scrolls
+         through it (scripts/trailprint.js, styles/trailprint.css). The film's own
+         section inside it is untouched, and without WebGL2 it is all there is. -->
+    <div id="opening" data-mode="print">
+    <script>
+      // Coming back to the finished print: don't flash the film's sheet first.
+      if (AtlasReturn.returning || (AtlasReturn.was('print') || {}).done) document.getElementById('opening').classList.add('is-back');
+    </script>
+    <div class="op-pin">
+    <div class="op-paper"></div>
+
     <!-- ===== THE LIFE IN TRAILS (hero film: the Atlas draws itself) =====
          A 3D flight over the San Gabriels with the PCT leg inking itself, into
          cloud, and out onto the Atlas sheet pulling back to the whole country
@@ -77,6 +91,73 @@
         <div class="terrain-credit">Imagery: Esri World Imagery &middot; Terrain: Mapzen / AWS</div>
         <button class="film-btn" id="film-btn" type="button">Skip</button>
     </section>
+
+    <canvas class="op-gl" tabindex="-1" role="application" aria-label="My trailprint. The arrow keys go from hike to hike, Enter opens one, Escape closes it."></canvas>
+    <canvas class="op-ov" aria-hidden="true"></canvas>
+    <h2 class="op-title" aria-label="The Trailprint"><span aria-hidden="true">The Trailprint<i> Atlas</i></span></h2>
+
+    <!-- the left page: what it says at rest, and where it answers -->
+    <div class="op-left">
+        <div class="op-words">
+            <!-- Danny's words, arranged with him (December 2026). His only. -->
+            <p class="op-line">Hiking is where I find peace, serenity and solitude when the rest of life feels overwhelming. It’s been my literal path to exploring the world, and this is that path, in a single trailprint.</p>
+            <p class="op-count"></p>
+        </div>
+        <div class="op-read">
+            <div class="r-rule"></div>
+            <div class="r-in">
+                <p class="r-name"></p>
+                <p class="r-date"></p>
+                <p class="r-more"></p>
+                <a class="atlas-door r-door" href="#" hidden>
+                    <svg class="ad-glyph" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 6.6C10.2 5.2 7.6 4.7 4 4.8v13.4c3.6-.1 6.2.4 8 1.8 1.8-1.4 4.4-1.9 8-1.8V4.8c-3.6-.1-6.2.4-8 1.8Z"/><path d="M12 6.6V20"/></svg>
+                    <span>Open their record</span>
+                    <svg class="ad-chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M10 6l6 6-6 6"/><path d="M4 4v16"/></svg>
+                </a>
+                <svg class="r-trail" aria-hidden="true"><path/></svg>
+            </div>
+        </div>
+    </div>
+    <article class="op-day" aria-label="One hike, unrolled" inert>
+        <h3 class="d-name"></h3>
+        <p class="d-date"></p>
+        <p class="d-more"></p>
+        <div class="d-trail"></div>
+        <div class="d-climb"></div>
+        <div class="d-foot">
+            <a class="atlas-door" href="#">
+                <svg class="ad-glyph" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 6.6C10.2 5.2 7.6 4.7 4 4.8v13.4c3.6-.1 6.2.4 8 1.8 1.8-1.4 4.4-1.9 8-1.8V4.8c-3.6-.1-6.2.4-8 1.8Z"/><path d="M12 6.6V20"/></svg>
+                <span>Open the field log</span>
+                <svg class="ad-chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M10 6l6 6-6 6"/><path d="M4 4v16"/></svg>
+            </a>
+            <div class="d-step">
+                <button type="button" class="d-prev" aria-label="The hike before"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button>
+                <button type="button" class="d-next" aria-label="The hike after"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button>
+            </div>
+        </div>
+        <button type="button" class="d-shut" aria-label="Wind it back in"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5l14 14M19 5L5 19"/></svg></button>
+    </article>
+
+    <!-- paper slips on the page's outer edge, the same ones the plates below have -->
+    <div class="op-tabs">
+        <div role="group" aria-label="Whose print">
+            <button type="button" class="ix-tab is-on" data-view="print" data-of="who" aria-pressed="true">Mine</button>
+            <button type="button" class="ix-tab" data-view="friends" data-of="who" aria-pressed="false">My friends</button>
+        </div>
+        <div role="group" aria-label="How it lies">
+            <button type="button" class="ix-tab is-on" data-view="print" data-of="lie" aria-pressed="true">Flat</button>
+            <button type="button" class="ix-tab" data-view="side" data-of="lie" aria-pressed="false">Standing</button>
+        </div>
+    </div>
+    <p class="op-cue">Click a ridge to unroll that day.</p>
+    <div class="op-line-flat">
+        <canvas aria-hidden="true"></canvas>
+        <div class="op-years" role="group" aria-label="The years"></div>
+        <div class="op-knob" role="slider" tabindex="0" aria-label="Wind the print back to any day" aria-valuemin="1" aria-valuemax="1"></div>
+    </div>
+    <p class="op-say" aria-live="polite"></p>
+    </div>
+    </div>
 
     <!-- ===== THE VOLUME =====
          The three scales of place are taken (the land, the chapter, the day)
@@ -500,7 +581,14 @@
    <script src="scripts/records.js?v=3615ac31"></script>
 
    <!-- The index tabs on the volume's edge, built from the plates above -->
-   <script src="scripts/index-tabs.js?v=f0d6c931"></script>
+   <script src="scripts/index-tabs.js?v=f5ec03a3"></script>
+
+   <!-- The Trailprint: the opening spread the film turns into. Before the film,
+        whose library comes from elsewhere and can be slow; it waits for the film
+        to be playing before it does any work. If the file itself is refused, the
+        page is the film alone. -->
+   <script src="scripts/trailprint-wind.js?v=e0200757"></script>
+   <script src="scripts/trailprint.js?v=78591d7d" onerror="document.getElementById('opening').classList.add('no-print')"></script>
 
    <!-- The opening film, LAST of the page's own sections (December 2026). It
         used to go first "to own the network", and measured, it gained nothing
@@ -510,7 +598,7 @@
         version needs a new one or the browser will refuse the file. -->
    <script src="https://unpkg.com/maplibre-gl@5.6.1/dist/maplibre-gl.js"
            integrity="sha384-/L1njH4bbgNt9Uk3HwJ272N9fxJzRBQCxhtwGkZiqgl+Nxpq2ETUNZhNMNV1RgyW" crossorigin=""></script>
-   <script src="scripts/intro-film.js?v=86568f65"></script>
+   <script src="scripts/intro-film.js?v=57ee2a7c"></script>
 
    <!-- Shared script to update the 'Latest Hike' nav link -->
    <script src="scripts/nav-updater.js?v=4dbeb428"></script>

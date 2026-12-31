@@ -1,0 +1,220 @@
+/* =============================================================================
+   THE OPENING SPREAD — the film's sheet, and the page of the volume it becomes
+   -----------------------------------------------------------------------------
+   #opening is a stage: .op-pin holds still in the window while the reader
+   scrolls the 70vh under it, and scripts/trailprint.js plays the change. Every
+   --op- length is worked out there, from the volume as it is actually laid out,
+   so the page the film turns into lines up with the pages that follow it.
+
+   THE HEIGHT IS WRITTEN HERE and not in the script, because the browser puts a
+   returning reader back at their old scroll before the script has done anything.
+
+   HOW IT MEETS THE MENU BAR. The bar never leaves (home.css), so everything here
+   stands clear of it. The tabs are on the page's OUTER edge for that reason.
+   Two versions put them along the top, and both lost: hung from the window they
+   ran into the bar, and stood on the page's edge they needed the bar gone (Danny,
+   December 2026). On the side they are the plates' own index tabs, the very same
+   slips (.ix-tab in keymap.css) in the very same place, so the book has one kind
+   of tab from its first page to its last.
+   ============================================================================= */
+#opening {
+    position: relative; height: calc(max(100vh - var(--bar), 620px) + 70vh);
+    background: var(--desk-wood) linear-gradient(15deg, rgba(0,0,0,0.42), rgba(255,220,160,0.05) 55%, rgba(0,0,0,0.36));
+}
+#opening, #opening * { box-sizing: border-box; }
+.op-pin {
+    position: sticky; top: var(--bar); height: calc(100vh - var(--bar)); min-height: 620px; overflow: hidden;
+    font-family: var(--font-body); color: #3f3f33;
+}
+
+/* The film's section fills the stage, at the size it has when it stands alone. */
+#opening:not(.no-print) .hero-film { position: absolute; inset: 0; height: auto; min-height: 0; z-index: 1; }
+#opening.is-back:not(.no-print) .hero-film { visibility: hidden; }
+
+/* The two canvases do not exist for the eye until the move begins. Everything is
+   drawn once in advance, WHILE THE FILM IS PLAYING, and for an evening those
+   practice draws flashed over it (Danny saw it, December 2026). */
+.op-gl, .op-ov { visibility: hidden; }
+#opening.is-ready.is-afoot :is(.op-gl, .op-ov) { visibility: visible; }
+
+/* the volume carries on from it, one book */
+#opening:not(.no-print) + .volume-board { padding-top: 0; }
+
+/* ---- the page ---- */
+.op-paper {
+    position: absolute; z-index: 0; top: var(--op-top); bottom: 0; left: var(--op-left); width: var(--op-width);
+    background: linear-gradient(90deg, #dfd4b7 0%, #f5eeda 5%, var(--leaf-paper) 40%,
+                #e3d8ba 43.4%, #cfc2a0 44%, #e3d8ba 44.6%, var(--leaf-paper) 49%, #f5eeda 95%, #dfd4b7 100%);
+    border: solid var(--edge); border-width: 1px 1px 0;
+    box-shadow: 0 0 64px rgba(0,0,0,0.6);
+}
+.op-gl, .op-ov { position: absolute; inset: 0; width: 100%; height: 100%; display: block; pointer-events: none; }
+.op-gl { z-index: 2; outline: none; }
+.op-ov { z-index: 3; }
+.is-set .op-gl { pointer-events: auto; }
+
+/* one name, not two: it leaves the map and settles as the page's heading */
+.op-title {
+    position: absolute; z-index: 5; left: 0; top: 0; margin: 0; white-space: nowrap;
+    transform-origin: 0 0; will-change: transform; visibility: hidden; pointer-events: none;
+    font: 500 clamp(2.9em, 7.4vw, 6.6em)/1.04 var(--font-display); letter-spacing: 0.085em; color: var(--evergreen);
+}
+.op-title span {
+    display: inline-block; --lit: var(--halo, 1);
+    text-shadow: 0 0 34px rgba(247,244,236,calc(0.92 * var(--lit))), 0 0 14px rgba(247,244,236,calc(0.98 * var(--lit)));
+}
+.op-title i { font-style: normal; }
+
+/* ---- the left page ---- */
+.op-left, .op-day {
+    position: absolute; z-index: 4; pointer-events: none;
+    left: calc(var(--op-left) + var(--op-pad)); width: calc(var(--op-gutter) - var(--op-left) - var(--op-pad) * 2);
+}
+.op-left { top: 0; height: calc(var(--op-line-y) - 26px); }
+.op-words {
+    position: absolute; left: 0; right: 0; top: calc(var(--op-top) + clamp(82px, 13.5vh, 152px));
+    opacity: 0; transform: translateY(10px); transition: opacity 0.25s, transform 0s 0.25s;   /* gone before the line unwinds across it */
+}
+.is-worded .op-words { opacity: 1; transform: none; transition: opacity var(--dur-travel) var(--ease-settle), transform 0.9s var(--ease-settle); }
+.is-open .op-words { opacity: 0; transition-duration: 0.3s; }
+.op-line { margin: 0; max-width: 31em; font-size: clamp(17px, 1.55vw, 31px); line-height: 1.42; text-wrap: balance; }
+.op-count {
+    display: flex; flex-wrap: wrap; gap: 4px 22px; margin: 20px 0 0;
+    font: 10.5px var(--font-display); letter-spacing: 0.2em; text-transform: uppercase; color: var(--brass-deep);
+}
+
+/* where it answers */
+.op-read { position: absolute; left: 0; right: 0; bottom: 0; }
+.r-rule {
+    height: 1px; margin-bottom: 14px; background: var(--brass); opacity: 0.75;
+    transform: scaleX(0); transform-origin: 100% 0; transition: transform 0.9s var(--ease-settle);
+}
+.is-set .r-rule { transform: none; }
+.r-in { opacity: 0; transition: opacity 0.5s; }
+.is-set .r-in { opacity: 1; }
+.r-name {
+    margin: 0; font: 600 clamp(19px, 1.5vw, 28px)/1.14 var(--font-display); color: var(--ink-deep);
+    display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
+}
+.r-date { margin: 5px 0 0; font-size: clamp(15px, 1.05vw, 19px); color: var(--ink-sub); overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.r-more, .d-more { margin: 7px 0 0; display: flex; flex-wrap: wrap; gap: 2px 18px; font-size: clamp(15px, 1.05vw, 19px); color: var(--ink-deep); }
+.r-more b, .d-more b { font-weight: 700; }
+.r-more i, .d-more i { font-style: italic; font-weight: 700; color: var(--ink-y, var(--brass-deep)); }
+.r-trail { display: block; width: 100%; height: clamp(84px, 21vh, 250px); margin-top: 18px; overflow: visible; }
+.r-trail path { fill: none; stroke: var(--ink-y); stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; }
+.r-door { position: absolute; left: 0; bottom: clamp(30px, 8vh, 110px); pointer-events: auto; }
+.r-door[hidden] { display: none; }
+
+/* the open day, unrolled across the left page */
+.op-day {
+    --at: calc(var(--op-top) + clamp(80px, 13.2vh, 150px));
+    top: var(--at); height: calc(var(--op-line-y) - 26px - var(--at));
+    display: flex; flex-direction: column; opacity: 0; visibility: hidden;
+}
+.is-open .op-day { pointer-events: auto; }
+.d-name { margin: 0; padding-right: 40px; font: 600 clamp(20px, 1.8vw, 34px)/1.14 var(--font-display); color: var(--ink-deep); text-wrap: balance; }
+.d-date { margin: 6px 0 0; font-size: clamp(15px, 1.1vw, 20px); color: var(--ink-sub); }
+.d-trail { flex: 1 1 0; min-height: 90px; margin: 10px 0 0; }
+.d-climb { flex: 0 0 clamp(74px, 13vh, 150px); margin: 0 0 16px; border-bottom: 1px solid var(--edge); }
+.d-foot { display: flex; align-items: center; gap: 14px; }
+.d-step { margin-left: auto; display: flex; gap: 4px; }
+.d-step button, .d-shut { padding: 6px; border: 0; border-radius: 4px; background: none; color: var(--ink-deep); line-height: 0; cursor: pointer; }
+.d-step svg, .d-shut svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+.d-step button:hover, .d-shut:hover { color: var(--brass-deep); }
+.d-shut { position: absolute; right: -6px; top: -2px; }
+
+/* ---- the tabs ----
+   The slips themselves are .ix-tab (keymap.css). Here is only where they hang,
+   and that they slide out from behind the page once the print is there. */
+.op-tabs {
+    position: absolute; z-index: 6; left: calc(var(--op-left) + var(--op-width)); width: 31px;
+    top: calc(var(--op-top) + 26px); height: calc(var(--op-line-y) - var(--op-top) - 52px); max-height: 500px;
+    display: flex; flex-direction: column; gap: 24px; overflow: hidden; pointer-events: none;
+}
+.op-tabs div { flex: 1 1 0; min-height: 0; display: flex; flex-direction: column; gap: 5px; }
+.op-tabs .ix-tab {
+    pointer-events: none; transform: translateX(-104%);
+    transition: transform 0.22s var(--ease-leave), width var(--dur-quick) var(--ease-settle);
+}
+.is-set .op-tabs .ix-tab { pointer-events: auto; transform: none; transition-duration: var(--dur-travel), var(--dur-quick); transition-timing-function: var(--ease-settle); }
+
+/* ---- the line, lying flat ---- */
+.op-line-flat {
+    position: absolute; z-index: 4; left: calc(var(--op-left) + var(--op-pad)); width: calc(var(--op-width) - var(--op-pad) * 2);
+    top: var(--op-line-y); height: var(--op-line-h); border-bottom: 1px solid var(--ink-deep);
+    opacity: 0; transition: opacity 0.8s; pointer-events: none;
+}
+.is-inking .op-line-flat { opacity: 1; }
+.is-set .op-line-flat { pointer-events: auto; }
+.op-line-flat canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; cursor: pointer; }
+.op-years { position: absolute; left: 0; right: 0; top: 100%; }
+.op-years button {
+    position: absolute; top: 3px; padding: 3px 0; border: 0; background: none; cursor: pointer;
+    white-space: nowrap; text-align: left; font: 14.5px var(--font-body); color: var(--ink-sub);
+}
+.op-years b { margin-right: 7px; font: 600 13px var(--font-display); letter-spacing: 0.06em; color: var(--ink-y); }
+.op-years button:hover span, .op-years button[aria-pressed=true] span { color: var(--ink-deep); }
+.op-years button[aria-pressed=true] b { text-decoration: underline; text-underline-offset: 4px; }
+.op-years .is-tight span { display: none; }
+/* the hike page's brass, in small */
+.op-knob { position: absolute; left: -11px; top: -10px; bottom: -1px; width: 22px; cursor: ew-resize; touch-action: none; }
+.op-knob::before {
+    content: ''; position: absolute; left: 9px; top: 6px; bottom: 0; width: 4px;
+    background: linear-gradient(90deg, var(--brass-lo), var(--brass-hi), var(--brass-lo)); box-shadow: 0 1px 3px rgba(60,45,20,0.4);
+}
+.op-knob::after {
+    content: ''; position: absolute; left: 0; top: -9px; width: 22px; height: 22px; border-radius: 50%;
+    background:
+        linear-gradient(90deg, transparent 7px, rgba(60,40,10,0.5) 7px 8.5px, transparent 8.5px 10.2px, rgba(60,40,10,0.5) 10.2px 11.8px,
+            transparent 11.8px 13.5px, rgba(60,40,10,0.5) 13.5px 15px, transparent 15px) 0 50%/100% 9px no-repeat,
+        radial-gradient(circle at 35% 30%, var(--brass-hi), var(--brass) 55%, var(--brass-lo));
+    box-shadow: 0 2px 6px rgba(60,45,20,0.45), inset 0 1px 1px rgba(255,240,200,0.6);
+}
+
+/* the one line of instruction, gone for good at the first ridge opened */
+.op-cue {
+    position: absolute; z-index: 4; left: var(--op-right-x); top: calc(var(--op-line-y) - 24px); transform: translateY(-100%);
+    margin: 0; width: 8.6em; font-size: 15px; font-style: italic; line-height: 1.3; color: var(--ink-sub);
+    opacity: 0; transition: opacity 0.8s; pointer-events: none;
+}
+.is-set .op-cue { opacity: 1; transition-delay: 1s; }
+#opening.has-opened .op-cue, #opening:not([data-mode=print]) .op-cue { opacity: 0; transition-delay: 0s; }
+.op-say { position: absolute; width: 1px; height: 1px; margin: 0; overflow: hidden; clip-path: inset(50%); }
+
+#opening :focus-visible { outline: 2px solid var(--ink); outline-offset: 3px; }
+#opening .op-gl:focus-visible { outline: none; }              /* it lights a ridge instead */
+#opening .ix-tab:focus-visible { outline-offset: -4px; }     /* outside it would be snipped off with the corners */
+
+/* ---- no WebGL2, or no data: the film and the volume, as they were ---- */
+#opening.no-print, .no-print .op-pin { position: static; height: auto; min-height: 0; }
+.no-print .hero-film { isolation: isolate; }                  /* its layers count up to 800, and the menu bar stands over them all */
+.no-print .op-pin > :not(.hero-film) { display: none; }
+
+@media (max-height: 760px) {
+    .op-line { font-size: 16.5px; line-height: 1.38; }
+    .op-count { margin-top: 12px; }
+}
+/* Below the breakpoint the book is closed (keymap.css), so this page has no gutter
+   either, and there is no desk beside it to hang a tab on: the slips lie just
+   inside the edge instead, tucked under it from the other side. */
+@media (max-width: 1180px) {
+    .op-paper { background: var(--leaf-paper); }
+    .op-tabs { left: auto; right: calc(100% - var(--op-left) - var(--op-width)); filter: drop-shadow(0 0 1.5px rgba(60,45,20,0.55)); }
+    .op-tabs div { align-items: flex-end; }
+    .op-tabs .ix-tab {
+        transform: translateX(104%); background: linear-gradient(270deg, #cdbf9b 0, #ddd1b1 5px, #e3d8ba 100%);
+        clip-path: polygon(6px 0, 100% 0, 100% 100%, 6px 100%, 0 calc(100% - 7px), 0 7px);
+    }
+    .op-tabs .ix-tab.is-on { background: linear-gradient(270deg, #dfd4b7 0, #f5eeda 7px, var(--paper-card) 100%); }
+}
+/* one page wide: the words, then the print, and the answer under it */
+.is-narrow .op-title span { letter-spacing: 0.02em; }
+.is-narrow .op-words { top: calc(var(--op-top) + 68px); }
+.is-narrow .op-day { --at: calc(var(--op-top) + 76px); }
+.is-narrow .op-line { font-size: 16px; line-height: 1.34; }
+.is-narrow .op-count { margin-top: 10px; }
+.is-narrow .op-words { margin-right: 24px; }                      /* clear of the tabs, as is the open day */
+.is-narrow .op-day { width: calc(var(--op-gutter) - var(--op-left) - var(--op-pad) * 2 - 24px); }
+.is-narrow .r-trail, .is-narrow .op-cue { display: none; }
+
+@media (prefers-reduced-motion: reduce) { #opening *, #opening *::before { transition: none !important; } }

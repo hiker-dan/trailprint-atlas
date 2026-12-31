@@ -25,7 +25,8 @@
 
     const inner = document.createElement('div');
     inner.className = 'ix-in';
-    const topOf = el => el.getBoundingClientRect().top;
+    const bar = document.getElementById('top-bar-container').offsetHeight;    // it stays at the top of the window
+    const topOf = el => el.getBoundingClientRect().top - bar;
 
     const tabs = plates.map((plate, i) => {
         const title = plate.querySelector('.p-title');

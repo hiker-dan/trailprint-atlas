@@ -1455,7 +1455,7 @@ const plateItems = [], plateDots = [];
         // The same dots as the sheet, viewpoints included, newest on top.
         pd.outings.slice().sort((a, b) => +a.trail_id.slice(4) - +b.trail_id.slice(4)).forEach(h => {
             const [cx, cy] = pr([h.longitude, h.latitude]);
-            const dot = svgEl('circle', { class: 'plate-dot', cx, cy, r: 3.6 / sc,
+            const dot = svgEl('circle', { class: 'plate-dot', 'data-id': h.trail_id, cx, cy, r: 3.6 / sc,
                 'stroke-width': 1.4 / sc, fill: yearColor(yearOf(h.trail_id)) });
             psvg.appendChild(dot);
             plateDots.push(dot);
@@ -3319,6 +3319,7 @@ const DBG = { S2, S4, D, QEND, TAIL_S, Z_OFFSET, Z_SPAN, HANDOFF_Z, PITCH0, SWEE
 // never own a copy of the choreography, or the video and the live map would
 // drift apart the first time a beat is retuned.
 const globeQuiet = () => !globe || (globe.loaded() && globe.areTilesLoaded());
+let dotsLifted = false;
 const API = {
     // the whole film's tiles into the browser cache, awaitable
     warm: () => warmFlight(),
@@ -3356,6 +3357,26 @@ const API = {
     duration: QEND * D,
     // Resolves once the film is loaded, warmed and standing on its first frame.
     ready,
+    // THE HAND-OVER TO THE TRAILPRINT (scripts/trailprint.js), which begins on
+    // this film's finished sheet. Three things and no more: end the showing,
+    // where every hike's dot stands in the hero, { trail_id: [x, y] }, and take
+    // the dots off the sheet while they are being drawn over there.
+    finish: () => { if (booted && running) { cancelAnimationFrame(raf); land(); } },
+    stations: () => {
+        const at = {}, box = host.getBoundingClientRect();
+        PLACES.forEach(r => { const p = atlasMap.project(r.p); at[r.h.trail_id] = [p.x, p.y]; });
+        host.querySelectorAll('.plate-dot').forEach(c => {      // the inset plates have the last word
+            const b = c.getBoundingClientRect();
+            at[c.dataset.id] = [b.left + b.width / 2 - box.left, b.top + b.height / 2 - box.top];
+        });
+        return at;
+    },
+    lift: off => {
+        if (off === dotsLifted) return;
+        dotsLifted = off;
+        ['place-dot', 'place-ring'].forEach(id => atlasMap.setLayoutProperty(id, 'visibility', off ? 'none' : 'visible'));
+        host.querySelectorAll('.plate-dot').forEach(c => { c.style.visibility = off ? 'hidden' : ''; });
+    },
     // The cutting room's instruments hang off these; the homepage sets none.
     onFrame: fn => { onFrame = fn; },
     onStage: fn => { onStage = fn; },

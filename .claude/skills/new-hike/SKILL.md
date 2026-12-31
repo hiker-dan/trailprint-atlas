@@ -1,6 +1,6 @@
 ---
 name: new-hike
-description: Add a hike to the Atlas end to end — run the entry wizard, then finish the five things it deliberately leaves owed (USGS elevation correction, summit_elevation, the almanac, the land its page stands up, and the drafted field-guide prose). Use when Danny has dropped a GPX and photos into intake/, or asks to "add a hike", "log a hike", "enter the new hike", or when a record is missing its description.
+description: Add a hike to the Atlas end to end — run the entry wizard, then finish the six things it deliberately leaves owed (USGS elevation correction, summit_elevation, the almanac, its place in The Film, the land its page stands up, and the drafted field-guide prose). Use when Danny has dropped a GPX and photos into intake/, or asks to "add a hike", "log a hike", "enter the new hike", or when a record is missing its description.
 ---
 
 # Adding a hike to the Atlas
@@ -23,7 +23,8 @@ are his, and several are judgement calls (miles, difficulty, hike type, the trip
 
 What it does write: the record at the top of `hikes.json` (a textual splice, so existing records
 stay byte-identical), the GPX into `data/trails/`, the photos to Cloudinary, a `TRIP_STARS` entry
-in `scripts/config.js` if the hike joins a starless trip, and a rebuild of `trails.geojson`.
+in `scripts/config.js` if the hike joins a starless trip, and a rebuild of `trails.geojson`. It also runs `build-film.py`, so the hike
+is already in The Film, without its weather.
 
 ## Step 2 — The elevation correction the wizard cannot do
 
@@ -67,7 +68,13 @@ true, and it reads "High Point" through `summitLabel()`.
 ```bash
 python3 tools/build-almanac.py               # weather + sunrise/sunset + on-trail window
 python3 tools/build-countries.py             # self-guarding; catches a new country for free
+python3 tools/build-film.py                  # its place in The Film, now that the weather is here
 ```
+
+`build-film.py` decides by itself whether the hike gets a stop: the latest hike always does, and so does one with a friend who
+is not in The Film yet. Tell Danny whether it did, and pass on any line that says `no longer a stop` or `STILL OWED`. If he wants
+it otherwise, that is one line in `data/film-stops.txt` (the file explains itself) and the same command again. Commit
+`data/film.json` with the hike.
 
 ## Step 5 — The land its map stands up
 
@@ -138,7 +145,7 @@ is for what he can't see cheaply.)
 - Let the wizard's own `build-trails.py` run stand as final. It is provisional by construction.
 - Type a `summit_elevation` by hand from anything but `ground-elevations.json`'s `high_ft`.
 - Hand-edit `trails.geojson`, `elevations.json`, `ground-elevations.json`, `almanac.json`,
-  `countries.json` or `atlas-frame.json`. Change the source and rebuild.
+  `film.json`, `countries.json` or `atlas-frame.json`. Change the source and rebuild.
 - Write in `notes`.
 - Re-sort `hiked_with` at display time — the wizard stores it alphabetically, pages render it in
   file order.

@@ -35,6 +35,7 @@ The mechanical work, exactly to the Atlas's conventions:
     order and formatting of the existing records (description/flora/fauna
     are left empty — Claude drafts those in-session for your review)
   - rebuilds data/trails.geojson and data/tracks via tools/build-trails.py
+  - gives the hike its place in The Film via tools/build-film.py
   - verifies everything (valid JSON, unique id, GPX parses, every image
     live on Cloudinary) and prints a checklist
 
@@ -60,6 +61,8 @@ import sys
 import time
 import xml.etree.ElementTree as ET
 from datetime import datetime, timedelta, timezone
+
+from safe_files import read_json
 
 REPO_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 INTAKE_DIR = os.path.join(REPO_ROOT, "intake")
@@ -948,6 +951,17 @@ def execute(record, plan, creds):
             print(result.stderr.strip())
         checklist.append(("trail lines rebuilt (trails.geojson and data/tracks)", result.returncode == 0))
 
+        # 4b. The Film. Its skyline needs only the GPX, so the hike can join now. The
+        # tool says what is still owed (the weather, always, at this point), and it is
+        # run again when Claude finishes the hike. So what counts here is one thing:
+        # did the hike get its row?
+        subprocess.run([sys.executable, os.path.join(REPO_ROOT, "tools", "build-film.py")],
+                       capture_output=True, text=True)
+        film = read_json(os.path.join(REPO_ROOT, "data", "film.json"), missing={"stops": [], "hikes": {}})
+        joined = record["trail_id"] in film["hikes"]
+        checklist.append(("The Film has this hike" + (", and stops for it" if record["trail_id"] in film["stops"] else "")
+                          if joined else "The Film does not have this hike yet; Claude's part will add it", joined))
+
     # 5. Tuck the processed intake files away (nothing is deleted).
     done_dir = os.path.join(INTAKE_DIR, f"processed-{record['trail_id']}")
     os.makedirs(done_dir, exist_ok=True)
@@ -1001,7 +1015,7 @@ def main():
         tag, pid = plan["trip_star"]
         print(f'  register {pid} as the trip star for "{tripname(tag)}" (scripts/config.js)')
     if plan["gpx_source"]:
-        print("  rebuild data/trails.geojson")
+        print("  rebuild data/trails.geojson, and give the hike its place in The Film")
     print("  (description / flora / fauna stay empty — Claude drafts them with you)")
 
     if dry_run:
@@ -1037,7 +1051,7 @@ def main():
 
     print("\n--- Next steps ---")
     print("  1. Ask Claude to finish this hike: its true heights, the weather, the land its map")
-    print("     stands up, and the description / flora / fauna for your review.")
+    print("     stands up, its day in The Film, and the description / flora / fauna for your review.")
     print(f"  2. Check the page in the preview: http://localhost:8765/hike.html?id={record['trail_id']}")
     print("  3. When it looks right, commit.")
     sys.exit(0 if ok else 1)

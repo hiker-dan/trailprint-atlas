@@ -1,6 +1,6 @@
 ---
 name: rebuild-data
-description: Rebuild the Atlas's generated data files (elevations, trails.geojson, almanac, country silhouettes, the land files) in the one order that produces correct output. Use after adding or changing a hike, after replacing a GPX, or whenever a generated file is suspected stale. Also use when asked to "rebuild the data", "re-run the generators", or "regenerate trails/elevations/almanac", "make the land for this hike".
+description: Rebuild the Atlas's generated data files (elevations, trails.geojson, almanac, country silhouettes, the land files, The Film's file) in the one order that produces correct output. Use after adding or changing a hike, after replacing a GPX, or whenever a generated file is suspected stale. Also use when asked to "rebuild the data", "re-run the generators", or "regenerate trails/elevations/almanac", "make the land for this hike", "rebuild the film's file", "add or drop a stop in The Film".
 ---
 
 # Rebuilding the Atlas's derived data
@@ -14,14 +14,19 @@ These files are **generated**. None may be hand-edited; all are committed.
 | `data/elevations.json` | `build-trails.py` | (same run) |
 | `data/tracks/<trail_id>.json` | `build-trails.py` | (same run) what each hike page draws from |
 | `data/almanac.json` | `build-almanac.py` | a hike is added, its GPX is replaced, or its date changes (**moved coordinates need flags, see below**) |
-| `data/skies.json` | `build-almanac.py` | (same run) that day's weather hour by hour, for the light on a standing land |
+| `data/skies.json` | `build-almanac.py` | (same run) that day's weather hour by hour, for the light on a standing land and the sky in The Film |
+| `data/film.json` | `build-film.py` | a hike with a GPX is added, a GPX is replaced, a trip star changes in `config.js`, or Danny edits `data/film-stops.txt` |
 | `data/lands/NN.land` | `build-lands.py` | a hike with a GPX is added; a GPX is **replaced**, or a hike gains a `gpx_skip` |
 | `data/lands.json` | `build-lands.py`, `check-lands.py` | (same run) which hikes may stand up, and why the others may not |
 | `assets/countries.json` | `build-countries.py` | a hike lands in a **new country** |
 | `assets/atlas-frame.json` | `build-countries.py` | (same run) |
 
 `data/intro-film.json` is also generated, but by the film pipeline — see "The film" below. It is
-not part of a routine rebuild.
+not part of a routine rebuild. Do not mix the two up: `film.json` is **The Film**, the page where the whole trail is one line;
+`intro-film.json` is the opening film on the home page.
+
+`data/film-stops.txt` is **Danny's own list**, never generated: a hike to add as a stop, one to drop, or another photograph for one.
+The tool only reads it. Change it when he asks for a stop by name, then run `build-film.py`.
 
 ## A replaced GPX is noticed on its own
 
@@ -29,22 +34,23 @@ Each row in `ground-elevations.json` keeps a short fingerprint of the recording 
 Swap a GPX, or add a `gpx_skip` to a hike, and the plain command asks for that trail's heights again.
 `build-almanac.py` re-reads every hike's walking hours on every run, and asks for the weather again
 when a hike's date has changed. `build-lands.py` takes the STANDING tab off that hike at once and makes its land
-again. The one thing none of them can see is a moved position on the record:
+again, and `build-film.py` draws its skyline again. The one thing none of them can see is a moved position on the record:
 `--only tta_NN --force`, on the first two tools for a viewpoint, on the almanac for a trailhead.
 
 If the hike is a summit, copy the new `high_ft` into `summit_elevation` afterwards. No tool does.
 
 ## The order is load-bearing
 
-Run these **in this order**, from the repo root. All but the last are stdlib-only Python; the land
-recipe builds its own private one the first time.
+Run these **in this order**, from the repo root. The first four are stdlib-only Python; the last two
+share a private one, which builds itself the first time.
 
 ```
 python3 tools/correct-elevations.py     # 1. ask USGS what the ground truly is
 python3 tools/build-trails.py           # 2. GPX -> trails.json/.geojson + elevations.json + tracks/
 python3 tools/build-almanac.py          # 3. one Open-Meteo call per new hike
 python3 tools/build-countries.py        # 4. no-op unless a new country appeared
-python3 tools/build-lands.py            # 5. no-op unless a hike is owed a land; about 2 minutes each, 9 at worst
+python3 tools/build-film.py             # 5. seconds; reads what 2 and 3 wrote
+python3 tools/build-lands.py            # 6. no-op unless a hike is owed a land; about 2 minutes each, 9 at worst
 ```
 
 **Why 1 must precede 2:** a GPX's coordinates are accurate, but its `<ele>` is GPS altitude and
@@ -79,7 +85,11 @@ The US is deliberately excluded from the silhouettes (it is drawn state by state
 `assets/blank-us-map.svg`), but it *is* included in the atlas frame, because a dot in California
 has to land on something.
 
-**Step 5 comes last.** The recipe reads the GPX itself, but the check it ends with stands each new land up on the real
+**Step 5 follows 2 and 3** because it reads the heights, the walking hours and the weather. It makes only what is owed, prints
+every stop with the reason for it, and ends with what is still owed. Run too early, it says which tool to run first. A hike with
+no skyline yet is simply not in The Film, so nothing here holds a hike up either.
+
+**Step 6 comes last.** The recipe reads the GPX itself, but the check it ends with stands each new land up on the real
 hike page, beside what steps 1 to 3 wrote. If one of those is missing it names the tool to run and leaves the hike flat.
 
 ## The land
@@ -115,6 +125,8 @@ Traps already paid for, in full in `tools/land/README.md`:
 - `build-trails.py` — takes no arguments; always rebuilds all its outputs, and leaves a track file alone when nothing in it changed.
 - `build-lands.py` — makes what is owed; `--only tta_NN` makes one again from the downloads already here, and adding
   `--force` asks the map services afresh. A replaced GPX needs neither. `check-lands.py` takes `--only` too.
+- `build-film.py` — makes what is owed; `--only tta_NN` draws one again; `--check` says whether the file is up to date and
+  writes nothing. The stops are worked out afresh on every run, so none is ever set by hand in the file.
 - `build-countries.py` — `--force`, and `--wide`. The first hike in a new country redraws the home
   page's small shared map too, re-centred and smaller, so **look at the home page after one**. It stops
   and says so when the walked countries span more than half the globe: how that should look is Danny's
@@ -149,6 +161,6 @@ silent at build time.
 
 ## Never
 
-- Hand-edit any file in the table above. Change the source (`hikes.json`, a GPX) and rebuild.
+- Hand-edit any file in the table above. Change the source (`hikes.json`, a GPX, `film-stops.txt`) and rebuild.
 - Run `build-trails.py` before `correct-elevations.py`.
 - Commit a rebuild without checking `git diff --stat` first.

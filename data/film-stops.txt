@@ -1,0 +1,14 @@
+# My list for The Film.
+#
+# The Film already chooses its stops by a rule: the first hike, the latest, the first of each year,
+# the hike behind each trip's opening photo, the longest, the most climbing, the highest,
+# and enough others that every friend appears. This list only changes what the rule chose.
+#
+# One hike to a line. If I walked it more than once, add the month and the year.
+#
+#   add   Runyon Canyon, May 2027
+#   drop  Hidden Valley, November 2022
+#   use   Kagel Mountain via Dillon Divide photo 2      (its second photo, instead of the one chosen)
+#
+# Then run:  python3 tools/build-film.py        (or ask Claude to)
+

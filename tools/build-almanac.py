@@ -32,16 +32,19 @@ and doing it here means the page has nothing left to work out:
     utc_offset             seconds, so the GPX's UTC clock can be read locally
     tz                     the trailhead's zone name, so the offset can be checked
 
-data/skies.json is the raw material for one thing only: the light on a hike
-page's standing land, and the words beside its sun. Twenty-four values each, one
-for every hour of the day on the TRAIL's clock:
+data/skies.json is the day hour by hour. Two things read it: the light on a hike
+page's standing land, with the words beside its sun, and The Film, which takes a
+day's sky and what the walkers wear from it. Twenty-four values each, one for
+every hour of the day on the TRAIL's clock:
 
     cloud   how much of the sky is covered, in percent, low cloud counting most
     f, mph  temperature and wind
     mm      rain, and `snow` (0 to 1, falling or lying). Left out of a dry day
+    fall    snow in the air (0 to 1), and `fog` (0 to 1): damp air under low
+            cloud. Only The Film draws these two. Left out of a day without them
 
 It is a file of its own because every hike page waits for almanac.json, and only
-the land needs this. Viewpoints have no land, so they are not in it.
+the land and The Film need this. Viewpoints have no trail, so they are not in it.
 
 USAGE
 -----
@@ -103,7 +106,7 @@ API = ('https://archive-api.open-meteo.com/v1/archive'
        '?latitude={lat}&longitude={lon}&start_date={d}&end_date={d2}'
        '&daily=temperature_2m_max,sunrise,sunset'
        '&hourly=weathercode,temperature_2m,cloudcover_low,cloudcover_mid,cloudcover_high'
-       ',precipitation,windspeed_10m,snowfall,snow_depth'
+       ',precipitation,windspeed_10m,snowfall,snow_depth,relativehumidity_2m'
        '&temperature_unit=fahrenheit&windspeed_unit=mph&timezone=auto')
 
 
@@ -234,6 +237,10 @@ def condense(data):
     return out
 
 
+def share(v):
+    return min(1, max(0, v))
+
+
 def condense_sky(data):
     """The day hour by hour, on the trail's own clock. None if the day is thin.
 
@@ -263,8 +270,11 @@ def condense_sky(data):
         'mph': [round(r['windspeed_10m']) for r in rows],
         'mm': [round(r['precipitation'], 1) for r in rows],
         'snow': [round(min(1, r['snowfall'] / .3 + (.6 if r['snow_depth'] > .03 else 0)), 1) for r in rows],
+        'fall': [round(min(1, r['snowfall'] / .5), 1) for r in rows],
+        'fog': [round(share((r['relativehumidity_2m'] - 74) / 16)
+                      * share((r['cloudcover_low'] / 100 - .35) / .5), 2) for r in rows],
     }
-    return {k: v for k, v in sky.items() if k not in ('mm', 'snow') or any(v)}
+    return {k: v for k, v in sky.items() if k not in ('mm', 'snow', 'fall', 'fog') or any(v)}
 
 
 def on_trail_window(hike):

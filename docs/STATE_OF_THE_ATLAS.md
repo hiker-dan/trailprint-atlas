@@ -386,6 +386,7 @@ stays as it is until Danny is happy with it. Copy the version he approved; do no
    That is 26 stops and shows 11 of 19 friends. Four more bring in everyone: Hidden Valley (June
    2022), Kagel Mountain, Tee Pee Trail (March 2026) and Ferndell to Griffith. 30 stops, 4 minutes
    23 seconds, measured. New hikes join by themselves, and Danny can add or drop any hike by name.
+   *(Built 30 December 2026: `tools/build-film.py` writes `data/film.json`, and his list is `data/film-stops.txt`.)*
 2. **How long?** It opens on the best days and stays near 5 minutes. When it would pass 5, older
    years give up stops, but never a friend's only one. Every hike (about 8 minutes) is one press away.
 3. **Sound?** None. It can be a job of its own later.

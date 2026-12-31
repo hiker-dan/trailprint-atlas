@@ -372,6 +372,55 @@ itself still wears the old system (problem 7 above). The redesign arc is therefo
 
 ---
 
+### The Interactive Map becomes two: The Film and The Map  *(planned 30 Dec 2026)*
+
+One menu entry, two tabs. **The Film** is for watching: the whole trail as one line, walked in
+one take. **The Map** is for wandering. The Film is built first, as its own page, and `map.html`
+stays as it is until Danny is happy with it. Copy the version he approved; do not redesign it.
+
+**His three answers (30 December 2026)**
+
+1. **Which hikes get a proper stop?** A rule chooses, plus enough hikes that every friend appears.
+   The rule: the first hike, the latest, the first of each year, the hike behind each trip's
+   opening photo (`TRIP_STARS`, picked by hand), the longest, the most climbing and the highest.
+   That is 26 stops and shows 11 of 19 friends. Four more bring in everyone: Hidden Valley (June
+   2022), Kagel Mountain, Tee Pee Trail (March 2026) and Ferndell to Griffith. 30 stops, 4 minutes
+   23 seconds, measured. New hikes join by themselves, and Danny can add or drop any hike by name.
+2. **How long?** It opens on the best days and stays near 5 minutes. When it would pass 5, older
+   years give up stops, but never a friend's only one. Every hike (about 8 minutes) is one press away.
+3. **Sound?** None. It can be a job of its own later.
+
+**Where each part of today's player goes.** Danny decided every row on 30 December 2026: The Map
+keeps its thin timeline, and everything else marked as going, goes.
+
+| Today on `map.html` | Goes to | What changes |
+|---|---|---|
+| The expedition (Begin, Resume) | The Film | Trails no longer draw themselves on the real map, and the dashed travel lines go. The opening film still draws the journeys from home. |
+| Play and pause | The Film | Same job. The "expedition is paused" reminder goes. |
+| Previous and next | The Film | One hike at a time, also for visitors who turn motion off. |
+| The timeline | Both | The Film has its own, along the foot. The Map keeps today's thin ribbon, because The Film cannot show the map as it stood in 2023. The approved picture of The Map has no ribbon, so this is the one place to depart from it. |
+| Chapter names | Stay as trip names | On trip pages and on a hike's sheet. Chapter numbers, "Back Home" and the title slides go. |
+| The plaque (green strip) | The Film's caption | Name, date, place, company. The door to the hike page goes with it. Miles and climb are not in the film's caption; the hike's sheet has them. |
+| Totals in the strip | The Map's Filters card | "Showing 20 of 123 outings", with the miles added. |
+| "Play from here" on a sheet | A door to that day in The Film | Needs a film address that opens at one day. |
+| Playing only a filtered set | Goes | The Film plays the best days or every hike, not one year alone. |
+| The 10 viewpoints | The Map | They have no trail, so they were never in The Film. |
+| Links to a trip, state, country or hike (`?trip=`, `?state=`, `?country=`, `?sheet=`) | The Map | Every old link lands where it does today, without the player's buttons. |
+| `?leg=`, `?cinema=`, the hidden year slider | Go | Testing hooks and a leftover no visitor sees. |
+
+Search, filters, the key, the basemaps, the places row and the hike's sheet all stay on The Map.
+
+**Two older jobs.** "Fix the map's expedition when you pause, step or drag" and "Open the map
+closer, with a solid card" were both finished on 27 December. The closer opening stays on The Map.
+Nothing more should be spent on the old player, and "Let the map's expedition cross the Pacific
+the short way" is not needed once the player is gone.
+
+**The ground is cleared.** The map code nothing used any more came out by itself: the old field
+card, the remembered camera, the `?restore=land` arrival, the flying camera and
+`trail-renderer.js`. For the split to pick up: the hidden year slider is still written to on
+every frame, and three functions in `atlas-chain.js` are never called from outside
+(`scrollToTime`, `focusTripAt`, `tripAtTime`).
+
 ### G. Park Badges  *(the trophy case)*
 47 unique `location` values are waiting. Park type derives from `location` via a
 `parkTypeOf()` helper (same pattern as `isViewpoint()`) — no new field,

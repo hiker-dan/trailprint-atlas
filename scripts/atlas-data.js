@@ -188,6 +188,17 @@ function formatHikeDate(dateStr, options = { year: 'numeric', month: 'long', day
     return new Date(dateStr).toLocaleDateString('en-US', { ...options, timeZone: 'UTC' });
 }
 
+/**
+ * Formats long-form hike text (descriptions, notes, flora/fauna) for HTML display:
+ * converts **bold** markers to <strong> and newlines to <br>.
+ */
+function formatHikeText(text) {
+    if (!text) return '';
+    return String(text)
+        .replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>')
+        .replace(/\n/g, '<br>');
+}
+
 /** The numeric part of a trail_id ("tta_43" -> 43). Ids are assigned in the
  * order hikes happened, so they order same-day hikes (multi-hike trip days). */
 function hikeNumber(hike) {

@@ -2,21 +2,21 @@
  * The Interactive Map — rebuilt July 2026 around three ways of moving:
  *
  *   RANGER-LED  — "Begin the expedition": cinema mode. The floating chrome
- *                 fades away, the camera flies outing to outing in the order
- *                 they were walked, trails inking onto the land as time
- *                 advances, and each landing docks the trail's field card at
- *                 the left edge — never over the trail itself.
+ *                 fades away and the outings play in the order they were
+ *                 walked, each trail inking itself onto the land. The camera
+ *                 never flies: it cuts behind the parchment, then holds still.
  *   SELF-LED    — pause anywhere (or just grab the map, which pauses it for
  *                 you) and step the legs with the arrows at your own pace.
- *   OFF-TRAIL   — the classic free map: pan, zoom, click, filter. The
- *                 timeline is grabbable here too: scrub it and the Atlas
- *                 un-inks back to any moment in its history.
+ *   OFF-TRAIL   — the classic free map: pan, zoom, filter, and click a trail
+ *                 to raise its sheet. The timeline is grabbable here too:
+ *                 scrub it and the Atlas un-inks back to any moment in its
+ *                 history.
  *
  * One state drives everything: nowT, the moment the map is showing. The
  * timeline sets it, the expedition advances it, and trails whose first hike
  * came after it simply aren't on the land yet.
  *
- * Requires config.js, atlas-data.js, trail-renderer.js.
+ * Requires config.js, atlas-data.js.
  */
 
 const map = L.map('map', { zoomControl: false }).setView([39.82, -98.58], 5);
@@ -241,7 +241,7 @@ document.getElementById('pane-basemap').addEventListener('click', e => {
 // ===========================================================================
 let allHikesData = [];          // trail groups (hikes grouped by trail_name)
 let allTrailGeometries = {};
-let layerReferences = {};       // trail_name -> { layer, firstT, row, bounds }
+let layerReferences = {};       // trail_name -> its ink, markers, register row and bounds (buildTrailRef)
 let iconNudges = {};
 let legs = [];                  // every visible hike, chronological — the expedition's flight plan
 let t0 = 0, t1 = 1;             // the timeline's ends (first & last hike)
@@ -272,12 +272,12 @@ let pendingFocusState = FOCUS_STATE || FOCUS_COUNTRY;
  */
 const ATLAS_FRAME = { paddingTopLeft: L.point(60, 84), paddingBottomRight: L.point(60, 130) };
 
-// A sheet arrival (?sheet= / ?restore=land) or a chapter arrival (?trip=)
+// A sheet arrival (?sheet=) or a chapter arrival (?trip=)
 // frames its own camera; the boot's whole-Atlas fit must stand down or it
 // would shove the camera back out to the wide view.
 let pendingSheetBoot = (() => {
     const p = new URLSearchParams(window.location.search);
-    return Boolean(p.get('sheet') || p.get('restore') === 'land' || p.get('trip'));
+    return Boolean(p.get('sheet') || p.get('trip'));
 })();
 
 /** Frame one collected place: a US state abbreviation, or a whole country. */
@@ -359,7 +359,7 @@ Promise.all([fetchHikes(), fetchTrailGeometries().catch(() => ({}))])
         bootSpine(data);
         // the resting console previews the newest outing (a live named card, not
         // the blank ledger) so the deck reads as a preview from first paint. A
-        // ?leg/?sheet/?restore boot below overrides it with its own hike.
+        // ?leg or ?sheet boot below overrides it with its own hike.
         if (legs.length) previewPlaque(legs[legs.length - 1].h);
         if (FOCUS_STATE || FOCUS_COUNTRY) zoomToTerritory(FOCUS_STATE || FOCUS_COUNTRY);
         pendingFocusState = '';
@@ -387,19 +387,14 @@ Promise.all([fetchHikes(), fetchTrailGeometries().catch(() => ({}))])
             // &dbg=1: expose the landed zoom to headless checks via the title
             if (params.get('dbg')) document.title = `z${map.getZoom()} shot${shotOfLeg[ix]} legs${shots[shotOfLeg[ix]].legIxs.length}`;
         }
-        // ?restore=land: the hike page's return door — put the land back
-        // exactly as it stood when the visitor stepped through to the log.
-        if (params.get('restore') === 'land' && LEG_PARAM === null) {
-            if (restoreLandState()) { pendingSheetBoot = false; return; }
-        }
         // ?sheet=tta_NN: arrive straight onto a risen sheet (a shared link).
         // replaceState, not push — the arrival IS the first history entry.
         const SHEET_PARAM = params.get('sheet');
         if (SHEET_PARAM && hikesById[SHEET_PARAM] && LEG_PARAM === null) {
             // The browser's own back button is a full reload of this URL, so
             // it must behave exactly like the return chip: if the handshake
-            // matches this sheet, the whole moment comes back — timeline
-            // position, basemap, everything — not just the risen sheet.
+            // matches this sheet, the whole moment comes back (timeline
+            // position and basemap), not just the risen sheet.
             const hs = freshLandState();
             if (hs && hs.sheet === SHEET_PARAM && restoreLandState()) { pendingSheetBoot = false; return; }
             const h = hikesById[SHEET_PARAM];
@@ -421,7 +416,7 @@ Promise.all([fetchHikes(), fetchTrailGeometries().catch(() => ({}))])
         console.error('Error loading map data:', error);
         showMapLost();
     })
-    // `finally`, not a last line above: the restore paths return early, and the
+    // `finally`, not a last line above: the restore path returns early, and the
     // land should still appear when the records do not.
     .finally(() => setBasemap(currentBasemap));
 
@@ -644,7 +639,7 @@ function makeStampIcon(hike, vec, gold, isVp) {
 function attachTrailInteractions(layer, trailName) {
     layer.on('click', () => {
         // the same click bubbles on to the map, whose handler would
-        // immediately close the card we're about to open — swallow it
+        // immediately lower the sheet we're about to raise — swallow it
         suppressMapClick = true;
         setTimeout(() => { suppressMapClick = false; }, 0);
         focusTrail(trailName);
@@ -657,8 +652,7 @@ function buildTrailRef(hikesForTrail) {
     const ref = {
         name: trailName, group: hikesForTrail, row: null,
         nudgeX: iconNudges[trailName] || 0,
-        visits: [], markers: [], sig: null, msig: null,
-        firstT: Math.min(...hikesForTrail.map(h => new Date(h.date_completed).getTime()))
+        visits: [], markers: [], sig: null, msig: null
     };
     [...hikesForTrail].sort(compareHikesChrono).forEach(h => {
         const col = yearColorOf(h);
@@ -1212,104 +1206,10 @@ function sieveTrailList() {
     none.textContent = shown ? '' : `No trail or place by that name${filterLabel ? ' within your filters' : ''}`;
 }
 
-// ===========================================================================
-// The field card — one docked home for trail information in every mode.
-// It replaces the old anchored popups: instead of a box floating over the
-// trail, the card holds the map's left edge and the camera frames the trail
-// in the open space beside it, so information and geography never fight.
-// ===========================================================================
-const CARD_BANNER_TRANSFORM = 'w_600,h_300,c_fill,q_auto,f_auto';
-const CARD_BLUR_TRANSFORM = 'w_40,h_20,c_fill,q_auto:low,e_blur:300,f_auto';
-const fieldCardEl = document.getElementById('field-card');
-let cardTrailName = null;
 let suppressMapClick = false;       // a trail click also bubbles to the map
 
-function cardBannerPhotoId(sortedHikes) {
-    const withPhoto = sortedHikes.find(h => h.images && h.images.length > 0);
-    return withPhoto ? withPhoto.images[0] : null;
-}
-
-/**
- * currentHike (optional) pins the card to one specific outing — the
- * expedition passes the leg's hike so the stats and highlighted date stamp
- * belong to that day, not just the latest visit.
- */
-function buildFieldCardHtml(hikesForTrail, currentHike) {
-    const sorted = [...hikesForTrail].sort(compareHikesChronoDesc);
-    const rep = currentHike || sorted[0];
-    const yearColor = ATLAS_CONFIG.COLOR_MAP[hikeYear(rep).toString()] || ATLAS_CONFIG.DEFAULT_COLOR;
-    const isVp = rep.hike_type === 'Viewpoint';
-    const bannerPhotoId = cardBannerPhotoId(sorted);
-    let bannerHtml;
-    if (bannerPhotoId) {
-        const photoUrl = cloudinaryUrl(bannerPhotoId, CARD_BANNER_TRANSFORM);
-        const blurUrl = cloudinaryUrl(bannerPhotoId, CARD_BLUR_TRANSFORM);
-        bannerHtml = `
-            <div class="fc-banner" style="background-color: ${yearColor};">
-                <img class="fc-banner-blur" src="${blurUrl}" alt="" aria-hidden="true">
-                <img class="fc-banner-photo" src="${photoUrl}" alt="${rep.trail_name}">
-                <span class="fc-kind">${rep.hike_type}</span>
-            </div>`;
-    } else {
-        bannerHtml = `
-            <div class="fc-banner fc-banner-fallback" style="background-color: ${yearColor};">
-                ${atlasStampSvg(rep.hike_type)}
-                <span class="fc-kind">${rep.hike_type}</span>
-            </div>`;
-    }
-    const statsHtml = isVp
-        ? `<div class="fc-vp-note">A scenic stop along the way. No miles inked.</div>`
-        : `<div class="fc-stats">
-                <div class="fc-stat"><span class="num">${rep.miles}</span><span class="cap">Miles</span></div>
-                <div class="fc-stat"><span class="num">${rep.elevation_gain.toLocaleString()}</span><span class="cap">Ft Gain</span></div>
-                <div class="fc-stat"><span class="num">${rep.difficulty}</span><span class="cap">Difficulty</span></div>
-            </div>`;
-    const withHtml = (rep.hiked_with && rep.hiked_with.length)
-        ? `<div class="fc-with">With ${rep.hiked_with.join(', ')}</div>`
-        : (rep.hike_size === 'Solo' ? `<div class="fc-with">Walked solo</div>` : '');
-    const verb = isVp ? 'Visited' : 'Hiked';
-    const visitsLabel = sorted.length > 1 ? `${verb} ${sorted.length} times &mdash; pick a day` : `${verb} on`;
-    const stampsHtml = sorted.map(h =>
-        `<a class="fc-stamp${currentHike && h.trail_id === currentHike.trail_id ? ' current' : ''}" href="hike.html?id=${h.trail_id}">${formatHikeDate(h.date_completed, { month: 'short', day: 'numeric', year: 'numeric' })}</a>`
-    ).join('');
-    return `
-        <button class="fc-close" type="button" title="Close">&#10005;</button>
-        ${bannerHtml}
-        <div class="fc-body">
-            <div class="fc-title">${rep.trail_name}</div>
-            <div class="fc-loc">${rep.location} &bull; ${rep.region}</div>
-            ${statsHtml}
-            ${withHtml}
-            <div class="fc-visits">
-                <span class="fc-visits-label">${visitsLabel}</span>
-                <div class="fc-stamps">${stampsHtml}</div>
-            </div>
-            <a class="fc-open-log" href="hike.html?id=${rep.trail_id}">Open the Field Log &rarr;</a>
-        </div>`;
-}
-
-function showFieldCard(hikesForTrail, currentHike) {
-    const trailName = hikesForTrail[0].trail_name;
-    cardTrailName = trailName;
-    const rep = currentHike || [...hikesForTrail].sort(compareHikesChronoDesc)[0];
-    const yearColor = ATLAS_CONFIG.COLOR_MAP[hikeYear(rep).toString()] || ATLAS_CONFIG.DEFAULT_COLOR;
-    fieldCardEl.style.setProperty('--fc-color', yearColor);
-    fieldCardEl.innerHTML = buildFieldCardHtml(hikesForTrail, currentHike);
-    fieldCardEl.classList.add('show');
-    const photo = fieldCardEl.querySelector('.fc-banner-photo');
-    if (photo) {
-        if (photo.complete && photo.naturalWidth) photo.classList.add('loaded');
-        else photo.addEventListener('load', () => photo.classList.add('loaded'), { once: true });
-    }
-    fieldCardEl.querySelector('.fc-close').addEventListener('click', () => closeFieldCard());
-    spotlightTrailName = trailName;
-    applySpotlight();
-    markActiveRow(trailName);
-}
-
-function closeFieldCard() {
-    cardTrailName = null;
-    fieldCardEl.classList.remove('show');
+/** No trail singled out: every one at full strength, no row marked in the finder. */
+function clearSpotlight() {
     spotlightTrailName = null;
     applySpotlight();
     markActiveRow(null);
@@ -1323,16 +1223,15 @@ function markActiveRow(trailName) {
 
 // ===========================================================================
 // THE SHEET — the light table's quick glance, risen over the land
-// (The Continuous Expedition, stage 1). Free-exploration clicks raise it in
-// place of the old docked field card: the camera frames the trail into the
-// strip the sheet leaves open, the land stays alive behind it (the acetate
-// walks a marker on the real trail out there), and lowering it returns the
-// camera to where it stood. ?sheet=tta_NN keeps every risen sheet shareable.
+// (The Continuous Expedition, stage 1). Clicking a trail raises it: the camera
+// frames the trail into the strip the sheet leaves open, the land stays alive
+// behind it (the acetate walks a marker on the real trail out there), and
+// lowering it leaves you where you are. ?sheet=tta_NN keeps every risen sheet
+// shareable.
 // ===========================================================================
 const sheetRiseEl = document.getElementById('sheet-rise');
 const sheetBodyEl = document.getElementById('ms-sheet');
 let sheetHikeId = null;          // trail_id of the hike the sheet is showing
-let sheetCameraBefore = null;    // where the land stood before the first raise
 let sheetWalker = null;          // the acetate's marker on the land
 let elevProfiles = null;         // data/elevations.json, asked for on first raise
 
@@ -1543,21 +1442,13 @@ function raiseSheet(ref, hike, { instant = false, pushUrl = true, cold = false }
         || sorted[sorted.length - 1];
     // not just while playing: a step still landing would move the land under the sheet
     if (mode === 'expedition') haltPlayback();
-    closeFieldCard();
+    clearSpotlight();
 
     // Opening a hike is "go to this hike": the map's moment moves to it, in
     // EITHER direction (backward too, not only to lay a future trail's ink), so
     // the timeline marker — expanded and condensed — the reveal, the preview,
     // and the resume point all land on this hike. That's what makes leafing
     // around feel live and makes "play from here" a continuation, not a jump.
-    // Remember where the land stood so "lower the sheet" can return there —
-    // but only for a live click. A COLD raise (a page boot: a shared ?sheet=
-    // link, or the return-from-log restore) has no meaningful "before": the
-    // map is showing the wide default at that instant, and capturing it would
-    // fling the camera out to the whole continent on lower. Cold raises set
-    // this explicitly (the restore, from the saved handshake) or leave it null
-    // (a deep link), so lowering simply stays framed on the trail.
-    if (!sheetHikeId && !cold) sheetCameraBefore = { center: map.getCenter(), zoom: map.getZoom() };
     sheetHikeId = rep.trail_id;
     if (typeof AtlasChain !== 'undefined') AtlasChain.setLocked(true);   // timeline goes static while reading
     dismissResumeHint();
@@ -1632,7 +1523,7 @@ function raiseSheet(ref, hike, { instant = false, pushUrl = true, cold = false }
         // prime the deck's preview so closing the sheet reveals this hike (name
         // and all), not a stale card from wherever the playhead last sat
         previewPlaque(rep);
-        frameLayer(ref, { instant: true, padding: pad });
+        frameLayer(ref, pad);
         commit();
     };
     if (!instant && cameraWillMove(ref, pad)) {
@@ -1655,9 +1546,9 @@ function openVisit(h, opts) {
 }
 
 /**
- * Lowers the sheet. restoreCamera returns the land to where it stood before
- * the first raise (the pull + Esc); a bare-land click lowers in place, since
- * that click usually means "let me look around here".
+ * Lowers the sheet and leaves you exactly where you are, on the hike you opened,
+ * to explore or pick another to resume from. (It used to fly back to where you
+ * were before, which yanked you off an earlier hike whose ink had rolled back.)
  */
 function lowerSheet({ pushUrl = true } = {}) {
     if (!sheetHikeId) return;
@@ -1668,14 +1559,8 @@ function lowerSheet({ pushUrl = true } = {}) {
     sheetRiseEl.classList.remove('up');
     document.body.classList.remove('sheet-open');
     if (sheetWalker) { map.removeLayer(sheetWalker); sheetWalker = null; }
-    spotlightTrailName = null;
-    applySpotlight();
-    markActiveRow(null);
+    clearSpotlight();
     if (pushUrl) syncSheetUrl(null);
-    // Lowering leaves you exactly where you are — on the hike you opened — to
-    // explore or pick another to resume from. (The old "fly back to where you
-    // were before" yanked you off an earlier hike whose ink had rolled back.)
-    sheetCameraBefore = null;
 }
 
 window.addEventListener('popstate', (e) => {
@@ -1690,22 +1575,14 @@ window.addEventListener('popstate', (e) => {
 
 /**
  * The handshake with the full hike page. Stepping through to the Field Log
- * photographs the land as it stands — camera, moment, basemap, risen sheet —
- * and the hike page's "Return to the Land" door hands it back via
- * map.html?restore=land, which restores all of it exactly.
+ * notes the moment, the basemap and the risen sheet. The way back, whether that
+ * page's door or the browser's own Back, is map.html?sheet=, and when the sheet
+ * it names is the one noted here, all three are put back as they were.
  */
 function saveLandState() {
     try {
-        const c = map.getCenter();
-        // preSheet: where the land stood BEFORE this sheet rose, so a lowered
-        // sheet on the restored page returns to the same spot the live map
-        // would have — not the wide boot default.
-        const pre = sheetCameraBefore
-            ? { lat: sheetCameraBefore.center.lat, lng: sheetCameraBefore.center.lng, zoom: sheetCameraBefore.zoom }
-            : null;
         sessionStorage.setItem('atlasLandState', JSON.stringify({
-            lat: c.lat, lng: c.lng, zoom: map.getZoom(),
-            basemap: currentBasemap, inkIx, sheet: sheetHikeId, preSheet: pre, at: Date.now()
+            basemap: currentBasemap, inkIx, sheet: sheetHikeId, at: Date.now()
         }));
     } catch (e) { /* private-mode storage refusal only costs the shortcut */ }
 }
@@ -1735,15 +1612,7 @@ function restoreLandState() {
     }
     if (s.sheet && hikesById[s.sheet] && layerReferences[hikesById[s.sheet].trail_name]) {
         const h = hikesById[s.sheet];
-        // cold raise: don't let it capture the wide boot view as the return
-        // camera — restore the TRUE pre-sheet spot from the handshake instead,
-        // so "lower the sheet" returns to where the visitor was roaming, not
-        // out to the whole continent. No preSheet (they'd deep-linked in) means
-        // lowering just stays framed on the trail.
         raiseSheet(layerReferences[h.trail_name], h, { instant: true, pushUrl: false, cold: true });
-        sheetCameraBefore = s.preSheet
-            ? { center: L.latLng(s.preSheet.lat, s.preSheet.lng), zoom: s.preSheet.zoom }
-            : null;
         history.replaceState({ ...history.state, sheet: h.trail_id }, '',
             location.pathname + '?sheet=' + h.trail_id);
         // Belt and braces: the boot used to run an ANIMATED whole-Atlas fit
@@ -1755,12 +1624,10 @@ function restoreLandState() {
         const assertFrame = () => {
             if (sheetHikeId !== h.trail_id) return;
             const ref = layerReferences[h.trail_name];
-            if (ref) frameLayer(ref, { instant: true, padding: sheetFramePadding() });
+            if (ref) frameLayer(ref, sheetFramePadding());
         };
         setTimeout(assertFrame, 350);
         setTimeout(assertFrame, 1200);
-    } else if (typeof s.lat === 'number') {
-        map.setView([s.lat, s.lng], s.zoom, { animate: false });
     }
     return true;
 }
@@ -1770,8 +1637,8 @@ function restoreLandState() {
 // it scrubs nowT and un-inks the land; clicking a mark raises that sheet. The
 // deck's year-banded scrub retires; its plaque + transport stay as the console.
 // The chain is self-contained: map.js only plugs into it at these seams —
-// bootSpine (init), syncScrub (scrollToTime), applyReveal (setReveal),
-// restoreLandState (scrollToTime), start/endExpedition (forceOpen).
+// bootSpine (init), syncScrub and restoreLandState (scrollToHike), applyReveal
+// (setReveal), setCinema (forceOpen), raiseSheet and lowerSheet (setLocked).
 // ===========================================================================
 function bootSpine(hikes) {
     if (typeof AtlasChain === 'undefined' || !document.getElementById('atlas-chain')) return;
@@ -1822,16 +1689,8 @@ function scrubRevealToTime(t, trailId) {
     updateDeck();
 }
 
-// --- Framing: fit a trail into the open space beside the card + deck.
-//     Every frame precedes a card, so the left padding always reserves its
-//     column — the trail centers itself in the space that remains. ---
+// --- Framing: fit a trail into the strip of land the risen sheet leaves open. ---
 const FRAME_MAX_ZOOM = 16;   // free-mode clicks frame as close as the expedition's shots
-function cardFramePadding() {
-    return {
-        paddingTopLeft: L.point(356, 76),
-        paddingBottomRight: L.point(46, 140)
-    };
-}
 
 /** The bounds a trail (or viewpoint) will be framed to. */
 function refTargetBounds(ref) {
@@ -1845,51 +1704,24 @@ function refTargetBounds(ref) {
     return null;
 }
 
-/**
- * Frames a target. Flight durations are distance-aware (Leaflet's own flyTo
- * pacing): neighboring trails are a quick hop, cross-country legs take a
- * longer, statelier arc. It does NOT warm the tiles: asking in the same instant
- * the camera moves gains nothing, so a caller with time to spare warms first.
- * Returns 'noop' when the camera is already there, so callers can skip
- * waiting for a moveend that will never come.
- */
-function frameLayer(ref, { instant = false, padding = null } = {}) {
-    const b = refTargetBounds(ref);
-    if (!b) return false;
-    const pad = padding || cardFramePadding();
-    const opts = { ...pad, maxZoom: FRAME_MAX_ZOOM };
-    if (map._getBoundsCenterZoom) {
-        const cz = map._getBoundsCenterZoom(b, opts);
-        if (map.getZoom() === cz.zoom && map.getCenter().distanceTo(cz.center) < 2) return 'noop';
-    }
-    if (instant) map.fitBounds(b, { ...opts, animate: false });
-    else map.flyToBounds(b, opts);
-    return true;
-}
-
-/** Will framing this trail actually move the camera? (Same test frameLayer uses
-    for its 'noop' — pulled out so a caller can decide to dim the ink BEFORE it
-    frames, without a stale dim flickering on a hike that's already on screen.) */
+/** Will framing this trail actually move the camera? A sheet blinks behind the
+    paper only when it will: there is nothing to hide on a hike already on screen. */
 function cameraWillMove(ref, padding) {
     const b = refTargetBounds(ref);
     if (!b) return false;
     if (!map._getBoundsCenterZoom) return true;
-    const cz = map._getBoundsCenterZoom(b, { ...(padding || cardFramePadding()), maxZoom: FRAME_MAX_ZOOM });
+    const cz = map._getBoundsCenterZoom(b, { ...padding, maxZoom: FRAME_MAX_ZOOM });
     return map.getZoom() !== cz.zoom || map.getCenter().distanceTo(cz.center) >= 2;
 }
 
-// --- The ink pane: always at full -------------------------------------------
-// The trail ink used to be dimmed and faded around live camera flights. Now that
-// navigation cuts behind the veil (blinkTo) — the map only ever reappears once
-// it's finished — there is no in-flight dim to manage: the ink simply stays at
-// full. endInkFlight() is kept as a cheap belt-and-suspenders reset the
-// expedition's entry/reset call, guaranteeing a render never lands faint.
-function inkPane() { return map.getPane('mainTrailPane'); }
-function endInkFlight() {
-    const p = inkPane();
-    p.style.transition = 'none';
-    p.style.opacity = '1';
-    p.style.willChange = 'auto';
+/**
+ * Frames a trail in one cut, never a flight. It does NOT warm the tiles: asking
+ * in the same instant the camera moves gains nothing, so a caller with time to
+ * spare warms first.
+ */
+function frameLayer(ref, padding) {
+    if (!cameraWillMove(ref, padding)) return;
+    map.fitBounds(refTargetBounds(ref), { ...padding, maxZoom: FRAME_MAX_ZOOM, animate: false });
 }
 
 // --- Tile warming: pull tiles into the browser's cache BEFORE they're needed
@@ -1939,7 +1771,7 @@ function warmTilesAt(center, zoom, spread = 1) {
     and each ranger leg during its dwell). */
 function prefetchTiles(bounds, fitOpts) {
     if (!bounds || !map._getBoundsCenterZoom) return;
-    const target = map._getBoundsCenterZoom(bounds, fitOpts || { ...cardFramePadding(), maxZoom: FRAME_MAX_ZOOM });
+    const target = map._getBoundsCenterZoom(bounds, fitOpts);
     warmTilesAt(target.center, Math.round(target.zoom), 1);
 }
 
@@ -1953,10 +1785,9 @@ function prefetchTiles(bounds, fitOpts) {
 // the network, and no amount of speculation removes it — see the note at the
 // top of this file.
 
-/** Click a trail (on the map or in the register): spotlight + card + frame. */
+/** Click a trail (on the map or in the finder): raise its sheet, which handles
+    the halt, the time-walk, the spotlight and the frame. */
 function focusTrail(trailName) {
-    // clicking a trail (or a finder row) raises its sheet over the land —
-    // the sheet handles the halt, the time-walk, the spotlight, the frame
     const ref = layerReferences[trailName];
     if (!ref) return;
     raiseSheet(ref);
@@ -2026,7 +1857,6 @@ const havKm = (a, b) => {
 const bearing8 = (a, b) => ['east', 'northeast', 'north', 'northwest', 'west', 'southwest', 'south', 'southeast']
     [Math.round((Math.atan2(b[0] - a[0], (b[1] - a[1]) * Math.cos(a[0] * Math.PI / 180))) / (Math.PI / 4) + 8) % 8];
 const monthOfHike = h => { const d = new Date(h.date_completed); return `${MONTH_NAMES[d.getUTCMonth()]} ${d.getUTCFullYear()}`; };
-const lastLegAt = t => { let ix = -1; for (let i = 0; i < legs.length; i++) { if (legs[i].t <= t) ix = i; else break; } return ix; };
 const yearColorOf = h => ATLAS_CONFIG.COLOR_MAP[String(hikeYear(h))] || ATLAS_CONFIG.DEFAULT_COLOR;
 
 function setCinema(on) {
@@ -2524,8 +2354,7 @@ async function playFrom(ix, alreadyFramed = false) {
 async function startExpedition() {
     if (!legs.length) return;
     lowerSheet();
-    closeFieldCard();
-    endInkFlight();               // enter the tour with the ink at full, never a stray free-mode dim
+    clearSpotlight();
     cancelRun(); const tk = expToken;
     mode = 'expedition';
     playing = true;
@@ -2673,8 +2502,7 @@ function resetExpedition() {
     setThreads(false);
     legIx = -1;
     setCinema(false);
-    endInkFlight();               // a fresh render always lands with the ink at full
-    closeFieldCard();
+    clearSpotlight();
     restPlaque();
 }
 
@@ -2748,12 +2576,12 @@ async function settleJump(ix) {
 const takeTheWheel = () => { if (playing || stepTarget !== null || stepLanding) haltPlayback(); };
 map.on('dragstart', takeTheWheel);
 map.getContainer().addEventListener('wheel', takeTheWheel, { passive: true });
-// A click on bare land closes the card (a click on a trail is swallowed above).
+// A click on bare land lowers the sheet (a click on a trail is swallowed above).
 map.on('click', () => {
     if (suppressMapClick) { suppressMapClick = false; return; }
     // a click on bare land lowers the sheet IN PLACE — that click usually
     // means "let me look around here", so the camera stays put
-    if (!playing) { lowerSheet(); closeFieldCard(); }
+    if (!playing) { lowerSheet(); clearSpotlight(); }
 });
 document.addEventListener('keydown', e => {
     // a browser shortcut, or someone typing in the finder (which has its own Esc)
@@ -2762,7 +2590,7 @@ document.addEventListener('keydown', e => {
         // what is on top goes first: a trip arrival has a sheet open over the film
         if (sheetHikeId) lowerSheet();
         else if (mode === 'expedition') endExpedition();
-        else closeFieldCard();
+        else clearSpotlight();
         return;
     }
     if (mode !== 'expedition') return;
@@ -2993,7 +2821,7 @@ function setupEventListeners() {
         if (e.relatedTarget && !finder.contains(e.relatedTarget)) finder.classList.remove('open');
     });
 
-    // Finder rows: focus the trail — same card, same framing as a map click.
+    // Finder rows: raise the trail's sheet, exactly as a map click does.
     document.getElementById('trail-list-container').addEventListener('click', (e) => {
         const listItem = e.target.closest('.trail-list-item');
         if (!listItem) return;
@@ -3017,8 +2845,7 @@ function setupEventListeners() {
         holdLegId = null;
         applyReveal();
         setPlaque(legs[ix].h);
-        // scrubbing behind an open card or sheet un-inks its trail — let it go too
-        if (cardTrailName && layerReferences[cardTrailName] && layerReferences[cardTrailName].firstLegIx > inkIx) closeFieldCard();
+        // scrubbing behind an open sheet un-inks its trail — let it go too
         if (sheetHikeId && legIndexById[sheetHikeId] !== undefined && legIndexById[sheetHikeId] > inkIx) {
             lowerSheet();
         }

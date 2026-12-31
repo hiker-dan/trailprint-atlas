@@ -111,16 +111,6 @@ const ATLAS_CONFIG = {
     })(),
     DEFAULT_COLOR: '#7f8c8d',
 
-    // --- Map icon file (in assets/icons/) per hike type ---
-    ICON_MAP: {
-        "Overnight Trip": "overnight-trip-icon.png",
-        "Day Trip": "day-trip-icon.png",
-        "Day Hike": "day-hike-icon.png",
-        "Car Camping": "car-camping-icon.png",
-        "Backpacking": "backpacking-icon.png",
-        "Viewpoint": "viewpoint-icon.png"
-    },
-
     // --- Hand-drawn stamp per hike type (July 2026): fine-line SVG glyphs in
     // the engraved-atlas style, replacing the gen-1 PNG pins on the map page.
     // Values are the inner markup of a 24x24 viewBox; render via atlasStampSvg()

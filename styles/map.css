@@ -2,10 +2,10 @@
    The Trailprint Atlas — Interactive Map (rebuilt July 2026)
    The map is the page: full-bleed under the nav, every control floating
    on it as an Atlas-crafted card. Three modes (ranger-led, self-led,
-   off-trail) share one deck + timeline at the foot of the map. Trail info
-   lives in the field card docked at the left edge — the old postcard
-   popups' craft, rehoused so it never covers the trail. Ranger mode is
-   cinema: everything but the deck and the card fades away.
+   off-trail) share one deck + timeline at the foot of the map. Clicking a
+   trail raises its sheet at the right edge, and the camera frames the trail
+   in the land the sheet leaves open. Ranger mode is cinema: everything but
+   the deck and the timeline fades away.
    Nothing here is set under 10px (Danny, December 2026). The search box,
    the tabs and the deck keep their heights, because the opening view is
    framed around them: make one taller and the land may step back a zoom.
@@ -426,72 +426,6 @@ a.deck-chapter:hover { color: #fff; border-bottom-color: #fff; }
     transition: stroke-opacity 1.5s ease, stroke-width 1.5s ease, stroke 1.5s ease;
 }
 
-/* --- The field card: the postcard craft, docked at the map's left edge.
-       One consistent home in every mode — it never covers the trail, which
-       frames itself in the open space to the card's right. --- */
-.field-card {
-    left: 14px; top: 50%; width: 302px;
-    max-height: calc(100% - 180px); overflow-y: auto; overflow-x: hidden;
-    border-left: 5px solid var(--fc-color, var(--trail-green));
-    opacity: 0; pointer-events: none; z-index: 1100;
-    transform: translateY(-50%) translateX(-20px);
-    transition: opacity 0.45s ease, transform 0.45s cubic-bezier(0.16, 1, 0.3, 1);
-}
-.field-card.show { opacity: 1; pointer-events: auto; transform: translateY(-50%) translateX(0); }
-.fc-close {
-    position: absolute; top: 8px; right: 8px; z-index: 5;
-    width: 26px; height: 26px; border: none; border-radius: 50%; cursor: pointer;
-    background: rgba(30, 26, 18, 0.45); color: #fff; font-size: 12px; line-height: 1;
-    transition: background-color 0.15s ease;
-}
-.fc-close:hover { background: rgba(30, 26, 18, 0.75); }
-.fc-banner { position: relative; height: 138px; overflow: hidden; background-color: var(--mist); border-radius: 7px 7px 0 0; }
-.fc-banner .fc-banner-blur {
-    position: absolute; top: 0; left: 0; width: 100%; height: 100%;
-    object-fit: cover; filter: blur(10px); transform: scale(1.12);
-}
-.fc-banner .fc-banner-photo {
-    position: relative; width: 100%; height: 100%; object-fit: cover; display: block;
-    opacity: 0; transition: opacity 0.35s ease-in-out;
-}
-.fc-banner .fc-banner-photo.loaded { opacity: 1; }
-.fc-banner-fallback { height: 96px; display: flex; align-items: center; justify-content: center; }
-/* photo-less trails show their stamp in paper ink on the year-color field */
-.fc-banner-fallback .stamp-glyph { width: 54px; height: 54px; color: #fffdf6; }
-.fc-banner-fallback .stamp-halo { display: none; }
-.fc-kind {
-    position: absolute; left: 10px; bottom: 8px;
-    background: rgba(255, 253, 246, 0.92); color: var(--evergreen);
-    font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.12em;
-    padding: 3px 9px; border-radius: 999px;
-}
-.fc-body { padding: 13px 16px 15px; }
-.fc-title { font-family: var(--font-display); letter-spacing: 0.02em; font-size: 20px; line-height: 1.15; color: var(--evergreen); margin-bottom: 2px; }
-.fc-loc { font-size: 13px; font-style: italic; color: var(--stone); margin-bottom: 10px; }
-.fc-stats { display: flex; gap: 16px; margin-bottom: 11px; }
-.fc-stat .num { display: block; font-family: var(--font-display); font-size: 20px; font-weight: 700; line-height: 1.1; color: var(--trail-green); }
-.fc-stat .cap { font-size: 10px; text-transform: uppercase; letter-spacing: 0.1em; color: var(--gravel); }
-.fc-vp-note { font-size: 12.5px; font-style: italic; color: var(--gravel); margin-bottom: 11px; }
-.fc-with { font-size: 12px; color: var(--stone); margin: -3px 0 11px; }
-.fc-visits-label { display: block; font-size: 10px; text-transform: uppercase; letter-spacing: 0.1em; color: var(--gravel); margin-bottom: 5px; }
-.fc-stamps { display: flex; flex-wrap: wrap; gap: 6px; }
-a.fc-stamp {
-    display: inline-block; border: 1.5px dashed var(--trail-green); border-radius: 4px;
-    padding: 2px 8px; font-size: 12px; font-weight: 700; color: var(--trail-green);
-    text-decoration: none; transform: rotate(-1.2deg);
-    transition: background-color 0.15s ease, color 0.15s ease;
-}
-a.fc-stamp:nth-child(even) { transform: rotate(1deg); }
-a.fc-stamp:hover { background-color: var(--trail-green); color: #fff; }
-a.fc-stamp.current { background-color: var(--trail-green); color: #fff; }
-a.fc-open-log {
-    display: block; margin-top: 12px; padding: 8px 10px;
-    background-color: var(--trail-green); color: #fff; text-align: center;
-    font-size: 13px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.06em;
-    border-radius: 6px; text-decoration: none; transition: background-color 0.15s ease;
-}
-a.fc-open-log:hover { background-color: #3d684a; text-decoration: none; }
-
 /* Attribution stays subtle on parchment */
 .leaflet-control-attribution { background: rgba(255, 253, 246, 0.75) !important; font-size: 10px !important; }
 /* The credits (and the zoom buttons above them) stand clear of the chain, which
@@ -554,9 +488,9 @@ body.sheet-open .control-rail { opacity: 0; pointer-events: none; transition: op
 /* the timeline is the Atlas's spine — a raised sheet must never chop it in
    half. While reading, the chain rides OVER the sheet as its slim year-ink
    ribbon (Danny: "let the timeline sit on top"), running unbroken across the
-   foot of the screen. It stays tucked — scrubbing is disabled while a sheet is
-   up, so it never needs to expand under it — while its dots stay clickable to
-   leaf between hikes. */
+   foot of the screen. It is locked while a sheet is up (setLocked in
+   atlas-chain.js): it does not open, scrub or answer a click on its dots, it
+   only marks where in time you are standing. */
 body.sheet-open .atlas-chain { z-index: 2100; height: 13px; }
 
 /* the resume cue: a quiet top-centre nudge shown only after you step off the

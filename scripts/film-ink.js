@@ -18,6 +18,10 @@ const FilmInk = (() => {
     /* ---- colours: '#rrggbb' or [r, g, b], 0 to 255 ---- */
     const rgb = c => Array.isArray(c) ? c : [1, 3, 5].map(i => parseInt(c.slice(i, i + 2), 16));
     const mix = (a, b, t) => { const A = rgb(a), B = rgb(b); return A.map((v, i) => v + (B[i] - v) * t); };
+    const css = (c, a = 1) => { const q = rgb(c); return `rgba(${q[0] | 0},${q[1] | 0},${q[2] | 0},${a})`; };
+
+    /** A number that is always the same for the same name, to roll a friend's own dice with. */
+    const seedOf = name => { let n = 7; for (const c of name) n = (n * 31 + c.charCodeAt(0)) % 99991; return n; };
 
     /* =========================================================================
        WHAT GROWS WHERE. Every tree, cactus, yucca and reed is one that was really
@@ -318,5 +322,5 @@ const FilmInk = (() => {
         return t;
     }
 
-    return { hash, rgb, mix, plantsAlong, plantSheet, SHEET, programs, texture };
+    return { hash, seedOf, rgb, css, mix, plantsAlong, plantSheet, SHEET, programs, texture };
 })();

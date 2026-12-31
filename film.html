@@ -18,7 +18,7 @@
     <meta property="og:image:height" content="630">
     <meta name="twitter:card" content="summary_large_image">
     <link rel="stylesheet" href="styles/base.css?v=aa26e0af"/>
-    <link rel="stylesheet" href="styles/film.css?v=84992096"/>
+    <link rel="stylesheet" href="styles/film.css?v=64b5ad51"/>
     <!-- where the photographs come from: the line is opened early, the first one is asked for as the walk begins -->
     <link rel="preconnect" href="https://res.cloudinary.com" crossorigin>
     <!-- Asked for at once, while the scripts are still arriving. Each address must
@@ -39,6 +39,7 @@
          scripts/film.js draws all of it. -->
     <main id="film" aria-label="The Film">
         <canvas class="f-gl" aria-hidden="true"></canvas>
+        <canvas class="f-walkers" aria-hidden="true"></canvas>
 
         <div class="f-card">
             <h1>Pull the thread</h1>
@@ -54,6 +55,11 @@
         </div>
 
         <p class="f-odo" aria-hidden="true"><b></b><span></span></p>
+
+        <div class="f-cast" role="group" aria-label="Who walks">
+            <button type="button" data-walkers="line" aria-pressed="true">The line</button>
+            <button type="button" data-walkers="animals" aria-pressed="false">The animals</button>
+        </div>
 
         <div class="f-deck">
             <div class="f-keys">
@@ -90,13 +96,20 @@
     <script src="scripts/config.js?v=23ef82a6"></script>
     <!-- Shared data layer -->
     <script src="scripts/atlas-data.js?v=1d9095c7"></script>
-    <!-- The Film: the print's own sums, then the plants, the days, the paint, the photographs, and the walk -->
+    <!-- The Film: the print's own sums, then the plants, the days, the paint, the photographs, the people, and the walk -->
     <script src="scripts/trailprint-wind.js?v=96983c87"></script>
-    <script src="scripts/film-ink.js?v=eed96e70"></script>
-    <script src="scripts/film-day.js?v=a2492181"></script>
+    <script src="scripts/film-ink.js?v=23757eb6"></script>
+    <script src="scripts/film-day.js?v=8ab5308f"></script>
     <script src="scripts/film-paint.js?v=c0064546"></script>
     <script src="scripts/film-photos.js?v=db537e4a"></script>
-    <script src="scripts/film.js?v=fa0b4f32"></script>
+    <script src="scripts/film-line.js?v=a95de2de"></script>
+    <script src="scripts/film-people.js?v=179e290e"></script>
+    <!-- The animals. A template keeps them from loading with the page: film.js asks for
+         them when somebody chooses them. They stand here so the stamper sees them. -->
+    <template id="film-animals">
+        <script src="scripts/film-animals.js?v=3442d018"></script>
+    </template>
+    <script src="scripts/film.js?v=c3308c53"></script>
     <!-- Shared script: active-page highlight (+ the credits slideshow) -->
     <script src="scripts/nav-updater.js?v=4dbeb428"></script>
 </body>

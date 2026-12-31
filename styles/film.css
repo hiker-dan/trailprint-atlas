@@ -23,11 +23,12 @@ body { margin: 0; font-family: var(--font-body); }
     color: #4a4a3c;
     -webkit-font-smoothing: antialiased;
 }
-.f-gl { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+:is(.f-gl, .f-walkers) { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.f-walkers { z-index: 2; pointer-events: none; }
 
 /* nothing is offered before there is something to press it for */
-.f-deck, .f-card, .f-odo, .f-cap { visibility: hidden; }
-#film.is-ready :is(.f-deck, .f-card, .f-odo, .f-cap) { visibility: visible; }
+.f-deck, .f-card, .f-odo, .f-cap, .f-cast { visibility: hidden; }
+#film.is-ready :is(.f-deck, .f-card, .f-odo, .f-cap, .f-cast) { visibility: visible; }
 
 /* --- the first page, over the print --- */
 .f-card {
@@ -48,6 +49,20 @@ body { margin: 0; font-family: var(--font-body); }
 }
 .f-odo b { font: 600 32px/1 var(--font-display); color: var(--ink-deep); font-variant-numeric: tabular-nums; }
 .f-odo span { font-size: 17px; }
+
+/* --- who walks --- */
+.f-cast {
+    position: absolute; z-index: 6; left: 50%; top: 10px; transform: translateX(-50%);
+    display: inline-flex; border: 1.5px solid var(--ink-deep); border-radius: 5px; overflow: hidden;
+    background: rgba(246, 238, 218, 0.86);
+}
+.f-cast button {
+    border: 0; padding: 8px 14px; cursor: pointer; background: none; color: var(--ink-deep);
+    font: 700 16px/1 var(--font-body); white-space: nowrap;
+}
+.f-cast button:hover { background: #e6dfc3; }
+.f-cast button[aria-pressed="true"] { background: var(--ink-deep); color: var(--paper-cream); }
+#film .f-cast button:focus-visible { outline-offset: -4px; }
 
 /* --- the day underfoot --- */
 .f-cap {
@@ -108,6 +123,7 @@ body { margin: 0; font-family: var(--font-body); }
     .f-cap .f-when, .f-cap .f-with { display: inline; }
     .f-cap .f-when::after { content: ". "; }
 }
+@media (max-width: 1180px) { .f-cast { top: 46px; } }
 @media (max-width: 899px) {
     .f-cap { max-width: none; right: 16px; bottom: 172px; font-size: 17px; }
     .f-card { bottom: 176px; padding-inline: 20px; }

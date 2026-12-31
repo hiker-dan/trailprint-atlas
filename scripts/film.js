@@ -23,6 +23,7 @@
  *   film-ink.js     the plants, and the tools they share
  *   film-paint.js   the programs on the graphics card
  *   film-photos.js  fetching the photographs, just before they are needed
+ *   film-people.js  who is along, and what they wear and do; film-line.js and film-animals.js draw them
  *   trailprint-wind.js   the print it opens on, the very same one as the home page's
  *
  * AN ADDRESS THAT OPENS AT ONE DAY: film.html?day=tta_47 walks into that day and
@@ -65,6 +66,7 @@ try {
    THE HIKES, in the order they were walked. A climb is kept as a shape between 0
    and 1, because how tall it stands depends on how much ground it is given.
    ============================================================================= */
+const visits = {};
 const HK = all.filter(h => film.hikes[h.trail_id] && heights[h.trail_id]).sort(compareHikesChrono).map((h, i) => {
     const feet = heights[h.trail_id], floor = Math.min(...feet), climb = Math.max(...feet) - floor;
     let e = feet.map(v => (v - floor) / (climb || 1));
@@ -73,6 +75,7 @@ const HK = all.filter(h => film.hikes[h.trail_id] && heights[h.trail_id]).sort(c
     const year = hikeYear(h), color = ATLAS_CONFIG.COLOR_MAP[String(year)] || ATLAS_CONFIG.DEFAULT_COLOR;
     return { i, h, id: h.trail_id, year, color, ink: rgb(color).map(v => v / 255), feet, floor, climb, e,
              steep: steps[Math.floor(e.length * .94)], mi: h.miles, len: h.miles * UPM,
+             visit: visits[h.trail_name] = (visits[h.trail_name] || 0) + 1,
              ...film.hikes[h.trail_id] };                     // sky, rise, photo, beside, named
 });
 const N = HK.length;
@@ -80,7 +83,9 @@ if (!N) return lost(RECORDS_LOST);
 let MILES = 0;
 for (const h of HK) { h.milesBefore = MILES; MILES += h.mi; }
 const newYear = i => i > 0 && HK[i].year !== HK[i - 1].year;
-const DAY = HK.map(({ h, hours, id }) => FilmDay.read(h, { almanac: almanac[id], sky: skies[id], photoHours: hours }));
+const FRIENDS = FilmPeople.friends(HK.map(({ h }) => h));
+const DAY = HK.map(({ h, i, hours, id, feet, visit }) => FilmDay.read(h, { almanac: almanac[id], sky: skies[id], photoHours: hours, feet,
+    first: h.hiked_with.filter(name => FRIENDS[name].first === i), again: visit > 1 }));
 /* the light over each day's walk, at thirteen moments through it */
 const DAYLIGHT = DAY.map(day => Array.from({ length: 13 }, (_, k) => FilmDay.light(day, k / 12)));
 
@@ -194,11 +199,9 @@ const inkAt = x => {
    THE PRINT the line is pulled out of: the home page's own, wound by the same
    file, with its split ridges and its New Year gaps.
    ============================================================================= */
-const visits = {};
 for (const h of HK) {
     const n = h.feet.length - 1;
     h.thick = f => { const v = clamp(f) * n, i = Math.min(n - 1, v | 0); return TMIN + (lerp(h.feet[i], h.feet[i + 1], v - i) - h.floor) * TK; };
-    h.visit = visits[h.h.trail_name] = (visits[h.h.trail_name] || 0) + 1;
     h.strands = strands(h.visit, h.len);
 }
 const PRINT = wind(HK.map(h => ({ mi: h.mi, T: h.thick, y: h.year, v: h.visit })));
@@ -285,6 +288,7 @@ function plan(kind) {
         const v = Math.min(t - arrive, HALT);
         return stop + SPEED * (v - v * v / 2 / HALT);
     };
+    const speedAt = t => t < UNROLLED ? 0 : t < arrive ? SPEED * Math.min(1, t - UNROLLED) : SPEED * Math.max(0, 1 - (t - arrive) / HALT);
     const tAt = x => clamp(UNROLLED + .5 + (x - start) / SPEED, UNROLLED, arrive);
     const T = arrive + HALT, cross = every ? 1.9 : 2.6;       // seconds for one photograph to crumble into the next
 
@@ -315,7 +319,7 @@ function plan(kind) {
     }
     light = light.map(L => soften(L, LIGHT_HZ * .5));
     const lightAt = t => { const v = clamp(t * LIGHT_HZ, 0, n - 1.001), j = v | 0; return light.map(L => L[j] + (L[j + 1] - L[j]) * (v - j)); };
-    return { T, arrive, cross, xAt, tAt, sceneAt, scenes, years, lightAt };
+    return { every, T, arrive, cross, xAt, tAt, speedAt, sceneAt, scenes, years, lightAt };
 }
 const share = (i, t) => clamp((TL.xAt(t) - HK[i].x0) / HK[i].wide);
 
@@ -437,9 +441,43 @@ function photosAt(t) {
 }
 
 /* =============================================================================
+   THE PEOPLE. They are drawn on a sheet of their own, over the picture. The line
+   comes first and the animals are one press away; the page remembers which.
+   ============================================================================= */
+const over = q('.f-walkers'), REMEMBERED = 'atlas-walkers';
+const people = FilmPeople.company({
+    canvas: over, hikes: HK, days: DAY, all: FRIENDS, speed: SPEED, soften, still: calm,
+    sets: {
+        line: async () => FilmLine,
+        // nobody pays for the animals until somebody asks for them
+        animals: () => new Promise((resolve, reject) => {
+            const script = document.createElement('script');
+            script.onload = resolve;
+            script.onerror = () => { script.remove(); reject(new Error('The animals did not load')); };
+            script.src = document.getElementById('film-animals').content.querySelector('script').getAttribute('src');
+            document.head.append(script);
+        }).then(() => FilmAnimals)
+    }
+});
+let walkers = 'line';
+try { if (localStorage.getItem(REMEMBERED) === 'animals') walkers = 'animals'; } catch { /* a private window may refuse */ }
+function cast(name) {
+    walkers = name;
+    root.querySelectorAll('.f-cast button').forEach(b => b.setAttribute('aria-pressed', b.dataset.walkers === name));
+    return people.walk(name).then(ask, error => { console.error(error); if (name !== 'line') cast('line'); });
+}
+root.querySelectorAll('.f-cast button').forEach(b => {
+    b.onclick = () => {
+        if (b.dataset.walkers === walkers) return;
+        cast(b.dataset.walkers);
+        try { localStorage.setItem(REMEMBERED, walkers); } catch { /* as above */ }
+    };
+});
+
+/* =============================================================================
    ONE PICTURE
    ============================================================================= */
-const LEAD = .40;                                             // where the walk stands across the window
+const LEAD = () => W < 700 ? .66 : .40;                       // where the walk stands across the window; on a phone, further along, to leave room for company
 const PAPER = [.965, .932, .855];
 let W = 0, H = 0, D = 1, sharp = 1.5, slow = 0, clock = 0;
 let words = [0, 0, 1, 1], wordsOn = 0, wordsUp = false;       // the paper kept bare for the caption
@@ -459,7 +497,7 @@ function draw(dt) {
     const trailY = Math.min(H * .615, W > 899 ? H * .945 - 272 : H);
     const wholeX = W * .90 / (LAST + 2300), wholeY = .46 * fit;
     const zx = Math.exp(lerp(Math.log(fit), Math.log(wholeX), oz)), zy = Math.exp(lerp(Math.log(fit), Math.log(wholeY), oz));
-    const near = clamp((zx - wholeX) / (fit - wholeX)), here = lerp(W * .05 + X * wholeX, W * LEAD, near);
+    const near = clamp((zx - wholeX) / (fit - wholeX)), here = lerp(W * .05 + X * wholeX, W * LEAD(), near);
     const eye = lerp(0, read(G_EYE, X) * .90, 1 - oz);
     const toX = x => here + (x - X) * zx, unX = x => X + (x - here) / zx;
     const toY = y => trailY + H * .05 * oz - (y - eye) * zy;
@@ -511,6 +549,7 @@ function draw(dt) {
         const unit = printScale();
         gl.uniform1f(print.U.unit, unit); gl.uniform1f(print.U.mile, UPM * unit);
         PRINTED.draw();
+        people.draw({ oz: 1 });
         return { X, stage };
     }
 
@@ -532,6 +571,7 @@ function draw(dt) {
         gl.bindVertexArray(sheet);
         gl.drawArrays(gl.TRIANGLES, 0, 3);
     }
+    people.draw({ t, dt, clock, W, H, D: over.width / W, X, fit, zx, oz, toX, toY, unX, ground, night, top, low, dark, ink: inkAt(X), onPhoto: up.come * (1 - up.gone) });
     return { X, stage, up };
 }
 
@@ -544,7 +584,7 @@ function drawRanges({ X, fit, trailY, eye, top, low, dark, strength, solid }) {
     const crests = RANGES.map(range => {
         const scale = 900 * fit / (900 + range.far * fit), base = trailY - range.up * fit;
         return { scale, y: Float32Array.from({ length: cols + 1 }, (_, i) => {
-            const wx = X + (i / cols * W - W * LEAD) / scale;
+            const wx = X + (i / cols * W - W * LEAD()) / scale;
             return base - scale * (read(G_HAZE, wx) + read(range.line, wx, RANGE_STEP) - eye);
         }) };
     });
@@ -564,7 +604,7 @@ function drawRanges({ X, fit, trailY, eye, top, low, dark, strength, solid }) {
         for (const [from, to] of parts[n]) {
             INKED.begin();
             for (let i = 0; i <= cols; i++) {
-                const x = i / cols * W, wx = X + (x - W * LEAD) / scale;
+                const x = i / cols * W, wx = X + (x - W * LEAD()) / scale;
                 lay2(x, from[i], from[i] - y[i], x, to[i], to[i] - y[i], wx * scale, c, deep * strength, KIND.RANGE, fade, X * scale);
             }
         }
@@ -827,7 +867,7 @@ function step(by) {
 /** Changes which days are stopped for, without losing the place. */
 function choose(kind) {
     const walking = t > TL.years[0].t1, i = TL.sceneAt(t).i;
-    cut = kind; TL = plan(cut); grown.clear(); paintStrip();
+    cut = kind; TL = plan(cut); people.plan(TL); grown.clear(); paintStrip();
     if (walking) t = intoScene([...TL.scenes].reverse().find(s => s.i <= i) || TL.scenes[0]);
 }
 /** Walks into one day and waits there until Play is pressed. */
@@ -871,6 +911,8 @@ function size() {
     W = w; H = h;
     D = Math.min(devicePixelRatio || 1, sharp);
     cv.width = Math.round(W * D); cv.height = Math.round(H * D);
+    const fine = Math.min(devicePixelRatio || 1, 2);          // a drawn line wants a finer sheet than the paint does
+    over.width = Math.round(W * fine); over.height = Math.round(H * fine);
     paintStrip();
     ask();
 }
@@ -907,10 +949,12 @@ function frame(now) {
 const minutes = plan => `${Math.round(plan.T / 60)} min`;
 say('[data-cut=every] i', minutes(plan('every')));       // worked out first, because the ground is left as the last plan laid it
 TL = plan(cut);
+people.plan(TL);
 say('[data-cut=best] i', minutes(TL));
 strip.setAttribute('aria-valuemax', N);
 new ResizeObserver(size).observe(cv);
 size();
+cast(walkers);
 const asked = new URLSearchParams(location.search).get('day');
 if (!(asked && visit(asked)) && calm) t = 0;
 root.classList.add('is-ready');
@@ -921,6 +965,8 @@ window.TheFilm = {
     park(to) { if (typeof to === 'number') t = to; else visit(to); playing = false; stopAt = 0; dress(); },
     play() { playing = true; dress(); },
     choose(kind) { choose(kind); dress(); },
-    get now() { return { t, T: TL.T, playing, cut, day: shownDay < 0 ? null : HK[shownDay].id, scenes: TL.scenes.length, points: INKED.count, sharp: D, photos: photos.held, up: seenUp }; }
+    walkers(name) { return cast(name); },
+    hold(moment, who, u) { people.hold(moment, who, u, t); ask(); },
+    get now() { return { t, T: TL.T, playing, cut, day: shownDay < 0 ? null : HK[shownDay].id, scenes: TL.scenes.length, points: INKED.count, sharp: D, photos: photos.held, up: seenUp, people: people.now }; }
 };
 })();

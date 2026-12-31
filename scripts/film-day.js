@@ -1,8 +1,10 @@
 /**
  * WHAT WAS TRUE OF A DAY, hour by hour over the hours it was walked. The Film
- * asks nothing else about weather: the colour of the sky, the rain, and the words
- * under the picture all come from here. Copied from the version Danny approved in
- * December 2026.
+ * asks nothing else about it: the colour of the sky, the rain, the words under the
+ * picture, and everything the walkers wear, carry and do all come from here. The
+ * kind of trip packs the bag, the weather picks the clothes, and the hour decides
+ * who squints, who yawns and who needs a lamp. NOBODY DOES ANYTHING THAT DOES NOT
+ * FIT THAT DAY (Danny). Copied from the version he approved in December 2026.
  *
  * Nothing is set by hand for any one hike, so hike 1,000 is read by the same
  * rules as hike 1.
@@ -11,7 +13,7 @@ const FilmDay = (() => {
     'use strict';
 
     const { clamp, lerp, smooth } = TrailprintWind;
-    const { mix } = FilmInk;
+    const { hash, mix } = FilmInk;
 
     /* how each kind of outing is said under the picture */
     const KINDS = {
@@ -45,9 +47,11 @@ const FilmDay = (() => {
      * Reads one day. `almanac` and `sky` are its rows in almanac.json and
      * skies.json, and `photoHours` the hours read from its photographs, for a
      * recording with no clock. Any of the three may be missing: a day with no
-     * weather yet has a clear sky, and says nothing about it in words.
+     * weather yet has a clear sky, and says nothing about it in words. `feet` is the
+     * climb, `first` the friends whose first hike this was, `again` whether the
+     * trail had been walked before.
      */
-    function read(hike, { almanac, sky, photoHours }) {
+    function read(hike, { almanac, sky, photoHours, feet, first, again }) {
         const wall = s => +s.slice(11, 13) + s.slice(14, 16) / 60;           // '2024-01-27T06:50' to 6.83
         const rise = almanac ? wall(almanac.sunrise) : 6;
         // above the Arctic circle or near it, a midsummer sun sets the day after
@@ -65,6 +69,7 @@ const FilmDay = (() => {
             known = true;
         }
         hours = Math.max(.6, hours);
+        const work = clamp(hike.miles / 11 * .6 + hike.elevation_gain / 3200 * .5);      // how much the day took out of everybody
 
         const row = (name, h, other = 0) => (sky && sky[name] ? sky[name][clamp(Math.floor(h), 0, 23)] || 0 : other);
         const blend = (name, h, other) => lerp(row(name, h, other), row(name, h + 1, other), h - Math.floor(h));
@@ -74,9 +79,12 @@ const FilmDay = (() => {
             f = clamp(f);
             const hour = from + hours * f, h = clamp(hour, 0, 23.98);
             const height = sunHeight(hike.latitude, hike.date_completed, rise, set, h);
-            const cloud = clamp(blend('cloud', h) / 100), mm = blend('mm', h);
+            const cloud = clamp(blend('cloud', h) / 100), mm = blend('mm', h), T = blend('f', h, 65), mph = blend('mph', h, 3);
+            const glare = smooth(12, 34, height) * (1 - smooth(.25, .75, cloud));        // a high clear sun
             return {
-                f, hour, height, cloud, mm, T: blend('f', h, 65), mph: blend('mph', h, 3),
+                f, hour, height, cloud, mm, T, mph, glare,
+                blow: smooth(8, 18, mph), hot: clamp(smooth(74, 90, T) + (T > 68 ? .18 * glare : 0)), cold: 1 - smooth(36, 52, T),
+                tired: f * f * work,
                 wet: mm < .04 ? 0 : clamp(.28 + .72 * Math.sqrt(mm / 2.4)),
                 fog: clamp(blend('fog', h)), falling: clamp(blend('fall', h)), snowy: clamp(blend('snow', h)),
                 dark: 1 - smooth(-6, 0, height),
@@ -95,7 +103,51 @@ const FilmDay = (() => {
             return `${time}, ${Math.round(n.T)}°, ${looks}${n.mph >= 11.5 ? ', windy' : ''}`;
         };
 
-        return { rise, set, from, hours, at, say, ...(KINDS[hike.hike_type] || KINDS['Day Hike']) };
+        const kind = KINDS[hike.hike_type] || KINDS['Day Hike'], { type } = kind;
+        const land = name => hike.primary_geography.includes(name);
+        const moments = Array.from({ length: 13 }, (_, k) => at(k / 12));                // the whole walk, looked over once
+        const most = name => Math.max(...moments.map(n => n[name]));
+        const day = {
+            wet: most('wet'), blow: most('blow'), dark: most('dark'), warmest: most('T'),
+            coldest: Math.min(...moments.map(n => n.T)), glare: moments.reduce((sum, n) => sum + n.glare, 0) / moments.length
+        };
+
+        /** What one friend has on and carries. It never changes during a day, and the same friend always packs the same way. */
+        const kit = friend => {
+            const roll = k => hash((friend.seed % 997) * 1.37 + k * 7.7), { me } = friend;
+            const pack = type === 'pack' ? 'big' : (type === 'day' || type === 'trip') && hike.miles < 3 && day.warmest < 80 ? 'none' : 'small';
+            const windy = day.blow > .6, sunny = day.glare > .3;
+            return {
+                pack, mat: type === 'pack', tent: type === 'pack' && (me || roll(1) > .5), mug: type === 'camp', bottle: pack === 'none',
+                camera: (type === 'lodge' || type === 'trip') && (me || roll(2) > .45),
+                poles: type === 'pack' ? (roll(3) > .35 ? 2 : 1) : hike.miles > 7 || hike.elevation_gain > 1900 ? (roll(3) > .5 ? 1 : 0) : 0,
+                shell: day.wet > 0 ? (roll(4) > .62 ? 'poncho' : 'jacket') : windy ? 'jacket' : 'none',
+                hat: day.wet > 0 ? 'none' : day.coldest < 48 ? 'beanie' : !sunny ? 'none'
+                    : land('Desert') || day.warmest > 76 ? (roll(5) > .35 ? 'brim' : 'cap') : roll(5) > .6 ? 'cap' : 'none',
+                warm: day.coldest < 44 ? 'puffy' : day.coldest < 58 ? 'long' : 'none',
+                scarf: day.coldest < 42 || windy && day.coldest < 62, shades: day.glare > .45 && day.wet === 0, lamp: day.dark > .3
+            };
+        };
+
+        /* Everything a small moment can be picked for: the strengths above, and plain yes-or-no facts */
+        const top = feet.indexOf(Math.max(...feet)) / (feet.length - 1), milesApart = hike.miles / (feet.length - 1);
+        const facts = f => {
+            const n = at(f), i = clamp(Math.round(f * (feet.length - 1)), 2, feet.length - 3);
+            return {
+                ...n, trip: type === 'trip', lodge: type === 'lodge', camp: type === 'camp', pack: type === 'pack',
+                rain: n.wet > 0, rainBegan: n.wet > 0 && f > .08 && at(f - .12).wet === 0, wasRain: n.wet === 0 && moments.some(m => m.f < f && m.wet > 0),
+                snow: n.snowy > .3, wind: n.blow > .33, hotday: n.T >= 80 && n.glare > .25 || n.T >= 86, chilly: n.T < 46,
+                night: n.height < -2, dusk: n.height < 9 && n.hour > 12, dawn: n.height < 9 && n.hour < 12, early: n.hour < 8.5 && f < .4,
+                lampDay: day.dark > .3, lunch: n.hour > 11.6 && n.hour < 13.8 && hours > 2.2 && f > .15 && f < .85, begin: f < .25,
+                atTop: Math.abs(f - top) < .09 && (hike.summit_trail || hike.elevation_gain > 750), summit: !!hike.summit_trail,
+                climbing: (feet[i + 2] - feet[i - 2]) / (4 * milesApart) > 380, steep: hike.elevation_gain / hike.miles > 330,
+                with: hike.hiked_with, solo: !hike.hiked_with.length, first, again,
+                desert: land('Desert'), coast: land('Coastal'), forest: land('Forest'), meadow: land('Meadow') || land('Tundra'),
+                river: land('Riparian'), water: land('Riparian') || /Coastal$/.test(hike.primary_geography)
+            };
+        };
+
+        return { rise, set, from, hours, at, say, kit, facts, ...kind };
     }
 
     /**

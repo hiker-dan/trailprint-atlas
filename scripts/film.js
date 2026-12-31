@@ -22,6 +22,7 @@
  *   film-day.js     what was true of a day: hours, weather, light
  *   film-ink.js     the plants, and the tools they share
  *   film-paint.js   the programs on the graphics card
+ *   film-photos.js  fetching the photographs, just before they are needed
  *   trailprint-wind.js   the print it opens on, the very same one as the home page's
  *
  * AN ADDRESS THAT OPENS AT ONE DAY: film.html?day=tta_47 walks into that day and
@@ -49,6 +50,7 @@ const lost = words => {
 };
 const gl = cv.getContext('webgl2', { antialias: true, alpha: false });
 if (!gl) return lost('This browser can’t draw The Film. Every trail is on the map too.');
+cv.addEventListener('webglcontextlost', () => lost('The Film stopped drawing. Refresh the page to start it again.'));
 
 let all, film, heights, almanac, skies;
 try {
@@ -284,7 +286,7 @@ function plan(kind) {
         return stop + SPEED * (v - v * v / 2 / HALT);
     };
     const tAt = x => clamp(UNROLLED + .5 + (x - start) / SPEED, UNROLLED, arrive);
-    const T = arrive + HALT;
+    const T = arrive + HALT, cross = every ? 1.9 : 2.6;       // seconds for one photograph to crumble into the next
 
     /* One scene to a stop, back to back. A New Year stands between two of them. */
     const years = [{ year: HK[0].year, i: 0, t0: UNROLLED - .6, t1: tAt(HK[0].x0) + .3 }];
@@ -313,7 +315,7 @@ function plan(kind) {
     }
     light = light.map(L => soften(L, LIGHT_HZ * .5));
     const lightAt = t => { const v = clamp(t * LIGHT_HZ, 0, n - 1.001), j = v | 0; return light.map(L => L[j] + (L[j + 1] - L[j]) * (v - j)); };
-    return { T, arrive, xAt, tAt, sceneAt, scenes, years, lightAt };
+    return { T, arrive, cross, xAt, tAt, sceneAt, scenes, years, lightAt };
 }
 const share = (i, t) => clamp((TL.xAt(t) - HK[i].x0) / HK[i].wide);
 
@@ -389,6 +391,52 @@ function lay2(xa, ya, da, xb, yb, db, along, c, alpha, kind, wide, seat, ea = 0,
 }
 
 /* =============================================================================
+   THE PHOTOGRAPHS. One to a day, and one crumbles straight into the next while the
+   trail stays. Between two years the last one falls away, and the first of the new
+   year spreads through the paper from where the walk is.
+   ============================================================================= */
+const SOON = 14;                                              // seconds ahead that a photograph is asked for
+const photos = FilmPhotos.album(gl, {
+    address: (i, transform) => HK[i].photo ? cloudinaryUrl(HK[i].photo, transform) : null,
+    arrived: () => ask(), still: calm
+});
+const passing = i => !film.stops.includes(HK[i].id);
+
+/** The days whose photographs are needed now or soon. While the strip is being dragged, only the one underfoot. */
+function daysAhead() {
+    const s = TL.sceneAt(t);
+    if (t < s.t0 - SOON) return [];
+    const soon = TL.scenes.slice(s.k, s.k + (dragging ? 1 : 4)).filter(n => n.k < s.k + 2 || n.t0 - t < SOON);
+    // stood still between two days, the one just left is still in view
+    if (!playing && !dragging && s.k && !s.opensYear && t - s.t0 < TL.cross / 2) soon.push(TL.scenes[s.k - 1]);
+    return soon.map(n => n.i);
+}
+/** What is up: `a` giving way to `b` by `mix`, how far it has `come` in over the paint, how far it has `gone` again. */
+function photosAt(t) {
+    const s = TL.sceneAt(t), next = TL.scenes[s.k + 1], prev = TL.scenes[s.k - 1];
+    const since = t - s.t0, left = s.t1 - t, half = TL.cross / 2;
+    const look = day => photos.look(day.i), spread = one => one ? smooth(0, 1, one.spread) : 0;
+    const up = (one, come, gone = 0) => ({ a: one, b: null, mix: 0, come: come * spread(one), gone });
+    const arriving = to => smooth(1.5, -.5, to);              // `to` seconds before its own day begins
+
+    /* One gives way to the next. Without the first, the next spreads over the painted hills; without the
+       next, the first falls away to them. A photograph that arrives late can turn up at any point in
+       this, so the answer runs smoothly between those cases as each of them spreads. */
+    const turn = (from, to, v) => {
+        const a = spread(from), b = spread(to);
+        return { a: from || to, b: to, mix: b * lerp(1, v, a), come: a + (1 - a) * b * v, gone: a * (1 - b) * v };
+    };
+    if (t < TL.years[0].t1 - 1.5) return up(null, 0);
+    if (next && !s.endsYear && left < half) return turn(look(s), look(next), (half - left) / TL.cross);
+    if (prev && !s.opensYear && since < half) return turn(look(prev), look(s), (half + since) / TL.cross);
+    if (left <= 0 && next) {                                  // the ground between two years
+        const to = next.t0 - t;
+        return to < 1.5 ? up(look(next), arriving(to)) : t - s.t1 < 1.9 ? up(look(s), 1, (t - s.t1) / 1.9) : up(null, 0);
+    }
+    return up(look(s), (s.opensYear || !prev) && since < .55 ? arriving(-since) : 1);
+}
+
+/* =============================================================================
    ONE PICTURE
    ============================================================================= */
 const LEAD = .40;                                             // where the walk stands across the window
@@ -419,16 +467,20 @@ function draw(dt) {
 
     const front = W * lerp(.1, 2.2, smooth(6.6, UNROLLED + 3.4, t));
     const mist = low.map((v, i) => lerp(v, PAPER[i], .30));
+
+    const deep = trailY + H * .20 - 44;                       // a photograph's height, and a little below the trail
+    photos.want(daysAhead(), Math.max(W * 1.10, deep * 1.81) * D, passing, dt);
+    const up = photosAt(t), covered = up.come === 1 && !up.gone && W < H * 3.5;   // in a longer window it never quite reaches the far edge
     const sunR = clamp(H * .034, 18, 42);
     const sun = [W * (.10 + .78 * L[LIGHT.ACROSS]),
-        trailY - H * .02 - (trailY - H * .10) * (Math.pow(clamp((L[LIGHT.HEIGHT] + 3) / 75), .62) * 1.02 - .06), sunR, L[LIGHT.SUN] * (1 - oz)];
+        trailY - H * .02 - (trailY - H * .10) * (Math.pow(clamp((L[LIGHT.HEIGHT] + 3) / 75), .62) * 1.02 - .06), sunR, L[LIGHT.SUN] * (1 - oz) * (1 - up.come * (1 - up.gone))];
 
     const use = ({ p, U }) => {
         gl.useProgram(p);
         gl.uniform2f(U.R, W, H);
         const one = (name, v) => { if (U[name]) gl.uniform1f(U[name], v); };
         one('T', clock); one('D', D); one('front', front); one('camx', X * fit); one('night', night); one('hz', trailY);
-        one('ovv', smooth(.02, .45, away)); one('capA', wordsOn); one('pm', 0); one('pf', 0);
+        one('ovv', smooth(.02, .45, away)); one('capA', wordsOn); one('pm', up.come); one('pf', up.gone);
         if (U.capR) gl.uniform4f(U.capR, ...words);
         if (U.lead) gl.uniform2f(U.lead, toX(X) + 20, toY(ground(X)) - H * .12);
         if (U.mist) gl.uniform3fv(U.mist, mist);
@@ -438,7 +490,15 @@ function draw(dt) {
     use(sky);
     gl.uniform3fv(sky.U.top, top); gl.uniform3fv(sky.U.low, low); gl.uniform4f(sky.U.sun, ...sun);
     gl.uniform1f(sky.U.stars, smooth(.55, .95, night) * (1 - cloud * .7));
-    gl.uniform1f(sky.U.cov, cloud); gl.uniform1f(sky.U.warm, L[LIGHT.WARM]); gl.uniform1f(sky.U.mx, 0);
+    gl.uniform1f(sky.U.cov, cloud); gl.uniform1f(sky.U.warm, L[LIGHT.WARM]); gl.uniform1f(sky.U.mx, up.mix);
+    /* a photograph is a little wider than the window, and slides a little as its day goes by */
+    [up.a, up.b || up.a].forEach((one, n) => {
+        gl.activeTexture(gl.TEXTURE1 + n); gl.bindTexture(gl.TEXTURE_2D, one ? one.t : photos.blank);
+        gl.uniform1i([sky.U.ph, sky.U.ph2][n], 1 + n);
+        if (!one) return;
+        const h = HK[one.i], wide = Math.max(W * 1.10, deep * one.ratio), high = wide / one.ratio;
+        gl.uniform4f([sky.U.phR, sky.U.phR2][n], (W - wide) / 2 - clamp((X - (h.x0 + h.x1) / 2) * .055 * fit, -W * .045, W * .045), 44 - (high - deep) / 2, wide, high);
+    });
     gl.bindVertexArray(sheet);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
 
@@ -455,8 +515,9 @@ function draw(dt) {
     }
 
     INKED.empty();
-    if (away < .45) drawRanges({ X, fit, trailY, eye, top, low, dark, strength: 1 - smooth(.02, .45, away) });
-    if (zx > .10 && oz < .5) drawPlants({ zx, seat, toX, toY, unX, dark, wind: .9 + cloud, strength: smooth(.10, .2, zx) * (1 - oz * 2) });
+    // behind a photograph there is nothing to see, so nothing is painted there
+    if (away < .45 && !covered) drawRanges({ X, fit, trailY, eye, top, low, dark, strength: 1 - smooth(.02, .45, away), solid: !away && front > W * 1.3 });
+    if (zx > .10 && oz < .5 && !covered) drawPlants({ zx, seat, toX, toY, unX, dark, wind: .9 + cloud, strength: smooth(.10, .2, zx) * (1 - oz * 2) });
     if (oz < 1) drawGround({ fit, zx, oz, seat, toY, unX });
     if (oz > 0) drawMountains({ oz, toX, toY });
     drawLine({ fit, zx, oz, night, toY, unX });
@@ -471,20 +532,41 @@ function draw(dt) {
         gl.bindVertexArray(sheet);
         gl.drawArrays(gl.TRIANGLES, 0, 3);
     }
-    return { X, stage };
+    return { X, stage, up };
 }
 
-/* The far ranges, back to front */
-function drawRanges({ X, fit, trailY, eye, top, low, dark, strength }) {
-    const cols = Math.ceil(W / 4), a = inkAt(X), b = inkAt(X + 400);
-    RANGES.forEach((range, n) => {
-        const scale = 900 * fit / (900 + range.far * fit), foot = trailY - range.up * fit, deep = [.52, .70, .86, 1][n], fade = [86, 96, 104, 96][n] * fit;
+/* The far ranges, back to front. `solid`: the paint is dry, so a nearer range hides whatever stands behind
+   it, and the hidden middle of each range is left out. This is the dearest thing in the picture, and on
+   battery the four of them painted in full cost more than a photograph does. Along the foot, where the
+   paint thins into bare paper and all four show through each other, they are painted whole. */
+function drawRanges({ X, fit, trailY, eye, top, low, dark, strength, solid }) {
+    const cols = Math.ceil(W / 4), a = inkAt(X), b = inkAt(X + 400), foot = trailY - 10, hidden = new Float32Array(cols + 1).fill(1e9);
+    const crests = RANGES.map(range => {
+        const scale = 900 * fit / (900 + range.far * fit), base = trailY - range.up * fit;
+        return { scale, y: Float32Array.from({ length: cols + 1 }, (_, i) => {
+            const wx = X + (i / cols * W - W * LEAD) / scale;
+            return base - scale * (read(G_HAZE, wx) + read(range.line, wx, RANGE_STEP) - eye);
+        }) };
+    });
+    // from the front, so that each knows what stands before it
+    const parts = crests.map(() => []);
+    for (let n = RANGES.length - 1; n >= 0; n--) {
+        const y = crests[n].y, end = y.map(v => Math.max(trailY + H * .24, v + 40)), head = y.map(v => v - 2.5);
+        if (solid && n < RANGES.length - 1) {
+            parts[n].push([head, head.map((v, i) => Math.max(v, Math.min(hidden[i] + 6, foot)))]);
+            parts[n].push([head.map(v => Math.max(v, foot)), end]);
+        } else parts[n].push([head, end]);
+        for (let i = 0; i <= cols; i++) hidden[i] = Math.min(hidden[i], y[i]);
+    }
+    crests.forEach(({ scale, y }, n) => {
+        const deep = [.52, .70, .86, 1][n], fade = [86, 96, 104, 96][n] * fit;
         const c = dark.map((v, i) => lerp(lerp(low[i], top[i], .45), lerp(v, (a[i] + b[i]) / 2, .20), deep));
-        INKED.begin();
-        for (let i = 0; i <= cols; i++) {
-            const x = i / cols * W, wx = X + (x - W * LEAD) / scale;
-            const y = foot - scale * (read(G_HAZE, wx) + read(range.line, wx, RANGE_STEP) - eye), end = Math.max(trailY + H * .24, y + 40);
-            lay2(x, y - 2.5, -2.5, x, end, end - y, wx * scale, c, deep * strength, KIND.RANGE, fade, X * scale);
+        for (const [from, to] of parts[n]) {
+            INKED.begin();
+            for (let i = 0; i <= cols; i++) {
+                const x = i / cols * W, wx = X + (x - W * LEAD) / scale;
+                lay2(x, from[i], from[i] - y[i], x, to[i], to[i] - y[i], wx * scale, c, deep * strength, KIND.RANGE, fade, X * scale);
+            }
         }
     });
 }
@@ -653,6 +735,7 @@ function speak({ X, stage }) {
     if (wordsUp && W) {
         // the paint opens round the caption as it is really laid out
         const w = caption.offsetWidth, h = caption.offsetHeight, to = [(caption.offsetLeft + w) / 2 - 20, caption.offsetTop + h / 2 + 4, (caption.offsetLeft + w) / 2 + 30, h / 2 + 4];
+        if (calm && to.some((v, k) => Math.abs(v - words[k]) > 1)) ask();          // the picture just drawn had the last day's opening
         words = wordsOn < .05 || calm ? to : words.map((v, k) => lerp(v, to[k], .08));
     }
 
@@ -732,8 +815,8 @@ strip.addEventListener('keydown', e => {
 /* =============================================================================
    THE BUTTONS
    ============================================================================= */
-/* Far enough in for the day to have arrived; further when nobody is pressing Play, so what is seen is the day itself */
-const intoScene = s => s.t0 + (playing ? .9 : Math.min(s.t1 - s.t0, 7) * .45);
+/* Far enough in for the day's photograph to stand alone; further when nobody is pressing Play, so what is seen is the day itself */
+const intoScene = s => s.t0 + (playing ? TL.cross / 2 + .1 : Math.min(s.t1 - s.t0, 7) * .45);
 /** One day on, or one day back. Before the first day is the print. */
 function step(by) {
     stopAt = 0;
@@ -791,7 +874,7 @@ function size() {
     paintStrip();
     ask();
 }
-let raf = 0, last = 0, saidDay = '';
+let raf = 0, last = 0, saidDay = '', seenUp = '';
 /* With motion turned off nothing sways or drifts, so a picture is drawn only when there is a new one to draw */
 const ask = () => { if (!raf && TL && W) { last = performance.now(); raf = requestAnimationFrame(frame); } };
 function frame(now) {
@@ -807,7 +890,8 @@ function frame(now) {
         if (stopAt && t >= stopAt) { t = stopAt; stopAt = 0; playing = false; dress(); }
         if (t >= TL.T) { t = TL.T; playing = false; dress(); }
     }
-    const seen = draw(dt);
+    const seen = draw(dt), up = seen.up;
+    seenUp = up && up.a ? `${HK[up.a.i].id}${up.b ? ` > ${HK[up.b.i].id} ${up.mix.toFixed(2)}` : ''} come ${up.come.toFixed(2)} gone ${up.gone.toFixed(2)}` : '';
     speak(seen);
     drawStrip(seen);
     const day = shownDay < 0 ? 'The print, before the first hike' : `${HK[shownDay].h.trail_name}, ${formatHikeDate(HK[shownDay].h.date_completed)}`;
@@ -837,6 +921,6 @@ window.TheFilm = {
     park(to) { if (typeof to === 'number') t = to; else visit(to); playing = false; stopAt = 0; dress(); },
     play() { playing = true; dress(); },
     choose(kind) { choose(kind); dress(); },
-    get now() { return { t, T: TL.T, playing, cut, day: shownDay < 0 ? null : HK[shownDay].id, scenes: TL.scenes.length, points: INKED.count, sharp: D }; }
+    get now() { return { t, T: TL.T, playing, cut, day: shownDay < 0 ? null : HK[shownDay].id, scenes: TL.scenes.length, points: INKED.count, sharp: D, photos: photos.held, up: seenUp }; }
 };
 })();

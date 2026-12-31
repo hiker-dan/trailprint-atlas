@@ -78,8 +78,11 @@
 .is-worded .op-words { opacity: 1; transform: none; transition: opacity var(--dur-travel) var(--ease-settle), transform 0.9s var(--ease-settle); }
 .is-open .op-words { opacity: 0; transition-duration: 0.3s; }
 .op-line { margin: 0; max-width: 31em; font-size: clamp(17px, 1.55vw, 31px); line-height: 1.42; text-wrap: balance; }
+/* signed, the only place on the page that says whose hikes these are */
+.op-foot { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 8px clamp(22px, 2.6vw, 48px); margin-top: clamp(8px, 1.5vh, 18px); }
+.op-sign { display: block; width: auto; height: clamp(46px, 4.1vw, 92px); margin-left: -3px; }
 .op-count {
-    display: flex; flex-wrap: wrap; gap: 4px 22px; margin: 20px 0 0;
+    display: flex; flex-wrap: wrap; gap: 4px 22px; margin: 0 0 7px;
     font: 10.5px var(--font-display); letter-spacing: 0.2em; text-transform: uppercase; color: var(--brass-deep);
 }
 
@@ -192,7 +195,8 @@
 
 @media (max-height: 760px) {
     .op-line { font-size: 16.5px; line-height: 1.38; }
-    .op-count { margin-top: 12px; }
+    .op-foot { margin-top: 6px; }
+    .op-sign { height: 46px; }
 }
 /* Below the breakpoint the book is closed (keymap.css), so this page has no gutter
    either, and there is no desk beside it to hang a tab on: the slips lie just
@@ -212,7 +216,7 @@
 .is-narrow .op-words { top: calc(var(--op-top) + 68px); }
 .is-narrow .op-day { --at: calc(var(--op-top) + 76px); }
 .is-narrow .op-line { font-size: 16px; line-height: 1.34; }
-.is-narrow .op-count { margin-top: 10px; }
+.is-narrow .op-foot { margin-top: 6px; }
 .is-narrow .op-words { margin-right: 24px; }                      /* clear of the tabs, as is the open day */
 .is-narrow .op-day { width: calc(var(--op-gutter) - var(--op-left) - var(--op-pad) * 2 - 24px); }
 .is-narrow .r-trail, .is-narrow .op-cue { display: none; }

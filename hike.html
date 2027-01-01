@@ -26,7 +26,7 @@
     <!-- Leaflet CSS -->
     <link rel="stylesheet" href="assets/vendor/leaflet-1.9.4/leaflet.css"/>
     <link rel="stylesheet" href="styles/base.css?v=aa26e0af"/>
-    <link rel="stylesheet" href="styles/hike.css?v=46eeda9d"/>
+    <link rel="stylesheet" href="styles/hike.css?v=c4914b30"/>
     <!-- Asked for at once, while the scripts are still arriving, instead of after
          the last one has run. Each address must match its fetch exactly or the
          file downloads twice, and these stay BELOW the stylesheets, which must
@@ -127,7 +127,18 @@
                          map on purpose: scrubbing the day's shape must never
                          happen off-screen from the trail it describes. -->
                     <div class="acetate" id="acetate">
-                        <div class="a-label"><span>THE SHAPE OF THE DAY</span></div>
+                        <div class="a-label">
+                            <span>THE SHAPE OF THE DAY</span>
+                            <!-- THE FILM'S DOOR, out to this same climb where it lies in
+                                 the one long line. Here and not in the collar, where a
+                                 third door squeezed the hike's name. The glyph is the
+                                 trailprint unrolling. -->
+                            <a class="atlas-door is-return film-door" id="film-door" href="film.html" hidden>
+                                <svg class="ad-chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M14 6l-6 6 6 6"/><path d="M20 4v16"/></svg>
+                                <span>Walk it in The Film</span>
+                                <svg class="ad-glyph" viewBox="0 0 24 24" aria-hidden="true"><path d="M7.3 11.9a1 1 0 0 0 0-2 2.3 2.3 0 0 0 0 4.6 3.9 3.9 0 0 0 0-7.8 5.3 5.3 0 0 0 0 10.6h15"/></svg>
+                            </a>
+                        </div>
                         <div id="shape-chart" class="shape-chart"></div>
                     </div>
 
@@ -236,7 +247,7 @@
          pressed before the land's own scripts are here -->
     <script src="scripts/land-photo.js?v=b6b33365"></script>
     <!-- The light table -->
-    <script src="scripts/hike-detail.js?v=b11cd6a3"></script>
+    <script src="scripts/hike-detail.js?v=be2943fd"></script>
     <!-- Shared script: active-page highlight (+ the credits slideshow) -->
     <script src="scripts/nav-updater.js?v=4dbeb428"></script>
 </body>

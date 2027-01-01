@@ -78,7 +78,15 @@ body { margin: 0; font-family: var(--font-body); }
     /* a long trail name is set a little smaller rather than cut */
     font: 600 clamp(24px, min(2.9vw, 102vw / var(--letters, 30)), 44px)/1.06 var(--font-display);
 }
-.f-cap span { display: block; color: #3f3f33; }
+.f-cap > span { display: block; color: #3f3f33; }
+/* the way to that day's page. Last, so it stands in one place whatever the day,
+   and it can be pressed for as long as it can be seen. */
+.f-cap .atlas-door {
+    margin-top: 11px; font-size: 11px; letter-spacing: 0.12em; text-shadow: none;
+    pointer-events: auto; visibility: hidden;
+    transition: background-color 0.25s ease, color 0.25s ease, visibility 0s 0.5s;
+}
+.f-cap.on .atlas-door { visibility: inherit; transition-delay: 0s; }
 
 /* --- a new year --- */
 .f-year {
@@ -147,5 +155,6 @@ body { margin: 0; font-family: var(--font-body); }
 }
 @media (prefers-reduced-motion: reduce) {
     .f-cap { transition: none; transform: none; }
+    .f-cap .atlas-door { transition: none; }
     .f-year { transition: none; }
 }

@@ -585,7 +585,7 @@ function draw(dt) {
 
     /* the camera: from the whole line to the trail underfoot, closing in on the walk */
     const away = clamp(2 - stage), oz = away > 0 ? smooth(0, 1, away) : 0;
-    const trailY = Math.min(H * .615, W > 899 ? H * .945 - 272 : H);
+    const trailY = Math.min(H * .615, H * .945 - (W > 899 ? 272 : 310));          // the words and their door have the rest
     const wholeX = W * .90 / (LAST + 2300), wholeY = .46 * fit;
     const zx = Math.exp(lerp(Math.log(fit), Math.log(wholeX), oz)), zy = Math.exp(lerp(Math.log(fit), Math.log(wholeY), oz));
     const near = clamp((zx - wholeX) / (fit - wholeX)), here = lerp(W * .05 + X * wholeX, W * LEAD(), near);
@@ -856,6 +856,7 @@ const GOODBYE = [`${N} hikes. ${Math.round(MILES)} miles. One line.`, 'And it wi
 const say = (s, words) => { const el = q(s); if (el.textContent !== words) el.textContent = words; };
 const turnOfYear = q('.f-year');
 let shownDay = -2, shownYear = 0, turning = 0;
+const door = q('.f-cap .atlas-door');
 const list = names => (names.length > 1 ? `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}` : names[0]);
 
 function speak({ X, stage }) {
@@ -864,10 +865,12 @@ function speak({ X, stage }) {
         shownDay = i;
         clearTimeout(turning);
         const fill = () => {
+            if (door.matches(':active')) { turning = setTimeout(fill, 90); return; }      // never change a door's address under a finger
             const h = HK[i].h;
             say('.f-name', h.trail_name);
             say('.f-when', `${formatHikeDate(h.date_completed)}. ${h.location}`);
             say('.f-with', h.hiked_with.length ? `With ${list(h.hiked_with)}` : 'On my own');
+            door.href = `hike.html?id=${h.trail_id}`;
             q('.f-name').style.color = HK[i].color;
             q('.f-name').style.setProperty('--letters', h.trail_name.length);
             caption.classList.add('on');
@@ -876,7 +879,7 @@ function speak({ X, stage }) {
         else if (caption.classList.contains('on') && playing) { caption.classList.remove('on'); turning = setTimeout(fill, 260); }
         else fill();
     }
-    if (i >= 0) say('.f-sky', `${DAY[i].words}. ${DAY[i].say(DAY[i].at(share(i, t)))}`);
+    if (i >= 0) say('.f-sky', `${DAY[i].words}. ${DAY[i].say(DAY[i].at(share(i, t))).replace(/^a/, 'A')}`);       // "About 9:30 am" starts a sentence
     const y = i < 0 && TL.years.find(y => t > y.t0 + .5 && t < y.t1 - .5);
     turnOfYear.classList.toggle('on', !!y);
     if (y && y.year !== shownYear) {
@@ -1014,6 +1017,13 @@ q('.f-play').onclick = () => {
     stopAt = 0;
     if (!playing && t >= TL.T - .05) t = 0;
     playing = !playing;
+    dress();
+};
+/* Out to the day's own page. The address remembers the day, so Back walks into it again and waits. */
+door.onclick = e => {
+    if (e.metaKey || e.ctrlKey || e.shiftKey) return;              // a new tab: the walk goes on
+    history.replaceState(null, '', `?day=${new URL(door.href).searchParams.get('id')}`);
+    playing = false; stopAt = 0;
     dress();
 };
 q('.f-back').onclick = () => step(-1);

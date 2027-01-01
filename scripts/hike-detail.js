@@ -853,6 +853,7 @@ document.addEventListener('DOMContentLoaded', async () => {
         seal.title = hike.hike_type;
         seal.style.color = ink;
         wireLandDoor(hike);
+        wireFilmDoor(hike);
         seatSlides(isVp);   // before the maps are made, so they measure the right width
 
         // The vitals band. Viewpoints are not hikes: a scenic stop has no
@@ -1440,6 +1441,15 @@ document.addEventListener('DOMContentLoaded', async () => {
         // by either route lands on the trail you were actually reading about.
         const navMapLink = document.querySelector('#top-bar-container a[href="map.html"]');
         if (navMapLink) navMapLink.href = landDoorHref(hike);
+    }
+
+    /* ===================== the door to The Film ===================== */
+    // The Film walks up to this day and waits there. A viewpoint has no trail, so it
+    // is not in the line and has no door.
+    function wireFilmDoor(hike) {
+        const door = $('film-door');
+        door.hidden = isViewpoint(hike) || !hike.gpx_file;
+        door.href = `film.html?day=${hike.trail_id}`;
     }
 
     /* ===================== boot ===================== */

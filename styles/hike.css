@@ -525,12 +525,18 @@ body {
 .a-label {
     display: flex;
     justify-content: space-between;
+    align-items: center;
     font-family: var(--font-display);
     font-size: 10.5px;
     letter-spacing: 0.18em;
     color: #43597a;
     margin-bottom: 2px;
 }
+/* THE FILM'S DOOR: the shared return door again, slim enough to lie on this line */
+.film-door { gap: 7px; margin: -4px 0 1px; padding: 3px 10px; font-size: 10px; letter-spacing: 0.1em; line-height: 1.45; }
+.film-door .ad-chev { width: 12px; height: 12px; }
+.film-door .ad-glyph { width: 15px; height: 15px; }
+.film-door[hidden] { display: none; }
 /* min-height is the drawn chart's real height, held before the GPX arrives */
 .shape-chart { position: relative; min-height: 148px; cursor: crosshair; }
 .shape-chart svg { display: block; width: 100%; height: auto; }
@@ -603,6 +609,7 @@ body.sheet-full .tab { border-bottom: 1px solid var(--lt-paper-edge); border-rad
    do stretch, and the map keeps pace with its height, as its framing does. */
 body.sheet-turning .sheet { view-transition-name: sheet; view-transition-class: sheet-fill; }
 body.sheet-turning .acetate { view-transition-name: sheet-acetate; view-transition-class: sheet-fill; }
+body.sheet-turning .film-door { view-transition-name: sheet-film-door; view-transition-class: sheet-right; }
 body.sheet-turning .stage { view-transition-name: sheet-stage; }
 body.sheet-turning .land-photo { view-transition-name: sheet-photo; }
 body.sheet-turning .split { view-transition-name: sheet-rail; view-transition-class: sheet-fill; }

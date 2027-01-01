@@ -120,6 +120,10 @@
 .d-trail { flex: 1 1 0; min-height: 90px; margin: 10px 0 0; }
 .d-climb { flex: 0 0 clamp(74px, 13vh, 150px); margin: 0 0 16px; border-bottom: 1px solid var(--edge); }
 .d-foot { display: flex; align-items: center; gap: 14px; }
+/* side by side where there is room, one over the other where there is not: a door's words never break */
+.d-doors { flex: 1 1 0; display: flex; flex-wrap: wrap; gap: 7px 10px; }
+.d-doors .atlas-door { white-space: nowrap; }
+@media (max-width: 1340px) { .d-doors .atlas-door { gap: 7px; padding: 7px 10px; } }
 .d-step { margin-left: auto; display: flex; gap: 4px; }
 .d-step button, .d-shut { padding: 6px; border: 0; border-radius: 4px; background: none; color: var(--ink-deep); line-height: 0; cursor: pointer; }
 .d-step svg, .d-shut svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }

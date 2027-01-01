@@ -887,7 +887,8 @@ function show(i) {
     day.inert = false;
     day.style.setProperty('--ink-y', yearInk(k.y));
     q('.d-name').textContent = k.h.trail_name; q('.d-date').textContent = dateLine(k); q('.d-more').innerHTML = factLine(k);
-    q('.op-day .atlas-door').href = 'hike.html?id=' + k.h.trail_id;
+    q('.d-log').href = 'hike.html?id=' + k.h.trail_id;
+    q('.d-film').href = 'film.html?day=' + k.h.trail_id;     // it walks up to this day and waits
     measureDay();
     open = key = i; idle = -1; bead = 0;
     if (!slots.some(s => s.i === i && s.u > 0)) {
